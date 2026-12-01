@@ -418,6 +418,13 @@ async fn documents(app: &gtk::Application, window: &gtk::ApplicationWindow) -> R
         !crate::files::polling(window),
         "loaded window stops completion polling",
     )?;
+    // LNX-003E: the load-time restoration save waits for the off-thread anchor
+    // index, then records the installed document with a reading-position anchor.
+    wait_until(
+        "deferred restoration save records the loaded document",
+        || restoration_names(&path, true),
+    )
+    .await?;
     check(
         crate::files::reload_enabled(window),
         "Reload enabled after selection",
@@ -440,6 +447,22 @@ async fn documents(app: &gtk::Application, window: &gtk::ApplicationWindow) -> R
         crate::files::source(window).as_deref() == Some(b"# Recovered\n")
     })
     .await?;
+    // A superseded load's deferred save must not record the older document.
+    let newer = directory.join("newer.md");
+    std::fs::write(&newer, b"# Newer\n").map_err(|_| "newer fixture")?;
+    std::fs::write(&path, b"# Superseded\n").map_err(|_| "superseded fixture")?;
+    WidgetExt::activate_action(window, "win.reload", None).map_err(|_| "Reload superseded")?;
+    crate::files::open_for_smoke(window, &gio::File::for_path(&newer));
+    wait_until("newer document wins the superseded load", || {
+        crate::files::source(window).as_deref() == Some(b"# Newer\n")
+            && restoration_names(&newer, true)
+    })
+    .await?;
+    glib::timeout_future(Duration::from_millis(300)).await;
+    check(
+        restoration_names(&newer, true) && !restoration_names(&path, false),
+        "restoration keeps only the latest document after deferred saves settle",
+    )?;
     // Reject remote delivery after starting another load: no obsolete result may win.
     crate::files::open_for_smoke(window, &gio::File::for_path(&path));
     crate::files::open_for_smoke(
@@ -484,6 +507,16 @@ async fn documents(app: &gtk::Application, window: &gtk::ApplicationWindow) -> R
         "documents checked (native chooser routing/cancel, Reload, recovery, unsupported URI, load/close)",
     );
     Ok(())
+}
+
+/// Whether the restoration store records `path`, optionally with a top anchor.
+fn restoration_names(path: &std::path::Path, with_anchor: bool) -> bool {
+    let wanted = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    markdown_linux::restoration::load().iter().any(|state| {
+        let saved = std::path::PathBuf::from(&state.file_path);
+        saved.canonicalize().unwrap_or(saved) == wanted
+            && (!with_anchor || !state.top_anchor_base64.is_empty())
+    })
 }
 
 async fn reader(window: &gtk::ApplicationWindow) -> Result<(), String> {

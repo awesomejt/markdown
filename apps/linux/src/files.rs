@@ -265,7 +265,7 @@ impl WindowDocument {
                         return glib::ControlFlow::Continue;
                     };
                     state_ref.poll_source.take();
-                    let should_save = match event {
+                    let installed = match event {
                         LoadEvent::Loaded {
                             document,
                             plan,
@@ -322,7 +322,7 @@ impl WindowDocument {
                             {
                                 state_ref.run_find();
                             }
-                            !unchanged
+                            (!unchanged).then_some(document)
                         }
                         LoadEvent::Failed(error) => {
                             state_ref.pending_search_jump = None;
@@ -342,13 +342,14 @@ impl WindowDocument {
                                     RecoveryTarget::File(target_path),
                                 );
                             }
-                            false
+                            None
                         }
                     };
                     markdown_linux::launch_trace::mark("load_ui_finished");
+                    let weak_save = state_ref.weak_self.clone();
                     drop(state_ref);
-                    if should_save {
-                        save_all_restoration();
+                    if let Some(document) = installed {
+                        save_restoration_after_anchor_index(weak_save, document);
                     }
                     markdown_linux::launch_trace::mark("load_handled");
                     glib::ControlFlow::Break
@@ -1584,6 +1585,38 @@ pub fn attach(window: &gtk::ApplicationWindow, label: &gtk::Label) {
     });
     window.connect_destroy(detach);
 }
+/// Persist restoration after a newly installed document without building the
+/// snapshot's anchor index on the GTK thread. The first anchor request builds
+/// that index (about 125 ms for 5 MiB prose, LNX-003E); snapshots are immutable
+/// and safe to read concurrently, so a blocking-pool thread builds it and the
+/// save then runs here. A superseded document or closed window skips the save:
+/// a newer load schedules its own, and close or shutdown saves synchronously.
+fn save_restoration_after_anchor_index(
+    window: Weak<RefCell<WindowDocument>>,
+    document: Arc<markdown_linux_core::CoreDocument>,
+) {
+    glib::spawn_future_local(async move {
+        let warmed = document.clone();
+        // Ignore the outcome: success or NoBlocks leaves the index built, and
+        // any other error recurs in the save's own capture, which handles it.
+        let _ = gio::spawn_blocking(move || {
+            let _ = warmed.anchor_at(0);
+        })
+        .await;
+        let current = window.upgrade().is_some_and(|state| {
+            state.try_borrow().is_ok_and(|st| {
+                st.loader
+                    .document
+                    .as_ref()
+                    .is_some_and(|latest| Arc::ptr_eq(latest, &document))
+            })
+        });
+        if current {
+            save_all_restoration();
+        }
+    });
+}
+
 pub fn save_all_restoration() {
     let mut states = Vec::new();
     let mut has_windows = false;
