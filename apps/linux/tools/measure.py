@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """Measure the Linux GTK 4 app on generated performance profiles (LNX-001G).
 
-D-012 launch to presented content, repeated-load memory, and interaction timings
+Pipeline and GTK after-paint proxies, repeated-load memory, and interaction timings
 from the app's own `--measure` modes. Rows hold counts, times, and memory only.
 Build the app first (apps/linux/tools/check.py) and generate the performance fixtures
 (tools/generate_performance_fixtures.py).
 """
 import argparse
 import json
-import os
 from pathlib import Path
 import statistics
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -57,6 +55,36 @@ def spread(values: list[float]) -> dict:
     }
 
 
+def target_report(mode: str, profile: str, values: list[float]) -> dict:
+    """Compare proxies with D-016 references without asserting compliance.
+
+    All three accepted profiles include the 5 MiB prose fixture. No current
+    mode verifies presentation; launch is an in-process pipeline, window-launch
+    uses warm caches, and jump-frame does not verify an off-screen destination.
+    """
+    if profile not in PROFILES:
+        raise ValueError(f"Unknown D-016 profile: {profile}")
+    target = JUMP if mode == "jump-frame" else WARM_LAUNCH
+    notes = {
+        "launch": "File read through core session and render-plan build; excludes process startup and presentation. No warm or cold launch verdict.",
+        "window-launch": "Process spawn through GTK after-paint after source publication; content realization and compositor presentation unverified. Warm cache, not cold launch.",
+        "jump-frame": "Last outline activation through GTK after-paint; target visibility and off-screen movement unverified.",
+    }
+    if mode == "jump-frame" and profile == "long-lines-1mib":
+        notes[mode] += " This fixture has one heading at byte zero; activation is not an off-screen jump."
+    comparable = mode == "window-launch" or (mode == "jump-frame" and profile != "long-lines-1mib")
+    return {
+        "metric_kind": {"launch": "in_process_pipeline", "window-launch": "warm_launch_frame_proxy", "jump-frame": "outline_activation_frame_proxy"}[mode],
+        "d016_profile": profile,
+        "target_ms": target if mode != "launch" else None,
+        "reference_warm_launch_target_ms": WARM_LAUNCH,
+        "reference_cold_launch_target_ms": COLD_LAUNCH,
+        "meets_target": None,
+        "proxy_within_target": max(values) <= target if comparable else None,
+        "target_note": notes[mode],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -68,6 +96,8 @@ def main():
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
     parser.add_argument("--count", type=int, default=20, help="repeated loads")
     args = parser.parse_args()
+    if args.runs < 1 or args.count < 1:
+        parser.error("--runs and --count must be positive")
 
     binary = app_binary(args.configuration)
     profiles = args.profile or PROFILES
@@ -81,13 +111,6 @@ def main():
             pipeline = [r["pipeline_ms"] for r in rows]
             parse = [r["parse_ms"] for r in rows]
             plan = [r["plan_ms"] for r in rows]
-            target = WARM_LAUNCH if name != "prose-5mib" else None
-            meets_target = (max(pipeline) <= WARM_LAUNCH) if target is not None else None
-            target_note = (
-                "D-016 <= 1 MiB target applies"
-                if target is not None
-                else "5 MiB stress fixture beyond D-016 1 MiB target"
-            )
             out = {
                 "profile": name,
                 "configuration": args.configuration,
@@ -95,9 +118,7 @@ def main():
                 "pipeline_ms": spread(pipeline),
                 "parse_ms": spread(parse),
                 "plan_ms": spread(plan),
-                "target_ms": target,
-                "meets_target": meets_target,
-                "target_note": target_note,
+                **target_report("launch", name, pipeline),
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }
             print(json.dumps(out, indent=2))
@@ -107,17 +128,15 @@ def main():
             for _ in range(args.runs):
                 t0 = time.clock_gettime(time.CLOCK_MONOTONIC)
                 r = run_measure(binary, "window-launch", doc)
-                r["external_presented_ms"] = (r["after_paint_monotonic_s"] - t0) * 1000.0
+                r["spawn_to_after_paint_ms"] = (r["after_paint_monotonic_s"] - t0) * 1000.0
                 rows.append(r)
-            presented = [r["external_presented_ms"] for r in rows]
-            target = WARM_LAUNCH if name != "prose-5mib" else None
+            frame_times = [r["spawn_to_after_paint_ms"] for r in rows]
             out = {
                 "profile": name,
                 "configuration": args.configuration,
                 "runs": args.runs,
-                "presented_ms": spread(presented),
-                "target_ms": target,
-                "meets_target": (max(presented) <= WARM_LAUNCH) if target is not None else None,
+                "spawn_to_after_paint_ms": spread(frame_times),
+                **target_report("window-launch", name, frame_times),
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }
             print(json.dumps(out, indent=2))
@@ -129,8 +148,7 @@ def main():
                 "configuration": args.configuration,
                 "runs": args.runs,
                 "jump_frame_ms": spread(jumps),
-                "target_ms": JUMP,
-                "meets_target": max(jumps) <= JUMP,
+                **target_report("jump-frame", name, jumps),
             }
             print(json.dumps(out, indent=2))
         elif args.mode == "repeated":

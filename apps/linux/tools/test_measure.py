@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Regression checks for Linux measurement reporting (no graphical session needed)."""
+import contextlib
+import io
+import json
+import unittest
+from unittest.mock import patch
+
+import measure
+
+
+class ReportingTests(unittest.TestCase):
+    def report(self, mode, profile, values):
+        rows = [
+            {"pipeline_ms": value, "parse_ms": 1, "plan_ms": 1,
+             "peak_rss_kib": 100, "after_paint_monotonic_s": value / 1000,
+             "jump_frame_ms": value}
+            for value in values
+        ]
+        # launch/window-launch warm once; jump-frame starts directly.
+        if mode != "jump-frame":
+            rows.insert(0, rows[0])
+        output = io.StringIO()
+        with (patch("sys.argv", ["measure.py", mode, "--profile", profile,
+                                "--runs", str(len(values))]),
+              patch.object(measure, "app_binary", return_value=measure.Path("binary")),
+              patch.object(measure, "profile_path", return_value=measure.Path(profile)),
+              patch.object(measure, "run_measure", side_effect=rows),
+              patch.object(measure.time, "clock_gettime", return_value=0),
+              contextlib.redirect_stdout(output)):
+            measure.main()
+        return json.loads(output.getvalue())
+
+    def test_profiles_and_modes_never_claim_presentation_compliance(self):
+        for profile in measure.PROFILES:
+            for mode in ("launch", "window-launch", "jump-frame"):
+                with self.subTest(profile=profile, mode=mode):
+                    report = self.report(mode, profile, [1, 2, 3, 4, 5])
+                    self.assertEqual(report["d016_profile"], profile)
+                    self.assertIsNone(report["meets_target"])
+                    self.assertEqual(report["reference_warm_launch_target_ms"], 400)
+                    self.assertEqual(report["reference_cold_launch_target_ms"], 700)
+                    self.assertNotIn("presented_ms", report)
+                    if mode == "launch":
+                        self.assertIsNone(report["target_ms"])
+                        self.assertIsNone(report["proxy_within_target"])
+                        self.assertIn("No warm or cold launch verdict", report["target_note"])
+                    else:
+                        self.assertEqual(report["target_ms"], 150 if mode == "jump-frame" else 400)
+                        invalid_jump = mode == "jump-frame" and profile == "long-lines-1mib"
+                        self.assertIs(report["proxy_within_target"], None if invalid_jump else True)
+                        if invalid_jump:
+                            self.assertIn("not an off-screen jump", report["target_note"])
+
+    def test_outliers_are_retained_and_determine_proxy_comparison(self):
+        for profile in measure.PROFILES:
+            for mode, field, limit in (("window-launch", "spawn_to_after_paint_ms", 400),
+                                       ("jump-frame", "jump_frame_ms", 150)):
+                report = self.report(mode, profile, [1, 2, 3, 4, limit + 1])
+                self.assertAlmostEqual(report[field]["max"], limit + 1)
+                invalid_jump = mode == "jump-frame" and profile == "long-lines-1mib"
+                self.assertIs(report["proxy_within_target"], None if invalid_jump else False)
+                self.assertIsNone(report["meets_target"])
+                if not invalid_jump:
+                    report = self.report(mode, profile, [limit] * 5)
+                    self.assertIs(report["proxy_within_target"], True)
+
+    def test_invalid_run_count_fails_before_running_binary(self):
+        with (patch("sys.argv", ["measure.py", "launch", "--runs", "0"]),
+              patch.object(measure, "app_binary") as binary,
+              contextlib.redirect_stderr(io.StringIO()),
+              self.assertRaises(SystemExit)):
+            measure.main()
+        binary.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

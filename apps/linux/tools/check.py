@@ -105,6 +105,7 @@ def main() -> None:
     parser.parse_args()
     if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         raise SystemExit("A graphical session is required: run under Wayland, X11 or xvfb-run")
+    run(sys.executable, str(APP_ROOT / "tools" / "test_measure.py"))
     run(sys.executable, "tools/generate_performance_fixtures.py", cwd=REPO_ROOT)
     for configuration in ("debug", "release"):
         prepare_core(configuration)
