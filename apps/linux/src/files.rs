@@ -1618,26 +1618,44 @@ fn save_restoration_after_anchor_index(
             let _ = warmed.anchor_at(0);
         })
         .await;
-        let current = window.upgrade().is_some_and(|state| {
-            state.try_borrow_mut().is_ok_and(|mut st| {
-                // A newer load owns the marker under a newer serial.
-                if st
-                    .restoration_pending
-                    .as_ref()
-                    .is_some_and(|p| p.0 == serial)
-                {
-                    st.restoration_pending = None;
-                }
-                st.loader
-                    .document
-                    .as_ref()
-                    .is_some_and(|latest| Arc::ptr_eq(latest, &document))
-            })
-        });
-        if current {
-            save_all_restoration();
-        }
+        finish_deferred_restoration(window, document, serial);
     });
+}
+
+/// Clear this load's pending marker, then save if the window still shows the
+/// document. A busy window state retries on idle rather than skipping, so the
+/// marker cannot outlive the save it stands in for.
+fn finish_deferred_restoration(
+    window: Weak<RefCell<WindowDocument>>,
+    document: Arc<markdown_linux_core::CoreDocument>,
+    serial: u64,
+) {
+    let Some(state) = window.upgrade() else {
+        return;
+    };
+    let current = {
+        let Ok(mut st) = state.try_borrow_mut() else {
+            glib::idle_add_local_once(move || {
+                finish_deferred_restoration(window, document, serial);
+            });
+            return;
+        };
+        // A newer load owns the marker under a newer serial.
+        if st
+            .restoration_pending
+            .as_ref()
+            .is_some_and(|p| p.0 == serial)
+        {
+            st.restoration_pending = None;
+        }
+        st.loader
+            .document
+            .as_ref()
+            .is_some_and(|latest| Arc::ptr_eq(latest, &document))
+    };
+    if current {
+        save_all_restoration();
+    }
 }
 
 /// Save every window without capturing a position on the GTK thread for a

@@ -640,3 +640,13 @@ gave 626.64 / 631.94 / 634.99 ms (executable
 consistency check, not a new before/after comparison. The comparison above
 retains implementation `c443db6`. The multi-window fix changes behavior
 significantly, so Grok review 2 is requested.
+
+Grok [review 2](https://github.com/awesomejt/markdown/pull/108#pullrequestreview-6140407326)
+reviewed `83d2531cf1e335233e69189b1fb11fb684f8b09e` with 0 blockers, 0 concerns
+and 1 nit; both earlier concerns are confirmed addressed. The nit: a failed
+window-state borrow would skip clearing the pending marker. Non-blocking saves
+would then keep recording the restored position until the next load. The
+clear now retries on idle instead of skipping, and the save runs after it.
+`python3 apps/linux/tools/check.py` passed again in both configurations. Under
+D-029 this review approves the merge. No further review is requested for this
+nit-only fix; two of three reviews were used.
