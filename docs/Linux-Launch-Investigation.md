@@ -518,8 +518,9 @@ only if the window still exists and its loader still holds that same document
 schedules one; close, detach and shutdown still save synchronously. The capture
 itself is unchanged, so anchors still carry the latest generation and include
 any selection. The launch trace drops the restoration milestones from its
-timed pre-frame sequence. Capture before the frame now fails validation, and
-capture is accepted only afterwards. A host unit test covers both orders. The
+timed sequence. Capture inside load handling (before `load_handled`) now fails
+validation; capture after it is accepted before or after the frame. A host unit
+test covers those orders. The
 documents GTK smoke checks that the deferred save records the loaded document
 with a top anchor, and that after a reload is superseded by another open and
 the saves settle, only the newer document is recorded.
@@ -601,3 +602,41 @@ Use the pinned Linux toolchain environment from HANDOFF.md. Passed:
   target directory. Then alternate pairs as in the
   [LNX-003C snippet](#lnx-003c-reproduction-and-validation), with both binaries
   and both modes.
+
+### LNX-003E review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/108#pullrequestreview-6140337256)
+reviewed `c2b2d278110dd92af24f6bb3cc6344acb8b4c264` with 0 blockers,
+2 concerns and 1 nit. All three are addressed:
+
+- **Multi-window capture (concern).** `save_all_restoration` captured every
+  window. So one window's deferred save could build another window's pending
+  anchor index on the GTK thread. Each window now records a pending marker
+  (load serial plus any restored position) until its own deferred save runs.
+  Non-blocking saves record that position instead of capturing; a newer load
+  replaces the marker, and only the matching serial clears it. Closing the last
+  window and shutdown still capture every window synchronously, because no
+  deferred save follows them.
+- **Timing-dependent trace (concern).** On small documents the deferred save
+  can finish before `frame_hooked`, which falsely failed validation. Validation
+  now checks the publication milestones with the restoration marks filtered
+  out, and rejects those marks only before `load_handled`. Intervals are
+  computed over the publication milestones, so any deferred capture time
+  stays inside its enclosing interval. The host test covers absent capture,
+  capture after handling before and after the frame, capture at exit, capture
+  inside handling, and an extra milestone.
+- **Superseded smoke (nit).** The reload is normally discarded before it
+  installs, so the smoke checks the end state, not the deferred save's own
+  skip. Its comment now says so. Forcing that race with a tiny fixture would be
+  timing-dependent.
+
+Revalidation passed: `python3 apps/linux/tools/check.py`, with the same test
+counts, smokes, relaunch and artifact checks in both configurations. After a
+release rebuild, three traced launches each of 5 MiB, 1 MiB and a three-line
+document validated with matching viewport text and no capture in load
+handling. A five-run `measure.py window-launch-trace --profile prose-5mib`
+gave 626.64 / 631.94 / 634.99 ms (executable
+`f145a5e08022e360d346690b7266795e41751c4e372a9073ce6ec0ca69657761`). This is a
+consistency check, not a new before/after comparison. The comparison above
+retains implementation `c443db6`. The multi-window fix changes behavior
+significantly, so Grok review 2 is requested.

@@ -447,7 +447,10 @@ async fn documents(app: &gtk::Application, window: &gtk::ApplicationWindow) -> R
         crate::files::source(window).as_deref() == Some(b"# Recovered\n")
     })
     .await?;
-    // A superseded load's deferred save must not record the older document.
+    // After a reload superseded by another open, saves settle on the newer
+    // document. The reload is normally discarded before it installs, so this
+    // checks the end state; it does not force the deferred save's own
+    // superseded-document skip, which a tiny fixture cannot time reliably.
     let newer = directory.join("newer.md");
     std::fs::write(&newer, b"# Newer\n").map_err(|_| "newer fixture")?;
     std::fs::write(&path, b"# Superseded\n").map_err(|_| "superseded fixture")?;
