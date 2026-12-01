@@ -530,11 +530,20 @@ CORE-006 no longer carry. The three host chains are independent.
 - **WIN-003A / LNX-003A — Investigate native performance gaps.** On each
   named host reproduce and profile the recorded misses and materialize focused
   follow-up phases before the respective platform aggregate.
+- **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
+  profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
+- **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
+  actual load-to-present path, assess the frame proxy, and scope optimization.
+- **LNX-003D — Investigate Linux long-line layout latency.** Measure and
+  improve launch and navigation with valid off-screen evidence, preserving
+  accessibility, selection, and text fidelity. See the
+  [investigation](docs/Linux-Launch-Investigation.md).
 - **MAC-003, WIN-003, LNX-003 — Platform release evidence.** Resolve each
   platform's open performance and native validation gaps before DESK-002.
   macOS is split into MAC-003E→F→G then MAC-003; see
   [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Windows and
-  Linux still need host-local investigation before their aggregates.
+  Linux follow-ups LNX-003B–D precede LNX-003; Windows still needs a
+  host-local investigation (WIN-003A).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -743,7 +752,8 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003; LNX-003A -> LNX-003
+WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003
+LNX-003B -> LNX-003D -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
 HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003
 DESK-002 -> IOS-001 -> IOS-002

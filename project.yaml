@@ -1,11 +1,11 @@
 contract_version: project-state/v1
-revision: 969
+revision: 987
 project: &id003
   concurrency_limit: 1
   created_at: '2026-10-24T23:34:09.871478+00:00'
   project_ref: markdown-native
   status: active
-  updated_at: '2026-11-26T08:39:59.159105+00:00'
+  updated_at: '2026-12-01T19:01:08.712064+00:00'
   workflow_id: native-app-development
   workflow_version: '2'
 phases: &id005
@@ -394,11 +394,9 @@ tasks:
     title: Pass cross-desktop skeleton gate
     updated_at: '2026-11-14T08:09:24.933664+00:00'
     validation_expectations: All desktop skeletons pass or have accepted documented deviations.
-  - &id009
-    active_pass_ref: null
+  - active_pass_ref: null
     blockers:
-      - &id011
-        id: 01c3402f-aabd-4098-8387-ac0a81c4f5b4
+      - id: 01c3402f-aabd-4098-8387-ac0a81c4f5b4
         reason: WIN-002 validation requires performance budgets to pass, but prose warm-launch medians
           are 456.95/1258.03 ms versus 400 ms and cold/manual evidence is unrun. Linux aggregate and Windows
           acceptance report carry gaps to DESK-002; explicit owner disposition is required to reconcile
@@ -427,11 +425,10 @@ tasks:
     validation_expectations: Windows R1 functional aggregate acceptance passes with fresh native/common
       checks. Per owner 2026-11-16, explicit performance misses and unrun native evidence carry to DESK-002
       without waiving targets; see docs/Windows-MVP-Acceptance.md.
-  - &id006
+  - &id002
     active_pass_ref: null
     blockers:
-      - &id015
-        id: 35353b16-b4d9-4356-b809-b5e9ca151e21
+      - id: 35353b16-b4d9-4356-b809-b5e9ca151e21
         reason: The recorded performance-pass criterion conflicts with the owner-approved functional closeout
           boundary.
         blocker_type: decision
@@ -473,10 +470,10 @@ tasks:
     title: Build Linux basic MVP
     updated_at: '2026-11-15T03:57:44.256691+00:00'
     validation_expectations: Linux R1 acceptance and performance budgets pass.
-  - &id018
+  - &id007
     active_pass_ref: null
     blockers:
-      - &id027
+      - &id016
         id: 50c6b55a-36c1-412f-8f8f-22c501f48016
         reason: Platform release evidence and budgets must be resolved before the gate.
         blocker_type: dependency
@@ -2171,8 +2168,7 @@ tasks:
     created_at: '2026-11-14T08:04:43.925456+00:00'
     updated_at: '2026-11-17T01:41:41.233783+00:00'
     completed_at: '2026-11-17T01:41:41.233783+00:00'
-  - &id007
-    id: e87a2592-f437-4979-be70-7c5d1e8cd9c2
+  - id: e87a2592-f437-4979-be70-7c5d1e8cd9c2
     task_key: WIN-002F
     title: 'WIN native: Development packaging and complete R1 conformance'
     description: 'Windows: Deliver installable development packaging and complete R1 conformance with
@@ -2290,8 +2286,7 @@ tasks:
     created_at: '2026-11-14T08:04:58.124283+00:00'
     updated_at: '2026-11-15T03:44:57.542116+00:00'
     completed_at: '2026-11-15T03:44:57.542116+00:00'
-  - &id002
-    id: e2f59fae-607c-417b-9474-15e47e1716d2
+  - id: e2f59fae-607c-417b-9474-15e47e1716d2
     task_key: WIN-002E-FIX
     title: Recover WIN-002E Windows smoke CI and merge
     description: 'Resolve PR #93 smoke timeout and premature closeout discrepancy before WIN-002F. Preserve
@@ -2308,7 +2303,7 @@ tasks:
     created_at: '2026-11-17T02:47:40.346163+00:00'
     updated_at: '2026-11-17T03:29:49.203068+00:00'
     completed_at: '2026-11-17T03:29:49.203068+00:00'
-  - &id020
+  - &id009
     id: 220aca51-c05e-4673-a89f-0e14424d751e
     task_key: MAC-003A
     title: Investigate macOS launch budget misses
@@ -2326,7 +2321,7 @@ tasks:
     created_at: '2026-11-18T05:22:37.790703+00:00'
     updated_at: '2026-11-18T05:36:24.739514+00:00'
     completed_at: '2026-11-18T05:36:24.739514+00:00'
-  - &id021
+  - &id010
     id: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     task_key: MAC-003
     title: Resolve macOS desktop release evidence gaps
@@ -2354,7 +2349,7 @@ tasks:
     created_at: '2026-11-18T05:22:38.803373+00:00'
     updated_at: '2026-11-26T08:39:59.159105+00:00'
     completed_at: null
-  - &id022
+  - &id011
     id: 105164e9-4c95-4681-98f1-0540f9166e13
     task_key: WIN-003
     title: Resolve Windows desktop release evidence gaps
@@ -2372,7 +2367,7 @@ tasks:
     created_at: '2026-11-18T05:22:39.813312+00:00'
     updated_at: '2026-11-18T05:26:39.842263+00:00'
     completed_at: null
-  - &id023
+  - &id012
     id: a55090fe-e1bd-425d-b5e5-4bd4ef938508
     task_key: LNX-003
     title: Resolve Linux desktop release evidence gaps
@@ -2390,7 +2385,7 @@ tasks:
     created_at: '2026-11-18T05:22:40.837962+00:00'
     updated_at: '2026-11-18T05:26:40.912662+00:00'
     completed_at: null
-  - &id028
+  - &id017
     id: e287650a-de67-4146-92e2-c1e485279881
     task_key: WIN-003A
     title: Investigate WIN release performance gaps
@@ -2417,7 +2412,7 @@ tasks:
     created_at: '2026-11-18T05:26:34.507742+00:00'
     updated_at: '2026-11-26T05:26:02.570906+00:00'
     completed_at: null
-  - &id030
+  - &id019
     id: bab83e5a-822f-453f-b25f-4b458105a4e7
     task_key: LNX-003A
     title: Investigate LNX release performance gaps
@@ -2429,22 +2424,24 @@ tasks:
     model_tier: null
     validation_expectations: Record named host, fixture, repeated measurements and profiling evidence;
       distinguish measured causes from hypotheses and create focused follow-up tasks as needed.
-    status: blocked
+    status: completed
     active_pass_ref: null
     blockers:
-      - id: 44784d14-d474-4edc-9f73-2ee1d72269a0
+      - &id047
+        id: 44784d14-d474-4edc-9f73-2ee1d72269a0
         reason: LNX-003A requires native Linux host measurements; cannot claim Linux evidence from macOS.
           Resume on Linux after resolving this host-limitation blocker.
         blocker_type: host_limitation
         reference: docs/Delivery-Workflow.md work-in-batches-on-the-current-host
         related_task_ref: null
         created_at: '2026-11-26T07:14:18.424993+00:00'
-        resolved_at: null
-        resolution_evidence: null
+        resolved_at: '2026-12-01T18:49:56.713233+00:00'
+        resolution_evidence: Native Linux x86_64 Ryzen 9 5950X CachyOS KDE Wayland session, matching named
+          Linux baseline; GTK 4.24.2 available.
     created_at: '2026-11-18T05:26:36.561045+00:00'
-    updated_at: '2026-11-26T07:14:18.424993+00:00'
-    completed_at: null
-  - &id033
+    updated_at: '2026-12-01T19:01:08.712064+00:00'
+    completed_at: '2026-12-01T19:01:08.712064+00:00'
+  - &id021
     id: 35c87b4e-c3b4-4ae3-82e0-3c2c4e7b0857
     task_key: MAC-003B
     title: Attribute macOS document loading time
@@ -2464,7 +2461,7 @@ tasks:
     created_at: '2026-11-18T05:32:01.743483+00:00'
     updated_at: '2026-11-26T05:18:29.138916+00:00'
     completed_at: '2026-11-26T05:18:29.138916+00:00'
-  - &id035
+  - &id023
     id: 3073b3c8-9c32-41ff-8bc9-f3688a8ccc2c
     task_key: MAC-003C
     title: Attribute macOS startup and presentation time
@@ -2482,7 +2479,7 @@ tasks:
     created_at: '2026-11-18T05:34:33.340402+00:00'
     updated_at: '2026-11-26T06:06:52.426437+00:00'
     completed_at: '2026-11-26T06:06:52.426437+00:00'
-  - &id039
+  - &id027
     id: b40d5866-1764-40cd-94be-7a4d0e81d591
     task_key: CORE-007
     title: Optimize shared core 5 MiB parse and flat-view encoding
@@ -2503,7 +2500,7 @@ tasks:
     created_at: '2026-11-26T04:02:32.766923+00:00'
     updated_at: '2026-11-26T07:58:51.145220+00:00'
     completed_at: '2026-11-26T07:58:51.145220+00:00'
-  - &id045
+  - &id033
     id: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
     task_key: MAC-003D
     title: Reduce macOS ReaderWindow construction cost at launch
@@ -2525,7 +2522,7 @@ tasks:
     created_at: '2026-11-26T05:33:53.736064+00:00'
     updated_at: '2026-11-26T06:48:16.261901+00:00'
     completed_at: '2026-11-26T06:48:16.261901+00:00'
-  - &id052
+  - &id040
     id: e20ed5bf-bdce-4f03-863c-f6f7ee10e3f7
     task_key: MAC-003E
     title: Measure macOS cold Launch Services launch
@@ -2547,7 +2544,7 @@ tasks:
     created_at: '2026-11-26T08:17:07.168302+00:00'
     updated_at: '2026-11-26T08:17:07.168302+00:00'
     completed_at: null
-  - &id053
+  - &id041
     id: 95526233-83c0-42bb-8e20-75168b7ae0ad
     task_key: MAC-003F
     title: Collect macOS manual release evidence
@@ -2569,7 +2566,7 @@ tasks:
     created_at: '2026-11-26T08:17:08.037543+00:00'
     updated_at: '2026-11-26T08:17:08.037543+00:00'
     completed_at: null
-  - &id054
+  - &id042
     id: ccfeac0f-4128-4968-aba6-6b2a07a8e91d
     task_key: MAC-003G
     title: Reconcile residual macOS D-016 and display gaps
@@ -2590,6 +2587,63 @@ tasks:
     blockers: []
     created_at: '2026-11-26T08:17:08.859521+00:00'
     updated_at: '2026-11-26T08:17:08.859521+00:00'
+    completed_at: null
+  - &id049
+    id: 4ffd8c49-578b-4758-8dc3-ddf2f8f93882
+    task_key: LNX-003B
+    title: Correct Linux performance target reporting
+    description: Correct D-016 profile classification in Linux Python and Rust measurement reporting;
+      distinguish in-process pipeline proxies from warm or cold process-to-presentation evidence and cover
+      accepted profiles with regression checks.
+    phase: desktop-apps
+    role: coder
+    priority: 90
+    model_tier: null
+    validation_expectations: Automated regression covers D-016 profiles and reporting modes; no pipeline
+      is labeled as proof of warm or cold launch compliance; native smoke verifies accurate output.
+    status: pending
+    active_pass_ref: null
+    blockers: []
+    created_at: '2026-12-01T18:55:42.885118+00:00'
+    updated_at: '2026-12-01T18:56:32.210099+00:00'
+    completed_at: null
+  - &id050
+    id: d1cc02db-4c15-49ac-b602-f76021246376
+    task_key: LNX-003C
+    title: Attribute Linux 5 MiB presentation latency
+    description: Instrument the actual Linux 5 MiB launch-to-present path with non-overlapping stages;
+      measure contributors on the named host and define a bounded optimization phase from the evidence.
+    phase: desktop-apps
+    role: coder
+    priority: 90
+    model_tier: null
+    validation_expectations: Repeated named-host frame and stage spreads with binary and fixture identity;
+      distinguish overlap and instrumentation overhead; materialize needed optimization task.
+    status: pending
+    active_pass_ref: null
+    blockers: []
+    created_at: '2026-12-01T18:55:44.577152+00:00'
+    updated_at: '2026-12-01T18:55:44.577152+00:00'
+    completed_at: null
+  - &id051
+    id: 7de94333-33e1-45fb-a0d0-1d1dabd6a957
+    task_key: LNX-003D
+    title: Investigate Linux long-line layout latency
+    description: Investigate and reduce long-line launch and first-jump latency with measured native evidence
+      while preserving text fidelity, selection, and accessibility. Split further if profiling reveals
+      a larger change.
+    phase: desktop-apps
+    role: coder
+    priority: 90
+    model_tier: null
+    validation_expectations: Repeated named-host before/after launch and outline-activation spreads, plus
+      a valid off-screen long-line jump measurement; selection, accessibility and text fidelity checks;
+      no target waiver.
+    status: pending
+    active_pass_ref: null
+    blockers: []
+    created_at: '2026-12-01T18:55:46.272192+00:00'
+    updated_at: '2026-12-01T18:56:38.613749+00:00'
     completed_at: null
 relationships:
   - predecessor_task_ref: 7fe339d7-90ce-4211-9a0a-91be7640aa42
@@ -3066,61 +3120,77 @@ relationships:
   - predecessor_task_ref: e2f59fae-607c-417b-9474-15e47e1716d2
     successor_task_ref: e87a2592-f437-4979-be70-7c5d1e8cd9c2
     relationship: blocks
-  - &id024
+  - &id013
     predecessor_task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     successor_task_ref: 825de535-1b7f-447d-94e5-0cc4b1924410
     relationship: blocks
-  - &id025
+  - &id014
     predecessor_task_ref: 105164e9-4c95-4681-98f1-0540f9166e13
     successor_task_ref: 825de535-1b7f-447d-94e5-0cc4b1924410
     relationship: blocks
-  - &id026
+  - &id015
     predecessor_task_ref: a55090fe-e1bd-425d-b5e5-4bd4ef938508
     successor_task_ref: 825de535-1b7f-447d-94e5-0cc4b1924410
     relationship: blocks
-  - &id029
+  - &id018
     predecessor_task_ref: e287650a-de67-4146-92e2-c1e485279881
     successor_task_ref: 105164e9-4c95-4681-98f1-0540f9166e13
     relationship: blocks
-  - &id031
-    predecessor_task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
-    successor_task_ref: a55090fe-e1bd-425d-b5e5-4bd4ef938508
-    relationship: blocks
-  - &id034
+  - &id022
     predecessor_task_ref: 220aca51-c05e-4673-a89f-0e14424d751e
     successor_task_ref: 35c87b4e-c3b4-4ae3-82e0-3c2c4e7b0857
     relationship: blocks
-  - &id036
+  - &id024
     predecessor_task_ref: 220aca51-c05e-4673-a89f-0e14424d751e
     successor_task_ref: 3073b3c8-9c32-41ff-8bc9-f3688a8ccc2c
     relationship: blocks
-  - &id040
+  - &id028
     predecessor_task_ref: 35c87b4e-c3b4-4ae3-82e0-3c2c4e7b0857
     successor_task_ref: b40d5866-1764-40cd-94be-7a4d0e81d591
     relationship: blocks
-  - &id041
+  - &id029
     predecessor_task_ref: b40d5866-1764-40cd-94be-7a4d0e81d591
     successor_task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     relationship: blocks
-  - &id046
+  - &id034
     predecessor_task_ref: 3073b3c8-9c32-41ff-8bc9-f3688a8ccc2c
     successor_task_ref: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
     relationship: blocks
-  - &id047
+  - &id035
     predecessor_task_ref: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
     successor_task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     relationship: blocks
-  - &id055
+  - &id043
     predecessor_task_ref: 95526233-83c0-42bb-8e20-75168b7ae0ad
     successor_task_ref: ccfeac0f-4128-4968-aba6-6b2a07a8e91d
     relationship: blocks
-  - &id056
+  - &id044
     predecessor_task_ref: ccfeac0f-4128-4968-aba6-6b2a07a8e91d
     successor_task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     relationship: blocks
-  - &id058
+  - &id046
     predecessor_task_ref: e20ed5bf-bdce-4f03-863c-f6f7ee10e3f7
     successor_task_ref: ccfeac0f-4128-4968-aba6-6b2a07a8e91d
+    relationship: blocks
+  - &id052
+    predecessor_task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
+    successor_task_ref: 4ffd8c49-578b-4758-8dc3-ddf2f8f93882
+    relationship: blocks
+  - &id053
+    predecessor_task_ref: 4ffd8c49-578b-4758-8dc3-ddf2f8f93882
+    successor_task_ref: d1cc02db-4c15-49ac-b602-f76021246376
+    relationship: blocks
+  - &id054
+    predecessor_task_ref: 7de94333-33e1-45fb-a0d0-1d1dabd6a957
+    successor_task_ref: a55090fe-e1bd-425d-b5e5-4bd4ef938508
+    relationship: blocks
+  - &id056
+    predecessor_task_ref: 4ffd8c49-578b-4758-8dc3-ddf2f8f93882
+    successor_task_ref: 7de94333-33e1-45fb-a0d0-1d1dabd6a957
+    relationship: blocks
+  - &id057
+    predecessor_task_ref: d1cc02db-4c15-49ac-b602-f76021246376
+    successor_task_ref: a55090fe-e1bd-425d-b5e5-4bd4ef938508
     relationship: blocks
 passes:
   - actor: codex-root
@@ -9813,8 +9883,7 @@ passes:
     completed_at: '2026-11-17T01:41:41.233783+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id001
-    id: 581ec675-9e3f-4d24-b749-1adc65bcf3b8
+  - id: 581ec675-9e3f-4d24-b749-1adc65bcf3b8
     sequence: 158
     task_ref: e2f59fae-607c-417b-9474-15e47e1716d2
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
@@ -9852,8 +9921,7 @@ passes:
     completed_at: '2026-11-17T03:29:49.203068+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id008
-    id: 8b7192a7-d0f7-4f2f-b06d-bbee2fdf6c1e
+  - id: 8b7192a7-d0f7-4f2f-b06d-bbee2fdf6c1e
     sequence: 159
     task_ref: e87a2592-f437-4979-be70-7c5d1e8cd9c2
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
@@ -9901,8 +9969,7 @@ passes:
     completed_at: '2026-11-17T05:16:29.029360+00:00'
     lease_expires_at: null
     lease_version: 2
-  - &id010
-    id: 5070ac30-d352-46b1-811d-0e65b31716a8
+  - id: 5070ac30-d352-46b1-811d-0e65b31716a8
     sequence: 160
     task_ref: a60e0069-bd18-4cd9-9948-3cbef228075c
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
@@ -9944,8 +10011,7 @@ passes:
     completed_at: '2026-11-17T05:56:31.799407+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id012
-    id: 7ef94ea9-8c92-4fc8-bc62-2d18128ab83d
+  - id: 7ef94ea9-8c92-4fc8-bc62-2d18128ab83d
     sequence: 161
     task_ref: a60e0069-bd18-4cd9-9948-3cbef228075c
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
@@ -9981,8 +10047,7 @@ passes:
     completed_at: '2026-11-17T06:01:28.931338+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id013
-    id: 97c96b1c-b41a-472d-9c0c-1c76997d8941
+  - id: 97c96b1c-b41a-472d-9c0c-1c76997d8941
     sequence: 162
     task_ref: 24510aac-66c0-4f32-886b-41c796a20ade
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
@@ -10014,8 +10079,7 @@ passes:
     completed_at: '2026-11-17T06:22:58.610244+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id014
-    id: 3d05dd11-55bd-4db3-a620-2c636916be0f
+  - id: 3d05dd11-55bd-4db3-a620-2c636916be0f
     sequence: 163
     task_ref: 24510aac-66c0-4f32-886b-41c796a20ade
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
@@ -10039,7 +10103,7 @@ passes:
     completed_at: '2026-11-17T06:25:13.670465+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id016
+  - &id001
     id: 47850629-cb49-449b-851c-5c7c749a72c2
     sequence: 164
     task_ref: 24510aac-66c0-4f32-886b-41c796a20ade
@@ -10065,7 +10129,7 @@ passes:
     completed_at: '2026-11-17T06:26:11.244370+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id017
+  - &id006
     id: cb342a89-18be-4e56-bf9d-450b7ce06c63
     sequence: 165
     task_ref: 24510aac-66c0-4f32-886b-41c796a20ade
@@ -10096,7 +10160,7 @@ passes:
     completed_at: '2026-11-17T06:30:56.230634+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id019
+  - &id008
     id: 16a337c4-0c16-47d3-82ed-aac03451f796
     sequence: 166
     task_ref: 825de535-1b7f-447d-94e5-0cc4b1924410
@@ -10119,7 +10183,7 @@ passes:
     completed_at: '2026-11-18T05:22:56.986770+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id032
+  - &id020
     id: 2abdbf37-eb68-4bb2-97ab-d4cd728865f9
     sequence: 167
     task_ref: 220aca51-c05e-4673-a89f-0e14424d751e
@@ -10144,7 +10208,7 @@ passes:
     completed_at: '2026-11-18T05:32:31.993135+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id037
+  - &id025
     id: 3c3051e5-24c2-41d2-9e51-cc6fcb81bedd
     sequence: 168
     task_ref: 220aca51-c05e-4673-a89f-0e14424d751e
@@ -10171,7 +10235,7 @@ passes:
     completed_at: '2026-11-18T05:36:24.739514+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id038
+  - &id026
     id: 98116837-fb7c-4312-bdcc-69da628197d0
     sequence: 169
     task_ref: 35c87b4e-c3b4-4ae3-82e0-3c2c4e7b0857
@@ -10203,7 +10267,7 @@ passes:
     completed_at: '2026-11-26T04:08:03.538000+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id042
+  - &id030
     id: 9eede0b2-1599-4b80-8597-4c2258907015
     sequence: 170
     task_ref: 35c87b4e-c3b4-4ae3-82e0-3c2c4e7b0857
@@ -10236,7 +10300,7 @@ passes:
     completed_at: '2026-11-26T05:18:29.138916+00:00'
     lease_expires_at: null
     lease_version: 2
-  - &id043
+  - &id031
     id: 5dc57d31-4d8a-474e-bf23-59d1db88a9a9
     sequence: 171
     task_ref: e287650a-de67-4146-92e2-c1e485279881
@@ -10266,7 +10330,7 @@ passes:
     completed_at: '2026-11-26T05:26:02.570906+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id044
+  - &id032
     id: 1b815c49-bd1c-44d7-8b10-0fedc2340d90
     sequence: 172
     task_ref: 3073b3c8-9c32-41ff-8bc9-f3688a8ccc2c
@@ -10300,7 +10364,7 @@ passes:
     completed_at: '2026-11-26T06:06:52.426437+00:00'
     lease_expires_at: null
     lease_version: 4
-  - &id048
+  - &id036
     id: 3e3bfc3b-9378-4444-b7ef-320a8cccd85b
     sequence: 173
     task_ref: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
@@ -10344,7 +10408,7 @@ passes:
     completed_at: '2026-11-26T06:48:16.261901+00:00'
     lease_expires_at: null
     lease_version: 5
-  - &id049
+  - &id037
     id: d4ffccde-33f4-4a67-a68b-840f9fbe7906
     sequence: 174
     task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
@@ -10374,7 +10438,7 @@ passes:
     completed_at: '2026-11-26T07:14:18.424993+00:00'
     lease_expires_at: null
     lease_version: 1
-  - &id050
+  - &id038
     id: f650bb77-bbf6-48ed-a48e-6096966e57c7
     sequence: 175
     task_ref: b40d5866-1764-40cd-94be-7a4d0e81d591
@@ -10415,7 +10479,7 @@ passes:
     completed_at: '2026-11-26T07:58:51.145220+00:00'
     lease_expires_at: null
     lease_version: 5
-  - &id051
+  - &id039
     id: f0e5e5a5-86ef-483f-8524-a633f3576cdf
     sequence: 176
     task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
@@ -10449,7 +10513,7 @@ passes:
     completed_at: '2026-11-26T08:19:19.230562+00:00'
     lease_expires_at: null
     lease_version: 3
-  - &id057
+  - &id045
     id: 769fee6b-c501-47ca-ad61-bf0bdcf7e974
     sequence: 177
     task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
@@ -10489,664 +10553,65 @@ passes:
     completed_at: '2026-11-26T08:39:59.159105+00:00'
     lease_expires_at: null
     lease_version: 2
+  - &id048
+    id: 16fe0f62-d13a-43c3-a5a0-2e0926eddfcd
+    sequence: 178
+    task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
+    phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
+    actor: codex
+    status: completed
+    outcome: partial
+    objective: Reproduce and profile Linux release performance gaps on the named host and specify bounded
+      follow-up work.
+    summary: Linux performance investigation and bounded follow-up graph prepared for review.
+    handoff: 'Branch docs/lnx-003a-performance-investigation: open task PR into develop after common checks;
+      await Grok review and CI, fix findings and close out under D-029.'
+    validation_result: Five native Wayland release runs per profile for window-launch, jump-frame, in-process
+      launch and refresh; core probes and sparse debugger samples; python3 tools/check.py common passed.
+    evidence:
+      report: docs/Linux-Launch-Investigation.md
+      source: d1c04d93e374d6490efe8cb5941cb4fad50ed11e
+    participants:
+      - role: investigator
+        result: measurements and report
+      - role: reviewer
+        result: measurement limitations corrected
+    blocker: null
+    execution_record: {}
+    started_at: '2026-12-01T18:50:07.627637+00:00'
+    last_heartbeat_at: null
+    completed_at: '2026-12-01T18:57:04.990898+00:00'
+    lease_expires_at: null
+    lease_version: 1
+  - &id055
+    id: ac6c25e4-9efd-41ed-9abd-6b58a67f839b
+    sequence: 179
+    task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
+    phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
+    actor: codex
+    status: completed
+    outcome: completed
+    objective: Address Grok nits, record approval and close out PR 104.
+    summary: LNX-003A native investigation and bounded follow-up graph completed; Grok nits addressed
+      in closeout.
+    handoff: null
+    validation_result: Native five-run release timing and profiling evidence documented; python3 tools/check.py
+      common passed; Grok review 0 blocker, 0 concern, 2 nits addressed; CI run 46720859867 green.
+    evidence:
+      pr: https://github.com/awesomejt/markdown/pull/104
+      reviewed_head: 92e939bf6837854d6154da1acc1281997cdea720
+      review: https://github.com/awesomejt/markdown/pull/104#pullrequestreview-6356089841
+      approval: D-029 clean Grok review
+      report: docs/Linux-Launch-Investigation.md
+    participants: []
+    blocker: null
+    execution_record: {}
+    started_at: '2026-12-01T19:00:33.932152+00:00'
+    last_heartbeat_at: null
+    completed_at: '2026-12-01T19:01:08.712064+00:00'
+    lease_expires_at: null
+    lease_version: 1
 idempotency:
-  af209c5c-7538-4467-8980-7ef4781d432d:
-    fingerprint: e1b88992648b32c062a8d5f25bc6334b39d692dd7545cd377655e19482dbcfe4
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 870
-      data:
-        pass: *id001
-        task: *id002
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T02:47:51.399333+00:00'
-        revision: 870
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id002
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id001
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 97
-            pending: 12
-            working: 1
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  6d7fbde8-fbac-48b8-bd68-533c137d4e9c:
-    fingerprint: 35ece37d2c73c153d39f9e4c0538e9bc25a91b25f220c88c50367299fdd9bb3a
-    response:
-      contract_version: project-state/v1
-      operation: finish_pass
-      revision: 871
-      data:
-        pass: *id001
-        task: *id002
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T03:29:49.203093+00:00'
-        revision: 871
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-          - *id007
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 98
-            pending: 12
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 2
-          blocked: 0
-        warnings: []
-        recommended_action: select_new_task
-  c9bc7d43-3c75-4564-b19a-65a23cc31b3a:
-    fingerprint: 7d763b2b5300644683a16b1ee074617ba45ca1cc5fec43d6040d9d3281df44bb
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 872
-      data:
-        pass: *id008
-        task: *id007
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T04:31:57.855922+00:00'
-        revision: 872
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id007
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id008
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id008
-        queue_counts:
-          by_status:
-            completed: 98
-            pending: 11
-            working: 1
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  5df98ab8-6d12-4c1d-a170-9e87df734cf1:
-    fingerprint: 2319e8b846a48aa488e42e55934b9297fd2ed09b9e6be9ba6d6ade8e991b5dbe
-    response:
-      contract_version: project-state/v1
-      operation: heartbeat_pass
-      revision: 873
-      data:
-        pass: *id008
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T04:53:17.905401+00:00'
-        revision: 873
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id007
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id008
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id008
-        queue_counts:
-          by_status:
-            completed: 98
-            pending: 11
-            working: 1
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  2c6fc379-8177-45b5-b96b-fc7b08c09384:
-    fingerprint: b18639618e996e4f0bd05ca7c475a3dfe8683f0b0b69f9c18aa205c7bb930531
-    response:
-      contract_version: project-state/v1
-      operation: finish_pass
-      revision: 874
-      data:
-        pass: *id008
-        task: *id007
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T05:16:29.029388+00:00'
-        revision: 874
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id009
-          - *id006
-        latest_pass: *id008
-        queue_counts:
-          by_status:
-            completed: 99
-            pending: 11
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 2
-          blocked: 0
-        warnings: []
-        recommended_action: select_new_task
-  win-002-start-20261116:
-    fingerprint: 71c3a5d1ec014666343b0655e5976cdd8470adc03112eb98c61a1bea08729d53
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 875
-      data:
-        pass: *id010
-        task: *id009
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T05:53:10.857000+00:00'
-        revision: 875
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id009
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id010
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id010
-        queue_counts:
-          by_status:
-            completed: 99
-            working: 1
-            pending: 10
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  win-002-acceptance-blocked-20261116:
-    fingerprint: de86ec86a1408bdb732332e0e2238089326bc502339d210240c6079e4400a06c
-    response:
-      contract_version: project-state/v1
-      operation: finish_pass
-      revision: 876
-      data:
-        pass: *id010
-        task: *id009
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T05:56:31.799458+00:00'
-        revision: 876
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks:
-          - *id009
-        eligible_tasks:
-          - *id006
-        latest_pass: *id010
-        queue_counts:
-          by_status:
-            completed: 99
-            blocked: 1
-            pending: 10
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 1
-          blocked: 1
-        warnings: []
-        recommended_action: select_new_task
-  818f3ee7-2ef9-43ef-811e-5d2255651fef:
-    fingerprint: aaa9427c00fb3cb400f5265d7690c9c9dfcf535af045c7597c072ceaa8d7ce81
-    response:
-      contract_version: project-state/v1
-      operation: resolve_blocker
-      revision: 877
-      data:
-        task: *id009
-        blocker: *id011
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T05:59:14.217257+00:00'
-        revision: 877
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id009
-          - *id006
-        latest_pass: *id010
-        queue_counts:
-          by_status:
-            completed: 99
-            pending: 11
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 2
-          blocked: 0
-        warnings: []
-        recommended_action: select_new_task
-  00a5f7ca-b374-4985-b841-6fdf743a89d0:
-    fingerprint: 7fda26aab86f75157c0f26bc8885b78aeb61a8e410fb9dde52b193e6c239afea
-    response:
-      contract_version: project-state/v1
-      operation: update_task
-      revision: 878
-      data:
-        task: *id009
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T05:59:17.139965+00:00'
-        revision: 878
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id009
-          - *id006
-        latest_pass: *id010
-        queue_counts:
-          by_status:
-            completed: 99
-            pending: 11
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 2
-          blocked: 0
-        warnings: []
-        recommended_action: select_new_task
-  6ff348bc-3a65-4fca-8384-2a9aa744adfa:
-    fingerprint: af3b7316e5519e8c35473917ab46cfbc9ec1d449f5a57f5f0b2fdef9d17f2367
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 879
-      data:
-        pass: *id012
-        task: *id009
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T05:59:19.876374+00:00'
-        revision: 879
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id009
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id012
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id012
-        queue_counts:
-          by_status:
-            completed: 99
-            working: 1
-            pending: 10
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  d14d5acc-3c8e-425e-be7b-d9c751d880a5:
-    fingerprint: 6abc432238a0045f459e0e3e3edad2a89a99fadf2f06fd32a8bd7e7c3ae5de24
-    response:
-      contract_version: project-state/v1
-      operation: finish_pass
-      revision: 880
-      data:
-        pass: *id012
-        task: *id009
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:01:28.931368+00:00'
-        revision: 880
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id012
-        queue_counts:
-          by_status:
-            completed: 100
-            pending: 10
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: select_new_task
-  mac-002-aggregate-20261116-start:
-    fingerprint: a0819c9421912466276c86c28163ad7a6d3ea2c1953313dac72c70b142bd7929
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 881
-      data:
-        pass: *id013
-        task: *id006
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:18:31.271192+00:00'
-        revision: 881
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id006
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id013
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks: []
-        latest_pass: *id013
-        queue_counts:
-          by_status:
-            completed: 100
-            working: 1
-            pending: 9
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 0
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  mac-002-aggregate-20261116-partial:
-    fingerprint: 67f800702e87b778fb8b9b7d83b46d862df1754b7398a86ab1842d4020a82723
-    response:
-      contract_version: project-state/v1
-      operation: finish_pass
-      revision: 882
-      data:
-        pass: *id013
-        task: *id006
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:22:58.610259+00:00'
-        revision: 882
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease:
-          - *id006
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks: []
-        latest_pass: *id013
-        queue_counts:
-          by_status:
-            completed: 100
-            working: 1
-            pending: 9
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 0
-          blocked: 0
-        warnings: []
-        recommended_action: recover_stale_task
-  mac-002-boundary-resume:
-    fingerprint: 408752bbf653fd0cfb977c6a882eb818cc7ec84e4626765c68cd1429efa14023
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 883
-      data:
-        pass: *id014
-        task: *id006
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:25:02.193257+00:00'
-        revision: 883
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id006
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id014
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks: []
-        latest_pass: *id014
-        queue_counts:
-          by_status:
-            completed: 100
-            working: 1
-            pending: 9
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 0
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
-  mac-002-criterion-reconcile:
-    fingerprint: 820a749befb601cb446a0053f0ec431f5c072c0f42f082ae271737b0e375e8c9
-    response:
-      contract_version: project-state/v1
-      operation: finish_pass
-      revision: 884
-      data:
-        pass: *id014
-        task: *id006
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:25:13.670510+00:00'
-        revision: 884
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks:
-          - *id006
-        eligible_tasks: []
-        latest_pass: *id014
-        queue_counts:
-          by_status:
-            completed: 100
-            blocked: 1
-            pending: 9
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 0
-          blocked: 1
-        warnings: []
-        recommended_action: resolve_blocker
-  mac-002-update-criterion:
-    fingerprint: 68e541056e21622ed1eb00f8d2b1c8089315ae856dec669a48250df62b7b93c8
-    response:
-      contract_version: project-state/v1
-      operation: update_task
-      revision: 885
-      data:
-        task: *id006
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:25:24.874829+00:00'
-        revision: 885
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks:
-          - *id006
-        eligible_tasks: []
-        latest_pass: *id014
-        queue_counts:
-          by_status:
-            completed: 100
-            blocked: 1
-            pending: 9
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 0
-          blocked: 1
-        warnings: []
-        recommended_action: resolve_blocker
-  mac-002-resolve-criterion:
-    fingerprint: 08a8f6d454db6b55c07bc65c7e0a449d1d6899b932871bf1a99bd2146060e56d
-    response:
-      contract_version: project-state/v1
-      operation: resolve_blocker
-      revision: 886
-      data:
-        task: *id006
-        blocker: *id015
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:25:25.624735+00:00'
-        revision: 886
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks: []
-        working_tasks_without_active_lease: []
-        active_passes: []
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-        latest_pass: *id014
-        queue_counts:
-          by_status:
-            completed: 100
-            pending: 10
-          total: 110
-          active_passes: 0
-          stale_passes: 0
-          eligible: 1
-          blocked: 0
-        warnings: []
-        recommended_action: select_new_task
-  mac-002-review-start:
-    fingerprint: ae1c44e8b2ba1d082da13a0d93b441ad45cff41df91c77b4becf42802b75f10f
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 887
-      data:
-        pass: *id016
-        task: *id006
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:25:51.335049+00:00'
-        revision: 887
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id006
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id016
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks: []
-        latest_pass: *id016
-        queue_counts:
-          by_status:
-            completed: 100
-            working: 1
-            pending: 9
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 0
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
   mac-002-review-partial:
     fingerprint: b52abc4e3ef4e9f1e99ac954782988f55188ad3be4332b21260cbda1177d4647
     response:
@@ -11154,8 +10619,8 @@ idempotency:
       operation: finish_pass
       revision: 888
       data:
-        pass: *id016
-        task: *id006
+        pass: *id001
+        task: *id002
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-17T06:26:11.244386+00:00'
@@ -11165,12 +10630,12 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id006
+          - *id002
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks: []
-        latest_pass: *id016
+        latest_pass: *id001
         queue_counts:
           by_status:
             completed: 100
@@ -11190,8 +10655,8 @@ idempotency:
       operation: start_pass
       revision: 889
       data:
-        pass: *id017
-        task: *id006
+        pass: *id006
+        task: *id002
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-17T06:30:45.261811+00:00'
@@ -11200,14 +10665,14 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id006
+          - *id002
         working_tasks_without_active_lease: []
         active_passes:
-          - *id017
+          - *id006
         stale_passes: []
         blocked_tasks: []
         eligible_tasks: []
-        latest_pass: *id017
+        latest_pass: *id006
         queue_counts:
           by_status:
             completed: 100
@@ -11227,8 +10692,8 @@ idempotency:
       operation: finish_pass
       revision: 890
       data:
-        pass: *id017
-        task: *id006
+        pass: *id006
+        task: *id002
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-17T06:30:56.230652+00:00'
@@ -11242,8 +10707,8 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id018
-        latest_pass: *id017
+          - *id007
+        latest_pass: *id006
         queue_counts:
           by_status:
             completed: 101
@@ -11262,8 +10727,8 @@ idempotency:
       operation: start_pass
       revision: 891
       data:
-        pass: *id019
-        task: *id018
+        pass: *id008
+        task: *id007
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:21:53.016098+00:00'
@@ -11272,14 +10737,14 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks: []
-        latest_pass: *id019
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11299,7 +10764,7 @@ idempotency:
       operation: create_task
       revision: 892
       data:
-        task: *id020
+        task: *id009
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:37.790912+00:00'
@@ -11308,15 +10773,15 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-        latest_pass: *id019
+          - *id009
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11336,7 +10801,7 @@ idempotency:
       operation: create_task
       revision: 893
       data:
-        task: *id021
+        task: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:38.803580+00:00'
@@ -11345,16 +10810,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id021
-        latest_pass: *id019
+          - *id009
+          - *id010
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11374,7 +10839,7 @@ idempotency:
       operation: create_task
       revision: 894
       data:
-        task: *id022
+        task: *id011
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:39.813540+00:00'
@@ -11383,17 +10848,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id021
-          - *id022
-        latest_pass: *id019
+          - *id009
+          - *id010
+          - *id011
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11413,7 +10878,7 @@ idempotency:
       operation: create_task
       revision: 895
       data:
-        task: *id023
+        task: *id012
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:40.838195+00:00'
@@ -11422,18 +10887,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id021
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id010
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11465,17 +10930,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11495,7 +10960,7 @@ idempotency:
       operation: add_dependency
       revision: 897
       data:
-        relationship: *id024
+        relationship: *id013
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:42.873801+00:00'
@@ -11504,17 +10969,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11534,7 +10999,7 @@ idempotency:
       operation: add_dependency
       revision: 898
       data:
-        relationship: *id025
+        relationship: *id014
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:43.887828+00:00'
@@ -11543,17 +11008,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11573,7 +11038,7 @@ idempotency:
       operation: add_dependency
       revision: 899
       data:
-        relationship: *id026
+        relationship: *id015
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:44.900331+00:00'
@@ -11582,17 +11047,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id018
+          - *id007
         working_tasks_without_active_lease: []
         active_passes:
-          - *id019
+          - *id008
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11612,8 +11077,8 @@ idempotency:
       operation: finish_pass
       revision: 900
       data:
-        pass: *id019
-        task: *id018
+        pass: *id008
+        task: *id007
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:56.986809+00:00'
@@ -11626,12 +11091,12 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id018
+          - *id007
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11651,8 +11116,8 @@ idempotency:
       operation: resolve_blocker
       revision: 901
       data:
-        task: *id018
-        blocker: *id027
+        task: *id007
+        blocker: *id016
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:22:57.715584+00:00'
@@ -11666,10 +11131,10 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11688,7 +11153,7 @@ idempotency:
       operation: create_task
       revision: 902
       data:
-        task: *id028
+        task: *id017
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:34.507951+00:00'
@@ -11702,11 +11167,11 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id022
-          - *id023
-          - *id028
-        latest_pass: *id019
+          - *id009
+          - *id011
+          - *id012
+          - *id017
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11725,7 +11190,7 @@ idempotency:
       operation: add_dependency
       revision: 903
       data:
-        relationship: *id029
+        relationship: *id018
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:35.523115+00:00'
@@ -11739,10 +11204,10 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id023
-          - *id028
-        latest_pass: *id019
+          - *id009
+          - *id012
+          - *id017
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11761,7 +11226,7 @@ idempotency:
       operation: create_task
       revision: 904
       data:
-        task: *id030
+        task: *id019
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:36.561295+00:00'
@@ -11775,11 +11240,11 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id023
-          - *id028
-          - *id030
-        latest_pass: *id019
+          - *id009
+          - *id012
+          - *id017
+          - *id019
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11798,7 +11263,10 @@ idempotency:
       operation: add_dependency
       revision: 905
       data:
-        relationship: *id031
+        relationship:
+          predecessor_task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
+          successor_task_ref: a55090fe-e1bd-425d-b5e5-4bd4ef938508
+          relationship: blocks
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:37.659891+00:00'
@@ -11812,10 +11280,10 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id028
-          - *id030
-        latest_pass: *id019
+          - *id009
+          - *id017
+          - *id019
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11834,7 +11302,7 @@ idempotency:
       operation: update_task
       revision: 906
       data:
-        task: *id021
+        task: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:38.731784+00:00'
@@ -11848,10 +11316,10 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id028
-          - *id030
-        latest_pass: *id019
+          - *id009
+          - *id017
+          - *id019
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11870,7 +11338,7 @@ idempotency:
       operation: update_task
       revision: 907
       data:
-        task: *id022
+        task: *id011
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:39.842501+00:00'
@@ -11884,10 +11352,10 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id028
-          - *id030
-        latest_pass: *id019
+          - *id009
+          - *id017
+          - *id019
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11906,7 +11374,7 @@ idempotency:
       operation: update_task
       revision: 908
       data:
-        task: *id023
+        task: *id012
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:26:40.912849+00:00'
@@ -11920,10 +11388,10 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id020
-          - *id028
-          - *id030
-        latest_pass: *id019
+          - *id009
+          - *id017
+          - *id019
+        latest_pass: *id008
         queue_counts:
           by_status:
             completed: 101
@@ -11942,8 +11410,8 @@ idempotency:
       operation: start_pass
       revision: 909
       data:
-        pass: *id032
-        task: *id020
+        pass: *id020
+        task: *id009
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:30:14.660727+00:00'
@@ -11952,16 +11420,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id020
+          - *id009
         working_tasks_without_active_lease: []
         active_passes:
-          - *id032
+          - *id020
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -11981,7 +11449,7 @@ idempotency:
       operation: create_task
       revision: 910
       data:
-        task: *id033
+        task: *id021
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:32:01.743699+00:00'
@@ -11990,17 +11458,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id020
+          - *id009
         working_tasks_without_active_lease: []
         active_passes:
-          - *id032
+          - *id020
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id033
-        latest_pass: *id032
+          - *id017
+          - *id019
+          - *id021
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12032,18 +11500,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id020
+          - *id009
         working_tasks_without_active_lease: []
         active_passes:
-          - *id032
+          - *id020
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
+          - *id010
+          - *id017
+          - *id019
           - *id021
-          - *id028
-          - *id030
-          - *id033
-        latest_pass: *id032
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12063,7 +11531,7 @@ idempotency:
       operation: add_dependency
       revision: 912
       data:
-        relationship: *id034
+        relationship: *id022
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:32:03.850217+00:00'
@@ -12072,17 +11540,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id020
+          - *id009
         working_tasks_without_active_lease: []
         active_passes:
-          - *id032
+          - *id020
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id021
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id010
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12114,16 +11582,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id020
+          - *id009
         working_tasks_without_active_lease: []
         active_passes:
-          - *id032
+          - *id020
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12143,8 +11611,8 @@ idempotency:
       operation: finish_pass
       revision: 914
       data:
-        pass: *id032
-        task: *id020
+        pass: *id020
+        task: *id009
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:32:31.993151+00:00'
@@ -12154,14 +11622,14 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id020
+          - *id009
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12181,7 +11649,7 @@ idempotency:
       operation: create_task
       revision: 915
       data:
-        task: *id035
+        task: *id023
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:34:33.340593+00:00'
@@ -12191,15 +11659,15 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id020
+          - *id009
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id032
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12219,7 +11687,7 @@ idempotency:
       operation: add_dependency
       revision: 916
       data:
-        relationship: *id036
+        relationship: *id024
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:34:34.366673+00:00'
@@ -12229,14 +11697,14 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id020
+          - *id009
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12269,14 +11737,14 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id020
+          - *id009
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12296,7 +11764,7 @@ idempotency:
       operation: update_task
       revision: 918
       data:
-        task: *id033
+        task: *id021
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:34:36.422633+00:00'
@@ -12306,14 +11774,14 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id020
+          - *id009
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id032
+          - *id017
+          - *id019
+        latest_pass: *id020
         queue_counts:
           by_status:
             completed: 101
@@ -12333,8 +11801,8 @@ idempotency:
       operation: start_pass
       revision: 919
       data:
-        pass: *id037
-        task: *id020
+        pass: *id025
+        task: *id009
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:36:23.712566+00:00'
@@ -12343,16 +11811,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id020
+          - *id009
         working_tasks_without_active_lease: []
         active_passes:
-          - *id037
+          - *id025
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-        latest_pass: *id037
+          - *id017
+          - *id019
+        latest_pass: *id025
         queue_counts:
           by_status:
             completed: 101
@@ -12372,8 +11840,8 @@ idempotency:
       operation: finish_pass
       revision: 920
       data:
-        pass: *id037
-        task: *id020
+        pass: *id025
+        task: *id009
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-18T05:36:24.739531+00:00'
@@ -12387,11 +11855,11 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id033
-          - *id035
-        latest_pass: *id037
+          - *id017
+          - *id019
+          - *id021
+          - *id023
+        latest_pass: *id025
         queue_counts:
           by_status:
             completed: 102
@@ -12410,8 +11878,8 @@ idempotency:
       operation: start_pass
       revision: 921
       data:
-        pass: *id038
-        task: *id033
+        pass: *id026
+        task: *id021
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T03:55:44.918769+00:00'
@@ -12420,17 +11888,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id038
+          - *id026
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id038
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id026
         queue_counts:
           by_status:
             completed: 102
@@ -12450,7 +11918,7 @@ idempotency:
       operation: create_task
       revision: 922
       data:
-        task: *id039
+        task: *id027
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T04:02:32.767103+00:00'
@@ -12459,18 +11927,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id038
+          - *id026
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-          - *id039
-        latest_pass: *id038
+          - *id017
+          - *id019
+          - *id023
+          - *id027
+        latest_pass: *id026
         queue_counts:
           by_status:
             completed: 102
@@ -12490,7 +11958,7 @@ idempotency:
       operation: add_dependency
       revision: 923
       data:
-        relationship: *id040
+        relationship: *id028
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T04:02:33.803067+00:00'
@@ -12499,17 +11967,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id038
+          - *id026
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id038
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id026
         queue_counts:
           by_status:
             completed: 102
@@ -12529,7 +11997,7 @@ idempotency:
       operation: add_dependency
       revision: 924
       data:
-        relationship: *id041
+        relationship: *id029
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T04:02:34.837680+00:00'
@@ -12538,17 +12006,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id038
+          - *id026
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id038
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id026
         queue_counts:
           by_status:
             completed: 102
@@ -12580,17 +12048,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id038
+          - *id026
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id038
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id026
         queue_counts:
           by_status:
             completed: 102
@@ -12610,8 +12078,8 @@ idempotency:
       operation: finish_pass
       revision: 926
       data:
-        pass: *id038
-        task: *id033
+        pass: *id026
+        task: *id021
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T04:08:03.538013+00:00'
@@ -12621,15 +12089,15 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id033
+          - *id021
         active_passes: []
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id038
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id026
         queue_counts:
           by_status:
             completed: 102
@@ -12649,8 +12117,8 @@ idempotency:
       operation: start_pass
       revision: 927
       data:
-        pass: *id042
-        task: *id033
+        pass: *id030
+        task: *id021
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T04:59:35.071651+00:00'
@@ -12659,17 +12127,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id042
+          - *id030
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id042
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id030
         queue_counts:
           by_status:
             completed: 102
@@ -12689,7 +12157,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 928
       data:
-        pass: *id042
+        pass: *id030
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:03:53.318303+00:00'
@@ -12698,17 +12166,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id033
+          - *id021
         working_tasks_without_active_lease: []
         active_passes:
-          - *id042
+          - *id030
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-        latest_pass: *id042
+          - *id017
+          - *id019
+          - *id023
+        latest_pass: *id030
         queue_counts:
           by_status:
             completed: 102
@@ -12728,8 +12196,8 @@ idempotency:
       operation: finish_pass
       revision: 929
       data:
-        pass: *id042
-        task: *id033
+        pass: *id030
+        task: *id021
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:18:29.138928+00:00'
@@ -12743,11 +12211,11 @@ idempotency:
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id028
-          - *id030
-          - *id035
-          - *id039
-        latest_pass: *id042
+          - *id017
+          - *id019
+          - *id023
+          - *id027
+        latest_pass: *id030
         queue_counts:
           by_status:
             completed: 103
@@ -12766,8 +12234,8 @@ idempotency:
       operation: start_pass
       revision: 930
       data:
-        pass: *id043
-        task: *id028
+        pass: *id031
+        task: *id017
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:25:21.542936+00:00'
@@ -12776,17 +12244,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id028
+          - *id017
         working_tasks_without_active_lease: []
         active_passes:
-          - *id043
+          - *id031
         stale_passes: []
         blocked_tasks: []
         eligible_tasks:
-          - *id030
-          - *id035
-          - *id039
-        latest_pass: *id043
+          - *id019
+          - *id023
+          - *id027
+        latest_pass: *id031
         queue_counts:
           by_status:
             completed: 103
@@ -12806,8 +12274,8 @@ idempotency:
       operation: finish_pass
       revision: 931
       data:
-        pass: *id043
-        task: *id028
+        pass: *id031
+        task: *id017
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:26:02.570942+00:00'
@@ -12820,12 +12288,12 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id035
-          - *id039
-        latest_pass: *id043
+          - *id019
+          - *id023
+          - *id027
+        latest_pass: *id031
         queue_counts:
           by_status:
             completed: 103
@@ -12845,8 +12313,8 @@ idempotency:
       operation: start_pass
       revision: 932
       data:
-        pass: *id044
-        task: *id035
+        pass: *id032
+        task: *id023
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:26:03.011060+00:00'
@@ -12855,17 +12323,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -12886,7 +12354,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 933
       data:
-        pass: *id044
+        pass: *id032
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:28:41.844727+00:00'
@@ -12895,17 +12363,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -12926,7 +12394,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 934
       data:
-        pass: *id044
+        pass: *id032
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:33:15.628436+00:00'
@@ -12935,17 +12403,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -12966,7 +12434,7 @@ idempotency:
       operation: create_task
       revision: 935
       data:
-        task: *id045
+        task: *id033
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:33:53.736189+00:00'
@@ -12975,18 +12443,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-          - *id045
-        latest_pass: *id044
+          - *id019
+          - *id027
+          - *id033
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -13007,7 +12475,7 @@ idempotency:
       operation: add_dependency
       revision: 936
       data:
-        relationship: *id046
+        relationship: *id034
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:33:54.457043+00:00'
@@ -13016,17 +12484,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -13047,7 +12515,7 @@ idempotency:
       operation: add_dependency
       revision: 937
       data:
-        relationship: *id047
+        relationship: *id035
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:33:55.200170+00:00'
@@ -13056,17 +12524,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -13099,17 +12567,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -13130,7 +12598,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 939
       data:
-        pass: *id044
+        pass: *id032
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:51:13.573509+00:00'
@@ -13139,17 +12607,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id035
+          - *id023
         working_tasks_without_active_lease: []
         active_passes:
-          - *id044
+          - *id032
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id044
+          - *id019
+          - *id027
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 103
@@ -13170,8 +12638,8 @@ idempotency:
       operation: finish_pass
       revision: 940
       data:
-        pass: *id044
-        task: *id035
+        pass: *id032
+        task: *id023
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:06:52.426451+00:00'
@@ -13184,12 +12652,12 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-          - *id045
-        latest_pass: *id044
+          - *id019
+          - *id027
+          - *id033
+        latest_pass: *id032
         queue_counts:
           by_status:
             completed: 104
@@ -13209,8 +12677,8 @@ idempotency:
       operation: start_pass
       revision: 941
       data:
-        pass: *id048
-        task: *id045
+        pass: *id036
+        task: *id033
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:08:11.801353+00:00'
@@ -13219,17 +12687,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id045
+          - *id033
         working_tasks_without_active_lease: []
         active_passes:
-          - *id048
+          - *id036
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id048
+          - *id019
+          - *id027
+        latest_pass: *id036
         queue_counts:
           by_status:
             completed: 104
@@ -13250,7 +12718,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 942
       data:
-        pass: *id048
+        pass: *id036
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:14:40.986684+00:00'
@@ -13259,17 +12727,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id045
+          - *id033
         working_tasks_without_active_lease: []
         active_passes:
-          - *id048
+          - *id036
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id048
+          - *id019
+          - *id027
+        latest_pass: *id036
         queue_counts:
           by_status:
             completed: 104
@@ -13290,7 +12758,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 943
       data:
-        pass: *id048
+        pass: *id036
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:30:20.909095+00:00'
@@ -13299,17 +12767,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id045
+          - *id033
         working_tasks_without_active_lease: []
         active_passes:
-          - *id048
+          - *id036
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id048
+          - *id019
+          - *id027
+        latest_pass: *id036
         queue_counts:
           by_status:
             completed: 104
@@ -13330,7 +12798,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 944
       data:
-        pass: *id048
+        pass: *id036
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:34:08.420501+00:00'
@@ -13339,17 +12807,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id045
+          - *id033
         working_tasks_without_active_lease: []
         active_passes:
-          - *id048
+          - *id036
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id048
+          - *id019
+          - *id027
+        latest_pass: *id036
         queue_counts:
           by_status:
             completed: 104
@@ -13370,7 +12838,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 945
       data:
-        pass: *id048
+        pass: *id036
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:48:02.947277+00:00'
@@ -13379,17 +12847,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id045
+          - *id033
         working_tasks_without_active_lease: []
         active_passes:
-          - *id048
+          - *id036
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id048
+          - *id019
+          - *id027
+        latest_pass: *id036
         queue_counts:
           by_status:
             completed: 104
@@ -13410,8 +12878,8 @@ idempotency:
       operation: finish_pass
       revision: 946
       data:
-        pass: *id048
-        task: *id045
+        pass: *id036
+        task: *id033
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:48:16.261914+00:00'
@@ -13424,11 +12892,11 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id030
-          - *id039
-        latest_pass: *id048
+          - *id019
+          - *id027
+        latest_pass: *id036
         queue_counts:
           by_status:
             completed: 105
@@ -13448,8 +12916,8 @@ idempotency:
       operation: start_pass
       revision: 947
       data:
-        pass: *id049
-        task: *id030
+        pass: *id037
+        task: *id019
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:13:35.930390+00:00'
@@ -13458,16 +12926,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id030
+          - *id019
         working_tasks_without_active_lease: []
         active_passes:
-          - *id049
+          - *id037
         stale_passes: []
         blocked_tasks:
-          - *id028
+          - *id017
         eligible_tasks:
-          - *id039
-        latest_pass: *id049
+          - *id027
+        latest_pass: *id037
         queue_counts:
           by_status:
             completed: 105
@@ -13488,8 +12956,8 @@ idempotency:
       operation: finish_pass
       revision: 948
       data:
-        pass: *id049
-        task: *id030
+        pass: *id037
+        task: *id019
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:14:18.425043+00:00'
@@ -13502,11 +12970,11 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id039
-        latest_pass: *id049
+          - *id027
+        latest_pass: *id037
         queue_counts:
           by_status:
             completed: 105
@@ -13526,8 +12994,8 @@ idempotency:
       operation: start_pass
       revision: 949
       data:
-        pass: *id050
-        task: *id039
+        pass: *id038
+        task: *id027
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:14:19.187198+00:00'
@@ -13536,16 +13004,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id039
+          - *id027
         working_tasks_without_active_lease: []
         active_passes:
-          - *id050
+          - *id038
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks: []
-        latest_pass: *id050
+        latest_pass: *id038
         queue_counts:
           by_status:
             completed: 105
@@ -13566,7 +13034,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 950
       data:
-        pass: *id050
+        pass: *id038
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:20:24.692324+00:00'
@@ -13575,16 +13043,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id039
+          - *id027
         working_tasks_without_active_lease: []
         active_passes:
-          - *id050
+          - *id038
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks: []
-        latest_pass: *id050
+        latest_pass: *id038
         queue_counts:
           by_status:
             completed: 105
@@ -13605,7 +13073,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 951
       data:
-        pass: *id050
+        pass: *id038
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:25:10.528015+00:00'
@@ -13614,16 +13082,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id039
+          - *id027
         working_tasks_without_active_lease: []
         active_passes:
-          - *id050
+          - *id038
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks: []
-        latest_pass: *id050
+        latest_pass: *id038
         queue_counts:
           by_status:
             completed: 105
@@ -13644,7 +13112,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 952
       data:
-        pass: *id050
+        pass: *id038
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:30:54.559982+00:00'
@@ -13653,16 +13121,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id039
+          - *id027
         working_tasks_without_active_lease: []
         active_passes:
-          - *id050
+          - *id038
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks: []
-        latest_pass: *id050
+        latest_pass: *id038
         queue_counts:
           by_status:
             completed: 105
@@ -13683,7 +13151,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 953
       data:
-        pass: *id050
+        pass: *id038
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:58:50.694909+00:00'
@@ -13692,16 +13160,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id039
+          - *id027
         working_tasks_without_active_lease: []
         active_passes:
-          - *id050
+          - *id038
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks: []
-        latest_pass: *id050
+        latest_pass: *id038
         queue_counts:
           by_status:
             completed: 105
@@ -13722,8 +13190,8 @@ idempotency:
       operation: finish_pass
       revision: 954
       data:
-        pass: *id050
-        task: *id039
+        pass: *id038
+        task: *id027
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T07:58:51.145234+00:00'
@@ -13736,11 +13204,11 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id021
-        latest_pass: *id050
+          - *id010
+        latest_pass: *id038
         queue_counts:
           by_status:
             completed: 106
@@ -13760,8 +13228,8 @@ idempotency:
       operation: start_pass
       revision: 955
       data:
-        pass: *id051
-        task: *id021
+        pass: *id039
+        task: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:15:35.982508+00:00'
@@ -13770,16 +13238,16 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks: []
-        latest_pass: *id051
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -13800,7 +13268,7 @@ idempotency:
       operation: create_task
       revision: 956
       data:
-        task: *id052
+        task: *id040
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:17:07.168430+00:00'
@@ -13809,17 +13277,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id051
+          - *id040
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -13840,7 +13308,7 @@ idempotency:
       operation: create_task
       revision: 957
       data:
-        task: *id053
+        task: *id041
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:17:08.037686+00:00'
@@ -13849,18 +13317,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id053
-        latest_pass: *id051
+          - *id040
+          - *id041
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -13881,7 +13349,7 @@ idempotency:
       operation: create_task
       revision: 958
       data:
-        task: *id054
+        task: *id042
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:17:08.859639+00:00'
@@ -13890,19 +13358,19 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id053
-          - *id054
-        latest_pass: *id051
+          - *id040
+          - *id041
+          - *id042
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -13935,18 +13403,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id054
-        latest_pass: *id051
+          - *id040
+          - *id042
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -13967,7 +13435,7 @@ idempotency:
       operation: add_dependency
       revision: 960
       data:
-        relationship: *id055
+        relationship: *id043
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:17:21.050709+00:00'
@@ -13976,17 +13444,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id051
+          - *id040
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -14007,7 +13475,7 @@ idempotency:
       operation: add_dependency
       revision: 961
       data:
-        relationship: *id056
+        relationship: *id044
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:17:21.828885+00:00'
@@ -14016,17 +13484,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id051
+          - *id040
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -14047,7 +13515,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 962
       data:
-        pass: *id051
+        pass: *id039
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:18:20.495829+00:00'
@@ -14056,17 +13524,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id051
+          - *id040
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -14087,7 +13555,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 963
       data:
-        pass: *id051
+        pass: *id039
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:19:18.497600+00:00'
@@ -14096,17 +13564,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id051
+          - *id039
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id051
+          - *id040
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -14127,8 +13595,8 @@ idempotency:
       operation: finish_pass
       revision: 964
       data:
-        pass: *id051
-        task: *id021
+        pass: *id039
+        task: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:19:19.230575+00:00'
@@ -14138,15 +13606,15 @@ idempotency:
         phases: *id005
         active_tasks: []
         working_tasks_without_active_lease:
-          - *id021
+          - *id010
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id051
+          - *id040
+        latest_pass: *id039
         queue_counts:
           by_status:
             completed: 106
@@ -14167,8 +13635,8 @@ idempotency:
       operation: start_pass
       revision: 965
       data:
-        pass: *id057
-        task: *id021
+        pass: *id045
+        task: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:22:07.512595+00:00'
@@ -14177,17 +13645,17 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id057
+          - *id045
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-        latest_pass: *id057
+          - *id040
+        latest_pass: *id045
         queue_counts:
           by_status:
             completed: 106
@@ -14220,18 +13688,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id057
+          - *id045
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id053
-        latest_pass: *id057
+          - *id040
+          - *id041
+        latest_pass: *id045
         queue_counts:
           by_status:
             completed: 106
@@ -14252,7 +13720,7 @@ idempotency:
       operation: add_dependency
       revision: 967
       data:
-        relationship: *id058
+        relationship: *id046
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:22:46.408144+00:00'
@@ -14261,18 +13729,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id057
+          - *id045
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id053
-        latest_pass: *id057
+          - *id040
+          - *id041
+        latest_pass: *id045
         queue_counts:
           by_status:
             completed: 106
@@ -14293,7 +13761,7 @@ idempotency:
       operation: heartbeat_pass
       revision: 968
       data:
-        pass: *id057
+        pass: *id045
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:39:58.434234+00:00'
@@ -14302,18 +13770,18 @@ idempotency:
         current_phase: *id004
         phases: *id005
         active_tasks:
-          - *id021
+          - *id010
         working_tasks_without_active_lease: []
         active_passes:
-          - *id057
+          - *id045
         stale_passes: []
         blocked_tasks:
-          - *id028
-          - *id030
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id053
-        latest_pass: *id057
+          - *id040
+          - *id041
+        latest_pass: *id045
         queue_counts:
           by_status:
             completed: 106
@@ -14334,8 +13802,8 @@ idempotency:
       operation: finish_pass
       revision: 969
       data:
-        pass: *id057
-        task: *id021
+        pass: *id045
+        task: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T08:39:59.159139+00:00'
@@ -14348,13 +13816,13 @@ idempotency:
         active_passes: []
         stale_passes: []
         blocked_tasks:
-          - *id021
-          - *id028
-          - *id030
+          - *id010
+          - *id017
+          - *id019
         eligible_tasks:
-          - *id052
-          - *id053
-        latest_pass: *id057
+          - *id040
+          - *id041
+        latest_pass: *id045
         queue_counts:
           by_status:
             completed: 106
@@ -14365,5 +13833,762 @@ idempotency:
           stale_passes: 0
           eligible: 2
           blocked: 3
+        warnings: []
+        recommended_action: select_new_task
+  lnx-003a-linux-host-resolution-20261201:
+    fingerprint: e796c0e65014e7e3e3a196f521381df86b6ea1e1131e53e42f5ba8b8a5cbdd87
+    response:
+      contract_version: project-state/v1
+      operation: resolve_blocker
+      revision: 970
+      data:
+        task: *id019
+        blocker: *id047
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:49:56.713256+00:00'
+        revision: 970
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks: []
+        working_tasks_without_active_lease: []
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id019
+          - *id040
+          - *id041
+        latest_pass: *id045
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 15
+            blocked: 2
+          total: 123
+          active_passes: 0
+          stale_passes: 0
+          eligible: 3
+          blocked: 2
+        warnings: []
+        recommended_action: select_new_task
+  lnx-003a-investigation-20261201:
+    fingerprint: 684ba599339ff5bc42dc962d120b61845b23f2def344fb82019425434ce93294
+    response:
+      contract_version: project-state/v1
+      operation: start_pass
+      revision: 971
+      data:
+        pass: *id048
+        task: *id019
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:50:07.627686+00:00'
+        revision: 971
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 14
+            blocked: 2
+            working: 1
+          total: 123
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  44b9ba07-05a3-4469-8e91-0e087e1d0877:
+    fingerprint: 52f5bbbdaf784e1f2219bf5c379b2536609c3e9c7bbf588076ae4e6546c62fbd
+    response:
+      contract_version: project-state/v1
+      operation: create_task
+      revision: 972
+      data:
+        task: *id049
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:42.885162+00:00'
+        revision: 972
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id049
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 15
+            blocked: 2
+            working: 1
+          total: 124
+          active_passes: 1
+          stale_passes: 0
+          eligible: 3
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  6352d1dc-8d9a-4d3f-a483-48cbe657f43c:
+    fingerprint: 7b16859f7233a913f66ab6edf03f93b75298fff5aaf0c4be27c9daa50696c755
+    response:
+      contract_version: project-state/v1
+      operation: create_task
+      revision: 973
+      data:
+        task: *id050
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:44.577196+00:00'
+        revision: 973
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id049
+          - *id050
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 16
+            blocked: 2
+            working: 1
+          total: 125
+          active_passes: 1
+          stale_passes: 0
+          eligible: 4
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  a07563ee-8835-46e2-af52-2752e2bc396d:
+    fingerprint: a90a55e49f92212fe6c29884d5c87f971124463477f6e3405a4fc6afb3c07800
+    response:
+      contract_version: project-state/v1
+      operation: create_task
+      revision: 974
+      data:
+        task: *id051
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:46.272238+00:00'
+        revision: 974
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id049
+          - *id050
+          - *id051
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 5
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  a86cbbfa-f907-48f3-ade3-20f195863319:
+    fingerprint: 9a1b52f4cf54521c5ef68a78980438a6f4aea31c69ce97437b55ee81b6e41144
+    response:
+      contract_version: project-state/v1
+      operation: add_dependency
+      revision: 975
+      data:
+        relationship: *id052
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:47.969847+00:00'
+        revision: 975
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id050
+          - *id051
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 4
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  59602c69-3b2d-49cb-81f3-c21ac20a4066:
+    fingerprint: 013bdae5604020b5a70d3829014d39ae9cc3ed9be945b524c73cc19d84622147
+    response:
+      contract_version: project-state/v1
+      operation: add_dependency
+      revision: 976
+      data:
+        relationship: *id053
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:49.656176+00:00'
+        revision: 976
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id051
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 3
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  ccf30b6f-dfd5-4c5d-a53c-d086143af6bc:
+    fingerprint: 37aea33a541ce768457d2b0f2accb853bfd3445edd007b1c455f8fb8ffcc6f84
+    response:
+      contract_version: project-state/v1
+      operation: add_dependency
+      revision: 977
+      data:
+        relationship:
+          predecessor_task_ref: d1cc02db-4c15-49ac-b602-f76021246376
+          successor_task_ref: 7de94333-33e1-45fb-a0d0-1d1dabd6a957
+          relationship: blocks
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:51.422145+00:00'
+        revision: 977
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  41ee7bd2-adb5-4727-b69b-bd52355e2708:
+    fingerprint: 0cab205aa27384b53923d3a05488b4a5ecd92237b112a4ef923bcfd94cf571a7
+    response:
+      contract_version: project-state/v1
+      operation: add_dependency
+      revision: 978
+      data:
+        relationship: *id054
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:55:53.106121+00:00'
+        revision: 978
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  lnx-003b-correct-scope-20261201:
+    fingerprint: 00c1b5b9c0a530e7fd1addd6c220068d71652e72f47611eb35c0b01f7e0eb3ad
+    response:
+      contract_version: project-state/v1
+      operation: update_task
+      revision: 979
+      data:
+        task: *id049
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:56:32.210120+00:00'
+        revision: 979
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  lnx-003d-correct-scope-20261201:
+    fingerprint: 27864f133baedf56a1001b1178591fe467cc52d129032e92c5bea916e9cd5fba
+    response:
+      contract_version: project-state/v1
+      operation: update_task
+      revision: 980
+      data:
+        task: *id051
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:56:38.613766+00:00'
+        revision: 980
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id048
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  lnx-003a-review-wait-20261201:
+    fingerprint: 8324dc81bcd96f90456ddcdaec955d1a24caef2ad01c56736186a85b2df6b4ff
+    response:
+      contract_version: project-state/v1
+      operation: finish_pass
+      revision: 981
+      data:
+        pass: *id048
+        task: *id019
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T18:57:04.990922+00:00'
+        revision: 981
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks: []
+        working_tasks_without_active_lease:
+          - *id019
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id048
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 0
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: recover_stale_task
+  lnx-003a-approved-closeout-20261201:
+    fingerprint: fbe2a72524aeaa39a9dafbd6c4f9dca4ee4de181996e328489a32cf95f055082
+    response:
+      contract_version: project-state/v1
+      operation: start_pass
+      revision: 982
+      data:
+        pass: *id055
+        task: *id019
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:00:33.932201+00:00'
+        revision: 982
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id055
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id055
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  bdcb063e-3fe2-424e-be76-735df4d59c08:
+    fingerprint: 8b57e627a872556236bb8ffb5873fd37964a98944a4904bc8aeee0a6569b7b86
+    response:
+      contract_version: project-state/v1
+      operation: remove_dependency
+      revision: 983
+      data:
+        relationship:
+          predecessor_task_ref: bab83e5a-822f-453f-b25f-4b458105a4e7
+          successor_task_ref: a55090fe-e1bd-425d-b5e5-4bd4ef938508
+          relationship: blocks
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:00:42.128534+00:00'
+        revision: 983
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id055
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id055
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  cc61577b-a449-48fb-bbfd-7037b753eba1:
+    fingerprint: b5947daf9c1d0e82dd7aadade96a3c7641748f51ddf4800e71d9bf226977fd0c
+    response:
+      contract_version: project-state/v1
+      operation: remove_dependency
+      revision: 984
+      data:
+        relationship:
+          predecessor_task_ref: d1cc02db-4c15-49ac-b602-f76021246376
+          successor_task_ref: 7de94333-33e1-45fb-a0d0-1d1dabd6a957
+          relationship: blocks
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:00:43.822140+00:00'
+        revision: 984
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id055
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id051
+        latest_pass: *id055
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 3
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  cac09fba-4230-4acb-9f35-f0e760639e49:
+    fingerprint: 2e3736b1af4737f749f71f0c7789af07801fc331800b8fe4caffa9bf08af742a
+    response:
+      contract_version: project-state/v1
+      operation: add_dependency
+      revision: 985
+      data:
+        relationship: *id056
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:00:45.525670+00:00'
+        revision: 985
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id055
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id055
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  373233c4-185d-420f-b2ca-7294fbc8bbc2:
+    fingerprint: 811e1ac2832e021527cb495367b4bc5ec564f0403ff02e52895ca38ebd9a3573
+    response:
+      contract_version: project-state/v1
+      operation: add_dependency
+      revision: 986
+      data:
+        relationship: *id057
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:00:47.220564+00:00'
+        revision: 986
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id019
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id055
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+        latest_pass: *id055
+        queue_counts:
+          by_status:
+            completed: 106
+            pending: 17
+            blocked: 2
+            working: 1
+          total: 126
+          active_passes: 1
+          stale_passes: 0
+          eligible: 2
+          blocked: 2
+        warnings: []
+        recommended_action: resume_active
+  lnx-003a-complete-20261201:
+    fingerprint: c6df24f10dc37d02341ab47bf45fb9df218da4d359bece68ac491ce868f089d6
+    response:
+      contract_version: project-state/v1
+      operation: finish_pass
+      revision: 987
+      data:
+        pass: *id055
+        task: *id019
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:01:08.712090+00:00'
+        revision: 987
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks: []
+        working_tasks_without_active_lease: []
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id010
+          - *id017
+        eligible_tasks:
+          - *id040
+          - *id041
+          - *id049
+        latest_pass: *id055
+        queue_counts:
+          by_status:
+            completed: 107
+            pending: 17
+            blocked: 2
+          total: 126
+          active_passes: 0
+          stale_passes: 0
+          eligible: 3
+          blocked: 2
         warnings: []
         recommended_action: select_new_task

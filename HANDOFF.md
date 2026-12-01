@@ -1,5 +1,17 @@
 # Agent Session and Platform Handoff
 
+## LNX-003A investigation (PR #104)
+
+Updated: 2026-12-01 (America/Denver). LNX-003A is closed under D-029;
+[Linux-Launch-Investigation.md](docs/Linux-Launch-Investigation.md) records
+native Wayland measurements and proxy limits. Grok reviewed `92e939b` with
+0 blockers, 0 concerns and 2 nits; both are addressed in closeout. The
+[review](https://github.com/awesomejt/markdown/pull/104#pullrequestreview-6137973745)
+corrects the review URL mistyped in the pass evidence. Next on
+Linux is **LNX-003B**, correcting measurement reporting. LNX-003C and
+LNX-003D then proceed independently before LNX-003. No budget is waived.
+macOS owner actions below remain open.
+
 ## MAC-003 split closeout (PR #103)
 
 Updated: 2026-11-26 (America/Denver). PR #103 merged under D-029; MAC-003
