@@ -8,20 +8,17 @@ read.
 
 ## Current posture
 
-- LNX-003D (PR #107) reduces Linux long-line label shaping by disabling
-  Pango-generated hyphens, preserving WordChar wrapping and 512-byte fragments.
-  Controlled launch median: 408.70 → 394.50 ms (max 409.12); verified derived
-  off-screen jump: 165.22 → 143.98 ms. A separate jump run reaches 150.62 ms;
-  no D-016 waiver or compositor-presentation claim. Native debug/release,
-  artifact, common, negative-probe and selection/text checks pass; AT-SPI
-  retains the documented D-035 limits. Grok review 1 at `37cd6ce` has no
-  blockers/concerns; its sole diagnostic-wording nit is fixed at `74f494c`.
-  Approved-head CI passes, including Linux native and required `complete`.
-  Next on Linux: LNX-003E, measured pre-frame restoration position capture
-  (129.06 / 130.26 / 131.24 ms in LNX-003C, PR #106). Use a fresh context for
-  that independent profiling task. No platform switch is needed yet. Cold,
-  manual and compositor evidence remain in LNX-003. See
-  [Linux investigation](docs/Linux-Launch-Investigation.md).
+- LNX-003E (PR pending) removes the 5 MiB restoration capture from the Linux
+  pre-frame path. Profiling put ~97% of that 130 ms in the first `anchor_at`,
+  which lazily builds the shared core's block index. The load-time save now
+  waits for a blocking-pool thread to build the index, then saves on the GTK
+  thread only for the latest document (0.17–0.30 ms after the frame).
+  Counterbalanced untraced launch median: 763.64 → 636.21 ms; still ~236 ms
+  over D-016 400 ms, which is not waived. The shared core pipeline
+  (`core_callback`, ~295 ms) is the largest remaining interval. Next on Linux:
+  **LNX-003F**, the same index build during relaunch anchor resolution
+  (code-inspected, unmeasured). Cold, manual and compositor evidence remain in
+  LNX-003. See [Linux investigation](docs/Linux-Launch-Investigation.md).
 
 - DESK-002 requires MAC-003, WIN-003 and LNX-003 for unwaived release evidence
   and budget gaps. MAC-003A–D closed on Mac through PR #101. CORE-007 closed

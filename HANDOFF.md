@@ -1,5 +1,48 @@
 # Agent Session and Platform Handoff
 
+## LNX-003E restoration capture (review in progress)
+
+Updated: 2026-12-01 (America/Denver). Branch
+`feat/lnx-003e-restoration-capture`; implementation `c443db6`. Pass
+`c1b49342-201d-4121-9f09-27b710ca5707` is active for LNX-003E.
+
+Profiling attributes about 97% of the LNX-003C 130 ms pre-frame restoration
+capture to the first `anchor_at` on a fresh snapshot. That call lazily builds
+the shared core's block index. The load-time save now waits for a
+blocking-pool thread to build the index, then saves on the GTK thread only if
+the window still shows that document. The launch trace rejects restoration
+capture before the frame. Five counterbalanced pairs against `3308675`
+(same core) give untraced 5 MiB launch medians of 763.64 → 636.21 ms. The
+deferred GTK-thread capture now takes 0.17–0.30 ms, after the frame. D-016 is
+not waived. All native, artifact and common checks pass; see
+[evidence](docs/Linux-Launch-Investigation.md#lnx-003e-restoration-capture-off-the-first-frame).
+
+Created **LNX-003F** (LNX-003E → LNX-003F → LNX-003): relaunch with a saved
+position still resolves anchors on the GTK thread before the frame, which
+builds the same index. This is established by code inspection only.
+
+### Next-task prompt
+
+Read repository instructions, MEMORY.md, HANDOFF.md, Git status and authoritative
+`python3 tools/project_state.py --file project.yaml inspect`. Confirm the
+LNX-003E PR merged and `develop` is current and clean; recover stale state
+first. Execute LNX-003F on Linux, one dependency-ready task at a time. Follow
+the pass lifecycle and native validation; validate before creating a PR. Wait
+for Grok across all review channels (reviews, inline and conversation
+comments), including reviews posted by the owner with the confirmed Grok
+heading. Address findings; request another review only for significant fixes,
+respecting the three-review cap. After approval and passing CI, record one
+closeout commit, wait for its CI, merge into `develop`, delete task branches
+and return to clean current `develop`. Evaluate context before continuing;
+otherwise provide a fresh-task prompt carrying these instructions. Report when
+no valid Linux tasks remain and a platform switch is needed. Do not merge
+`main` or waive unproven budgets.
+
+On this Linux host, use `RUSTUP_HOME=$PWD/build/lnx003a-rustup`,
+`CARGO_HOME=$PWD/build/lnx003a-cargo`, and prepend
+`$PWD/build/lnx003a-cargo/bin` to `PATH` for pinned Rust 1.99.1. Rebuild the
+development release after artifact verification, before running `measure.py`.
+
 ## LNX-003D closeout (PR #107)
 
 Updated: 2026-12-01 (America/Denver). LNX-003D is closed under D-029;
@@ -46,7 +89,7 @@ On this Linux host, use `RUSTUP_HOME=$PWD/build/lnx003a-rustup`,
 caches between hosts. Artifact verification leaves a package-layout RUNPATH;
 rebuild the development release before running `measure.py`.
 
-### Next-task prompt
+### Superseded next-task prompt (LNX-003D)
 
 Read repository instructions, MEMORY.md, HANDOFF.md, Git status and authoritative
 `python3 tools/project_state.py --file project.yaml inspect`. Confirm PR #107

@@ -780,11 +780,15 @@ runtime, ABI validation and argument handling before the probe). The other
 intervals cover application activation, window creation, capability/session
 setup and worker dispatch, bounded read, core admission/parse/encode/copy to
 callback, resource-aware plan preparation, delivery/poll delay, recents and
-publication, reader installation, remaining load handling, restoration position
-capture, restoration serialization/write, probe polling, and the next frame.
+publication, reader installation, remaining load handling (including
+scheduling the deferred restoration save), probe polling, and the next frame.
 These are critical-path wall intervals, not exclusive CPU costs: GTK work can
 run concurrently with worker parsing. Missing or reordered milestones fail
-the trace. Missing, empty, or mismatched viewport text also fails the entire
+the trace. Since LNX-003E the load-time restoration save waits for a
+blocking-pool thread to build the snapshot's anchor index, then runs on the
+GTK thread only if the window still shows that document. Its
+`restoration_position_*` milestones are therefore not timed: the trace fails
+if they occur before the frame, and accepts them only afterwards. Missing, empty, or mismatched viewport text also fails the entire
 trace run; failed samples are never silently excluded from a timing spread.
 Per-run stage sums reconcile with spawn-to-callback time; independent
 stage medians need not sum to the median total.

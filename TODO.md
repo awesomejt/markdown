@@ -544,11 +544,18 @@ CORE-006 no longer carry. The three host chains are independent.
   preserving generation-safe anchors, selection, reload and relaunch behavior;
   record five-run before/after launch and stage spreads. Shared core changes
   require a separately scoped task. No D-016 target is waived.
+- **LNX-003F — Resolve restored Linux reading position off the GTK thread.**
+  LNX-003E moved the load-time restoration save after the first frame, but a
+  relaunch with a saved position still resolves anchors synchronously and
+  builds the snapshot's anchor index on the GTK thread before the frame.
+  Measure that relaunch path and remove or reduce the index build, restoring
+  top line and selection without a visible post-frame jump. Shared core changes
+  require a separately scoped task. No D-016 target is waived.
 - **MAC-003, WIN-003, LNX-003 — Platform release evidence.** Resolve each
   platform's open performance and native validation gaps before DESK-002.
   macOS is split into MAC-003E→F→G then MAC-003; see
   [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Windows and
-  Linux follow-ups LNX-003B–E precede LNX-003; Windows still needs a
+  Linux follow-ups LNX-003B–F precede LNX-003; Windows still needs a
   host-local investigation (WIN-003A).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
@@ -758,7 +765,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003
+WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
 HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003
