@@ -8,6 +8,13 @@ read.
 
 ## Current posture
 
+- LNX-003A (PR #104) measured the Linux release on the named Wayland host:
+  5 MiB prose and long-line warm frame proxies exceed 400 ms; the long-line
+  outline activation is not an off-screen jump. GTK after-paint is a proxy,
+  not proof of compositor presentation. See [Linux investigation](docs/Linux-Launch-Investigation.md).
+  LNX-003B corrects target reporting, then LNX-003C and D independently address
+  presentation attribution and long-line layout before LNX-003.
+
 - DESK-002 requires MAC-003, WIN-003 and LNX-003 for unwaived release evidence
   and budget gaps. MAC-003A–D closed on Mac through PR #101. CORE-007 closed
   in PR #102: 5 MiB `core_parse_ms` 103.63 / `core_encode_ms` 11.28 (was

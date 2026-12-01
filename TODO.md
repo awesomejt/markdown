@@ -542,8 +542,8 @@ CORE-006 no longer carry. The three host chains are independent.
   platform's open performance and native validation gaps before DESK-002.
   macOS is split into MAC-003E→F→G then MAC-003; see
   [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Windows and
-  Linux follow-up phases precede its aggregate; Windows still needs a
-  host-local investigation.
+  Linux follow-ups LNX-003B–D precede LNX-003; Windows still needs a
+  host-local investigation (WIN-003A).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -752,7 +752,8 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003D -> LNX-003
+WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003
+LNX-003B -> LNX-003D -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
 HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003
 DESK-002 -> IOS-001 -> IOS-002
