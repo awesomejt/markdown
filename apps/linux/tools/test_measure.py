@@ -12,6 +12,11 @@ from unittest.mock import patch
 import measure
 
 
+def usage(rows):
+    """Rows as run_measure_usage returns them, with the child's resource usage."""
+    return [{"major_faults": 0, "block_input_ops": 0, **row} for row in rows]
+
+
 class ReportingTests(unittest.TestCase):
     def report(self, mode, profile, values):
         rows = [
@@ -29,6 +34,7 @@ class ReportingTests(unittest.TestCase):
               patch.object(measure, "app_binary", return_value=measure.Path("binary")),
               patch.object(measure, "profile_path", return_value=measure.Path(profile)),
               patch.object(measure, "run_measure", side_effect=rows),
+              patch.object(measure, "run_measure_usage", side_effect=usage(rows)),
               patch.object(measure.time, "clock_gettime", return_value=0),
               contextlib.redirect_stdout(output)):
             measure.main()
@@ -55,6 +61,12 @@ class ReportingTests(unittest.TestCase):
                         if invalid_jump:
                             self.assertIn("not an off-screen jump", report["target_note"])
 
+    def test_warm_launch_reports_usage_and_cache(self):
+        report = self.report("window-launch", "prose-1mib", [1, 2, 3, 4, 5])
+        self.assertEqual(report["cache"], "warm")
+        self.assertEqual(report["major_faults"], [0] * 5)
+        self.assertNotIn("cache_treatment", report)
+
     def test_outliers_are_retained_and_determine_proxy_comparison(self):
         for profile in measure.PROFILES:
             for mode, field, limit in (("window-launch", "spawn_to_after_paint_ms", 400),
@@ -80,7 +92,7 @@ class ReportingTests(unittest.TestCase):
             with (patch("sys.argv", ["measure.py", "window-launch-trace", "--profile", "prose-5mib"]),
                   patch.object(measure, "app_binary", return_value=binary),
                   patch.object(measure, "profile_path", return_value=binary),
-                  patch.object(measure, "run_measure", side_effect=[rows[0], *rows]),
+                  patch.object(measure, "run_measure_usage", side_effect=usage([rows[0], *rows])),
                   patch.object(measure.time, "clock_gettime", return_value=0),
                   contextlib.redirect_stdout(output)):
                 measure.main()
@@ -112,7 +124,7 @@ class ReportingTests(unittest.TestCase):
                   patch("sys.argv", ["measure.py", "window-launch-trace", "--profile", "prose-5mib"]),
                   patch.object(measure, "app_binary", return_value=measure.Path("binary")),
                   patch.object(measure, "profile_path", return_value=measure.Path("profile")),
-                  patch.object(measure, "run_measure", side_effect=copy.deepcopy([good] * 5 + [bad])),
+                  patch.object(measure, "run_measure_usage", side_effect=usage(copy.deepcopy([good] * 5 + [bad]))),
                   patch.object(measure.time, "clock_gettime", return_value=0),
                   contextlib.redirect_stdout(output),
                   self.assertRaisesRegex(SystemExit, "no verified matching viewport text")):
@@ -141,6 +153,8 @@ class ReportingTests(unittest.TestCase):
                   patch.object(measure, "app_binary", return_value=measure.Path("binary")),
                   patch.object(measure, "profile_path", return_value=measure.Path("profile")),
                   patch.object(measure, "run_measure", side_effect=run),
+                  patch.object(measure, "run_measure_usage",
+                               side_effect=lambda *args: usage([run(*args)])[0]),
                   patch.object(measure.time, "clock_gettime", return_value=0),
                   contextlib.redirect_stdout(output)):
                 measure.os.environ.pop("MARKDOWN_RESTORATION_PATH", None)
@@ -235,6 +249,138 @@ class ReportingTests(unittest.TestCase):
               self.assertRaises(SystemExit)):
             measure.main()
         binary.assert_not_called()
+
+
+class ColdLaunchTests(unittest.TestCase):
+    def cold_report(self, mode, values):
+        events = []
+        rows = usage([{"after_paint_monotonic_s": v / 1000, "peak_rss_kib": 100,
+                       "trace_stage_ms": {"activated": 2, "after_paint": 3},
+                       "bound_text_rows": 205, "visible_text_rows": 17,
+                       "visible_text_matches_plan": True, "major_faults": 300 + i}
+                      for i, v in enumerate(values)])
+
+        def run(binary, run_mode, doc):
+            events.append("run")
+            return copy.deepcopy(rows[events.count("run") - 1])
+
+        def evict(files):
+            events.append("evict")
+            return {"files": len(files), "failed": 0, "bytes": 7}
+
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            files = [measure.Path(directory) / name for name in ("a", "b")]
+            for path in files:
+                path.write_bytes(b"xyz")
+            with (patch("sys.argv", ["measure.py", mode, "--cold", "--profile", "prose-5mib",
+                                     "--runs", str(len(values))]),
+                  patch.object(measure, "app_binary", return_value=files[0]),
+                  patch.object(measure, "profile_path", return_value=files[1]),
+                  patch.object(measure, "inventory_files", return_value=files[:1]) as inventory,
+                  patch.object(measure, "eviction_set", return_value=files),
+                  patch.object(measure, "evict_files", side_effect=evict),
+                  patch.object(measure, "run_measure_usage", side_effect=run),
+                  patch.object(measure, "run_measure") as plain,
+                  patch.object(measure.time, "clock_gettime", return_value=0),
+                  contextlib.redirect_stdout(output)):
+                measure.main()
+            inventory.assert_called_once()
+            plain.assert_not_called()
+        return json.loads(output.getvalue()), events
+
+    def test_cold_evicts_before_every_run_without_warm_up(self):
+        for mode in ("window-launch", "window-launch-trace"):
+            with self.subTest(mode=mode):
+                report, events = self.cold_report(mode, [600, 610, 620, 630, 699])
+                self.assertEqual(events, ["evict", "run"] * 5)
+                self.assertEqual(report["cache"], "application-cold")
+                self.assertEqual(report["metric_kind"], "application_cold_launch_frame_proxy")
+                self.assertEqual(report["target_ms"], 700)
+                self.assertIs(report["proxy_within_target"], True)
+                self.assertIsNone(report["meets_target"])
+                self.assertEqual(report["major_faults"], [300, 301, 302, 303, 304])
+                self.assertEqual(report["block_input_ops"], [0] * 5)
+                treatment = report["cache_treatment"]
+                self.assertEqual((treatment["observed_files"], treatment["observed_bytes"]), (1, 3))
+                self.assertEqual((treatment["evicted_set_files"], treatment["evicted_set_bytes"]), (2, 6))
+                self.assertEqual(len(treatment["per_run"]), 5)
+                self.assertIn("not a system-wide cold cache", report["target_note"])
+                self.assertNotIn("Warm", report["target_note"])
+
+    def test_cold_outlier_is_retained_against_700_ms(self):
+        report, _ = self.cold_report("window-launch", [600, 610, 620, 630, 701])
+        self.assertEqual(report["spawn_to_after_paint_ms"]["max"], 701)
+        self.assertIs(report["proxy_within_target"], False)
+
+    def test_cold_is_rejected_for_other_modes(self):
+        for mode in ("launch", "jump-frame", "window-relaunch", "jump-verified", "refresh"):
+            with (self.subTest(mode=mode),
+                  patch("sys.argv", ["measure.py", mode, "--cold"]),
+                  patch.object(measure, "app_binary") as binary,
+                  contextlib.redirect_stderr(io.StringIO()),
+                  self.assertRaises(SystemExit)):
+                measure.main()
+            binary.assert_not_called()
+        with self.assertRaises(ValueError):
+            measure.target_report("jump-frame", "prose-1mib", [1], cold=True)
+
+    def test_regular_files_keeps_only_existing_regular_absolute_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            regular = measure.Path(directory) / "lib.so"
+            regular.write_bytes(b"x")
+            names = [str(regular), str(regular), directory, "/dev/null", "relative/lib.so",
+                     f"{regular} (deleted)", str(measure.Path(directory) / "missing"), "anon_inode:[x]"]
+            self.assertEqual(measure.regular_files(names), [regular])
+
+    def test_eviction_set_adds_siblings_and_startup_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = measure.Path(directory)
+            for name in ("lib/used.so", "lib/sibling.so", "lib/nested/skip.so",
+                         "share/icons/hicolor/index.theme", "share/glib-2.0/schemas/gschemas.compiled",
+                         "share/unrelated/file", "cache/nvidia/GLCache/x.bin", "cache/other/y"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(b"x")
+            environment = {"XDG_DATA_DIRS": str(root / "share"), "XDG_DATA_HOME": str(root / "home"),
+                           "XDG_CACHE_HOME": str(root / "cache")}
+            with (patch.dict(measure.os.environ, environment),
+                  patch.object(measure, "SYSTEM_DIRS", ())):
+                files = measure.eviction_set([root / "lib/used.so"])
+            self.assertEqual({str(path.relative_to(root)) for path in files},
+                             {"lib/used.so", "lib/sibling.so", "share/icons/hicolor/index.theme",
+                              "share/glib-2.0/schemas/gschemas.compiled", "cache/nvidia/GLCache/x.bin"})
+            self.assertEqual(measure.total_bytes([*files, root / "missing"]), 5)
+
+    def test_inventory_launch_that_hangs_is_killed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = measure.Path(directory) / "hanging-app"
+            script.write_text("#!/bin/sh\nexec sleep 30\n")
+            script.chmod(0o755)
+            started = measure.time.monotonic()
+            with (patch.object(measure, "INVENTORY_TIMEOUT_S", 0.2),
+                  self.assertRaisesRegex(SystemExit, "did not exit")):
+                measure.inventory_files(script, "window-launch", script, passes=1)
+            self.assertLess(measure.time.monotonic() - started, 10)
+
+    def test_evict_files_counts_bytes_and_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            files = [measure.Path(directory) / name for name in ("a", "b")]
+            files[0].write_bytes(b"12345")
+            files[1].write_bytes(b"678")
+            result = measure.evict_files([*files, measure.Path(directory) / "gone"])
+        self.assertEqual(result, {"files": 2, "failed": 1, "bytes": 8})
+
+    def test_run_measure_usage_reads_child_usage_and_rejects_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = measure.Path(directory) / "fake-app"
+            script.write_text('#!/bin/sh\n[ "$3" = fail ] && exit 3\nprintf \'\\n{"ok": "%s"}\\n\' "$2"\n')
+            script.chmod(0o755)
+            row = measure.run_measure_usage(script, "window-launch", measure.Path("doc"))
+            self.assertEqual(row["ok"], "window-launch")
+            self.assertIsInstance(row["major_faults"], int)
+            self.assertIsInstance(row["block_input_ops"], int)
+            with self.assertRaises(measure.subprocess.CalledProcessError):
+                measure.run_measure_usage(script, "window-launch", measure.Path("fail"))
 
 
 if __name__ == "__main__":
