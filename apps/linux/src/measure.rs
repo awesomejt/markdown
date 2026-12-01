@@ -430,6 +430,17 @@ thread_local! {
     static CONTENT_OBSERVATION: std::cell::Cell<Option<(usize, usize, bool)>> = const { std::cell::Cell::new(None) };
 }
 
+fn verified_content_observation(
+    observation: Option<(usize, usize, bool)>,
+) -> Result<(usize, usize, bool), String> {
+    match observation {
+        Some((bound, visible, true)) if bound >= visible && visible > 0 => {
+            Ok((bound, visible, true))
+        }
+        _ => Err("window-launch-trace frame has no verified matching viewport text".into()),
+    }
+}
+
 fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String> {
     use markdown_linux::launch_trace;
     if trace {
@@ -518,9 +529,8 @@ fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String>
             .map(|(name, ms)| format!("\"{name}\": {ms:.6}"))
             .collect::<Vec<_>>()
             .join(", ");
-        let (bound, visible, faithful) = CONTENT_OBSERVATION
-            .with(|slot| slot.get())
-            .unwrap_or_default();
+        let (bound, visible, faithful) =
+            verified_content_observation(CONTENT_OBSERVATION.with(|slot| slot.get()))?;
         format!(
             ",\n  \"trace_stage_ms\": {{{stages}}},\n  \"bound_text_rows\": {bound},\n  \"visible_text_rows\": {visible},\n  \"visible_text_matches_plan\": {faithful}"
         )
@@ -617,6 +627,23 @@ fn run_jump_frame(doc_path: Option<&Path>) -> Result<(), String> {
 #[cfg(test)]
 mod reporting_tests {
     use super::*;
+
+    #[test]
+    fn trace_rejects_missing_empty_or_mismatched_content() {
+        for observation in [
+            None,
+            Some((0, 0, false)),
+            Some((205, 0, true)),
+            Some((205, 17, false)),
+            Some((0, 17, true)),
+        ] {
+            assert!(verified_content_observation(observation).is_err());
+        }
+        assert_eq!(
+            verified_content_observation(Some((205, 17, true))).unwrap(),
+            (205, 17, true)
+        );
+    }
 
     #[test]
     fn accepted_profiles_include_five_mib_prose() {

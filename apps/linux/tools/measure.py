@@ -133,8 +133,13 @@ def main():
                 if args.mode == "window-launch-trace":
                     # Rust milestones start inside the probe, after runtime/ABI startup.
                     # Add the external prefix to partition the full spawn-to-callback interval.
-                    r["trace_stage_ms"]["spawn_to_probe"] = (
-                        r["spawn_to_after_paint_ms"] - sum(r["trace_stage_ms"].values()))
+                    if not (r.get("visible_text_matches_plan") is True
+                            and r.get("visible_text_rows", 0) > 0
+                            and r.get("bound_text_rows", 0) >= r["visible_text_rows"]):
+                        raise SystemExit("window-launch-trace frame has no verified matching viewport text")
+                    stages = r["trace_stage_ms"]
+                    prefix = r["spawn_to_after_paint_ms"] - sum(stages.values())
+                    r["trace_stage_ms"] = {"spawn_to_probe": prefix, **stages}
                 rows.append(r)
             frame_times = [r["spawn_to_after_paint_ms"] for r in rows]
             out = {

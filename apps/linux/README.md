@@ -784,7 +784,9 @@ publication, reader installation, remaining load handling, restoration position
 capture, restoration serialization/write, probe polling, and the next frame.
 These are critical-path wall intervals, not exclusive CPU costs: GTK work can
 run concurrently with worker parsing. Missing or reordered milestones fail
-the trace. Per-run stage sums reconcile with spawn-to-callback time; independent
+the trace. Missing, empty, or mismatched viewport text also fails the entire
+trace run; failed samples are never silently excluded from a timing spread.
+Per-run stage sums reconcile with spawn-to-callback time; independent
 stage medians need not sum to the median total.
 
 After the callback timestamp, the probe checks currently bound labels for
