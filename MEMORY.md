@@ -8,12 +8,15 @@ read.
 
 ## Current posture
 
-- LNX-003A (PR #104) measured the Linux release on the named Wayland host:
-  5 MiB prose and long-line warm frame proxies exceed 400 ms; the long-line
-  outline activation is not an off-screen jump. GTK after-paint is a proxy,
-  not proof of compositor presentation. See [Linux investigation](docs/Linux-Launch-Investigation.md).
-  LNX-003B corrects target reporting, then LNX-003C and D independently address
-  presentation attribution and long-line layout before LNX-003.
+- LNX-003B (PR #105) corrects D-016 reporting for all three Linux profiles.
+  Pipeline and frame-proxy output makes no presentation compliance claim;
+  native five-run reporting checks and debug/release/native/artifact/common
+  validation pass. Grok reviewed `e574d79` with 0 blockers, 0 concerns and
+  2 nits, both addressed at `789a3a7` under the minor-fix exemption.
+  Next on Linux: LNX-003C (5 MiB presentation attribution), independently
+  LNX-003D (long-line layout). LNX-003A's measured latency gaps remain;
+  cold/manual evidence stays in LNX-003. No platform switch is needed yet.
+  See [Linux investigation](docs/Linux-Launch-Investigation.md).
 
 - DESK-002 requires MAC-003, WIN-003 and LNX-003 for unwaived release evidence
   and budget gaps. MAC-003A–D closed on Mac through PR #101. CORE-007 closed

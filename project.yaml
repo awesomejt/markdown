@@ -1,11 +1,11 @@
 contract_version: project-state/v1
-revision: 988
+revision: 989
 project: &id003
   concurrency_limit: 1
   created_at: '2026-10-24T23:34:09.871478+00:00'
   project_ref: markdown-native
-  status: working
-  updated_at: '2026-12-01T19:05:26.773756+00:00'
+  status: active
+  updated_at: '2026-12-01T19:14:22.551650+00:00'
   workflow_id: native-app-development
   workflow_version: '2'
 phases: &id005
@@ -2601,12 +2601,12 @@ tasks:
     model_tier: null
     validation_expectations: Automated regression covers D-016 profiles and reporting modes; no pipeline
       is labeled as proof of warm or cold launch compliance; native smoke verifies accurate output.
-    status: working
-    active_pass_ref: a494699e-4575-4ea4-ba62-9c8773d5b0c7
+    status: completed
+    active_pass_ref: null
     blockers: []
     created_at: '2026-12-01T18:55:42.885118+00:00'
-    updated_at: '2026-12-01T19:05:26.773756+00:00'
-    completed_at: null
+    updated_at: '2026-12-01T19:14:22.551650+00:00'
+    completed_at: '2026-12-01T19:14:22.551650+00:00'
   - &id049
     id: d1cc02db-4c15-49ac-b602-f76021246376
     task_key: LNX-003C
@@ -10616,59 +10616,30 @@ passes:
     task_ref: 4ffd8c49-578b-4758-8dc3-ddf2f8f93882
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
     actor: codex
-    status: active
-    outcome: null
+    status: completed
+    outcome: completed
     objective: Correct Linux D-016 profile and proxy reporting with regression and native evidence.
-    summary: null
+    summary: Corrected Linux D-016 profile and proxy reporting; clean Grok review, both nits addressed.
     handoff: null
-    validation_result: null
-    evidence: {}
+    validation_result: Python reporting regressions; pinned Rust debug/release host, reporting, render
+      and consumer tests; GTK smoke, associations, restoration and artifact verification; five-run native
+      reporting across all profiles/modes; common checks; headless test-before-display-gate check passed.
+    evidence:
+      pr: https://github.com/awesomejt/markdown/pull/105
+      reviewed_head: e574d79e6714028e1d77b580be577cafaa302fa6
+      review: https://github.com/awesomejt/markdown/pull/105#pullrequestreview-6138196408
+      approval: 'D-029: 0 blockers, 0 concerns, 2 nits; both addressed under step 7 without rereview'
+      nit_fix_head: 789a3a741b66ebd9314f1c8aee915822d6e0bd29
+      report: docs/Linux-Launch-Investigation.md#lnx-003b-validation
     participants: []
     blocker: null
     execution_record: {}
     started_at: '2026-12-01T19:05:26.773756+00:00'
     last_heartbeat_at: null
-    completed_at: null
-    lease_expires_at: '2026-12-01T20:05:26.773756+00:00'
+    completed_at: '2026-12-01T19:14:22.551650+00:00'
+    lease_expires_at: null
     lease_version: 1
 idempotency:
-  mac-002-closeout-start:
-    fingerprint: 5e54037de8a2bf69b9953c03a880493b18fe54a4b741e7ee41081ad935795686
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 889
-      data:
-        pass: *id001
-        task: *id002
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-17T06:30:45.261811+00:00'
-        revision: 889
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id002
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id001
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks: []
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 100
-            working: 1
-            pending: 9
-          total: 110
-          active_passes: 1
-          stale_passes: 0
-          eligible: 0
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
   mac-002-closeout-finish:
     fingerprint: 45f0f762f8f333e0b05736a1dd892669600a0f4403636da107d4e6b9001cf7ee
     response:
@@ -14618,3 +14589,44 @@ idempotency:
           blocked: 2
         warnings: []
         recommended_action: resume_active
+  lnx003b-finish-20261201:
+    fingerprint: 53f7f1233845fc9d5d6aae36aa632f13ba3bca30501c2dc6bc363716d6aad6c7
+    response:
+      contract_version: project-state/v1
+      operation: finish_pass
+      revision: 989
+      data:
+        pass: *id057
+        task: *id048
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T19:14:22.551675+00:00'
+        revision: 989
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks: []
+        working_tasks_without_active_lease: []
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id009
+          - *id016
+        eligible_tasks:
+          - *id039
+          - *id040
+          - *id049
+          - *id050
+        latest_pass: *id057
+        queue_counts:
+          by_status:
+            completed: 108
+            pending: 16
+            blocked: 2
+          total: 126
+          active_passes: 0
+          stale_passes: 0
+          eligible: 4
+          blocked: 2
+        warnings: []
+        recommended_action: select_new_task

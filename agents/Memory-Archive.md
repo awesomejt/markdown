@@ -1263,3 +1263,12 @@ From HANDOFF.md after LNX-001C:
   misses the 400 ms target, which stays open. Jumps are at most 35.12 ms.
   WIN-002 aggregate acceptance is next on Windows; MAC-002 is independently
   ready on macOS. A fresh context is recommended; no OS switch is needed yet.
+
+## 2026-12-01 — Linux reporting closeout supersedes investigation posture
+
+- LNX-003A (PR #104) measured the Linux release on the named Wayland host:
+  5 MiB prose and long-line warm frame proxies exceed 400 ms; the long-line
+  outline activation is not an off-screen jump. GTK after-paint is a proxy,
+  not proof of compositor presentation. See [Linux investigation](../docs/Linux-Launch-Investigation.md).
+  LNX-003B corrects target reporting, then LNX-003C and D independently address
+  presentation attribution and long-line layout before LNX-003.
