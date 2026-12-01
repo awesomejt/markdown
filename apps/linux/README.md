@@ -765,3 +765,36 @@ Regression: `python3 apps/linux/tools/test_measure.py`, also run by the Linux
 native check entrypoint before its display requirement, and Rust
 `reporting_tests` in the app binary tests. The standalone Python command works
 without a graphical session; the full native check still needs a display.
+
+### LNX-003C launch attribution probe
+
+`python3 apps/linux/tools/measure.py window-launch-trace --profile prose-5mib --runs 5`
+uses the real window/file/loader/reader path and the same callback boundary as
+`window-launch`. Trace collection is opt-in; ordinary launches retain only a
+fast disabled check at each instrumentation point. There is no document text
+or full path in the trace output. Existing modes retain their output contract.
+
+`trace_stage_ms` partitions consecutive milestones, with keys naming the
+**ending** milestone. `spawn_to_probe` supplies the external prefix (process
+runtime, ABI validation and argument handling before the probe). The other
+intervals cover application activation, window creation, capability/session
+setup and worker dispatch, bounded read, core admission/parse/encode/copy to
+callback, resource-aware plan preparation, delivery/poll delay, recents and
+publication, reader installation, remaining load handling, restoration position
+capture, restoration serialization/write, probe polling, and the next frame.
+These are critical-path wall intervals, not exclusive CPU costs: GTK work can
+run concurrently with worker parsing. Missing or reordered milestones fail
+the trace. Per-run stage sums reconcile with spawn-to-callback time; independent
+stage medians need not sum to the median total.
+
+After the callback timestamp, the probe checks currently bound labels for
+mapped, positive-area intersection with the reader's scroll viewport and compares
+their plain text with the matching plan fragments. It exports counts and a
+boolean only. This establishes geometry and text fidelity for these labels;
+it does not verify pixels, occlusion, full rich-block rendering, or compositor
+presentation. Every mode still returns `meets_target: null`.
+The trace harness retains raw timing/count samples, stage spreads and SHA-256
+identities for the executable and generated fixture. Warm once, then measure;
+caches are not evicted. Compare alternating traced/untraced launches on the
+same binary to assess trace sensitivity; do not subtract separately measured
+pipeline timings. See [Linux launch investigation](../../docs/Linux-Launch-Investigation.md).

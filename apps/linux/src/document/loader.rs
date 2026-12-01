@@ -183,6 +183,7 @@ fn process_with(
     ) -> Result<super::access::ReadDocument, ReadFailure>,
     timeout: Duration,
 ) {
+    crate::launch_trace::mark("worker_read_started");
     let read = match reader(
         &job.capability,
         &job.cancel,
@@ -195,6 +196,7 @@ fn process_with(
             return;
         }
     };
+    crate::launch_trace::mark("read_finished");
     let deadline = Instant::now() + timeout;
     loop {
         if job.cancel.is_cancelled() {
@@ -220,6 +222,7 @@ fn process_with(
             Some(&read.revision),
             job.copy_unchanged,
             move |result| {
+                crate::launch_trace::mark("core_callback");
                 cancel.complete();
                 if !cancel.is_cancelled() {
                     let mapped = result.map_err(|e| {
@@ -241,6 +244,7 @@ fn process_with(
                     }) else {
                         return;
                     };
+                    crate::launch_trace::mark("plan_finished");
                     let _ = sender.send(Completion {
                         serial,
                         is_refresh,
@@ -471,6 +475,7 @@ impl DocumentLoader {
                 std::thread::spawn(move || drop(completion));
                 continue;
             }
+            crate::launch_trace::mark("ui_polled");
             let is_refresh = completion.is_refresh;
             let result = if self
                 .capability

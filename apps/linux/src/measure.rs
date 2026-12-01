@@ -99,7 +99,7 @@ fn parse_doc(bytes: Vec<u8>) -> Result<CoreDocument, String> {
 pub fn run(args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         return Err(
-            "Usage: markdown-linux --measure <launch|interaction|repeated=N|refresh=N> [document-path]"
+            "Usage: markdown-linux --measure <launch|window-launch|window-launch-trace|jump-frame|interaction|repeated=N|refresh=N> [document-path]"
                 .to_string(),
         );
     }
@@ -122,7 +122,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     } else if mode == "interaction" {
         run_interaction(doc_path)
     } else if mode == "window-launch" {
-        run_window_launch(doc_path)
+        run_window_launch(doc_path, false)
+    } else if mode == "window-launch-trace" {
+        run_window_launch(doc_path, true)
     } else if mode == "jump-frame" {
         run_jump_frame(doc_path)
     } else {
@@ -424,7 +426,15 @@ fn run_refresh(doc_path: Option<&Path>, count: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn run_window_launch(doc_path: Option<&Path>) -> Result<(), String> {
+thread_local! {
+    static CONTENT_OBSERVATION: std::cell::Cell<Option<(usize, usize, bool)>> = const { std::cell::Cell::new(None) };
+}
+
+fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String> {
+    use markdown_linux::launch_trace;
+    if trace {
+        launch_trace::enable();
+    }
     let doc_path = doc_path.ok_or("document path required for window-launch")?;
     let canonical = std::fs::canonicalize(doc_path).map_err(|e| format!("canonicalize: {e}"))?;
     let file_name = doc_path
@@ -440,7 +450,9 @@ fn run_window_launch(doc_path: Option<&Path>) -> Result<(), String> {
     let presented_out = presented_ms.clone();
     app.connect_startup(crate::install_commands);
     app.connect_activate(move |app| {
+        launch_trace::mark("activated");
         let win = crate::new_window(app);
+        launch_trace::mark("open_requested");
         crate::files::open_for_smoke(&win, &gtk::gio::File::for_path(&canonical));
         let app_weak = app.downgrade();
         let win_weak = win.downgrade();
@@ -454,14 +466,25 @@ fn run_window_launch(doc_path: Option<&Path>) -> Result<(), String> {
                 && !paint_hooked.get()
                 && let Some(clock) = win.frame_clock()
             {
+                launch_trace::mark("frame_hooked");
                 paint_hooked.set(true);
                 let app_w = app_weak.clone();
                 let p = presented.clone();
                 let handler = std::rc::Rc::new(std::cell::RefCell::new(None));
                 let handler_ref = handler.clone();
+                let observed_win = win.downgrade();
                 let id = clock.connect_after_paint(move |c| {
                     if p.get().is_none() {
                         p.set(Some(monotonic_seconds()));
+                        launch_trace::mark("after_paint");
+                        if trace && let Some(win) = observed_win.upgrade() {
+                            CONTENT_OBSERVATION.with(|slot| {
+                                slot.set(
+                                    crate::files::reader(&win)
+                                        .map(|reader| reader.content_observation()),
+                                )
+                            });
+                        }
                         if let Some(id) = handler_ref.borrow_mut().take() {
                             c.disconnect(id);
                         }
@@ -489,8 +512,28 @@ fn run_window_launch(doc_path: Option<&Path>) -> Result<(), String> {
         .get()
         .ok_or_else(|| "window-launch timed out waiting for frame paint".to_string())?;
     let (_, peak_rss_kib) = get_rss_kib();
+    let trace_fields = if trace {
+        let stages = launch_trace::intervals()?
+            .iter()
+            .map(|(name, ms)| format!("\"{name}\": {ms:.6}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let (bound, visible, faithful) = CONTENT_OBSERVATION
+            .with(|slot| slot.get())
+            .unwrap_or_default();
+        format!(
+            ",\n  \"trace_stage_ms\": {{{stages}}},\n  \"bound_text_rows\": {bound},\n  \"visible_text_rows\": {visible},\n  \"visible_text_matches_plan\": {faithful}"
+        )
+    } else {
+        String::new()
+    };
+    let mode = if trace {
+        "window-launch-trace"
+    } else {
+        "window-launch"
+    };
     println!(
-        "{{\n  \"mode\": \"window-launch\",\n  \"metric_kind\": \"launch_frame_proxy\",\n  \"meets_target\": null,\n  \"target_note\": \"GTK after-paint after source publication; content realization and compositor presentation unverified; cache treatment is controlled by the caller.\",\n  \"document\": \"{file_name}\",\n  \"after_paint_monotonic_s\": {:.6},\n  \"in_process_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib}\n}}",
+        "{{\n  \"mode\": \"{mode}\",\n  \"metric_kind\": \"launch_frame_proxy\",\n  \"meets_target\": null,\n  \"target_note\": \"GTK after-paint after source publication; content realization and compositor presentation unverified; cache treatment is controlled by the caller.\",\n  \"document\": \"{file_name}\",\n  \"after_paint_monotonic_s\": {:.6},\n  \"in_process_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib}{trace_fields}\n}}",
         after_paint_s,
         start.elapsed().as_secs_f64() * 1000.0,
     );
