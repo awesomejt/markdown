@@ -101,6 +101,10 @@ enum FingerprintCheck {
 #[serde(transparent)]
 pub struct Document {
     input: DocumentInput,
+    /// Every node uses the dense parser ID `n{i}`; derived from `input`
+    /// during validation, so it never affects equality or the wire form.
+    #[serde(skip)]
+    dense_ids: bool,
 }
 impl Document {
     pub fn new(
@@ -108,8 +112,8 @@ impl Document {
         source: &str,
         limits: ModelLimits,
     ) -> Result<Self, ModelError> {
-        validate_parts(&input, source, limits, true, FingerprintCheck::Full)?;
-        Ok(Self { input })
+        let dense_ids = validate_parts(&input, source, limits, true, FingerprintCheck::Full)?;
+        Ok(Self { input, dense_ids })
     }
     /// Parser-produced input: structure checks stay, but the source digest is
     /// not recomputed (the builder already hashed once).
@@ -118,8 +122,8 @@ impl Document {
         source: &str,
         limits: ModelLimits,
     ) -> Result<Self, ModelError> {
-        validate_parts(&input, source, limits, true, FingerprintCheck::Trusted)?;
-        Ok(Self { input })
+        let dense_ids = validate_parts(&input, source, limits, true, FingerprintCheck::Trusted)?;
+        Ok(Self { input, dense_ids })
     }
     pub fn from_json(bytes: &[u8], source: &str, limits: ModelLimits) -> Result<Self, ModelError> {
         require(
@@ -138,6 +142,10 @@ impl Document {
     }
     pub fn into_input(self) -> DocumentInput {
         self.input
+    }
+    /// True when node IDs resolve arithmetically (see [`dense_id_index`]).
+    pub(crate) fn dense_ids(&self) -> bool {
+        self.dense_ids
     }
 }
 
@@ -176,7 +184,7 @@ pub(crate) fn validate_structure(
     d: &DocumentInput,
     source: &str,
     limits: ModelLimits,
-) -> Result<(), ModelError> {
+) -> Result<bool, ModelError> {
     validate_parts(d, source, limits, false, FingerprintCheck::Full)
 }
 #[cfg(feature = "model-v2")]
@@ -184,7 +192,7 @@ pub(crate) fn validate_structure_trusted(
     d: &DocumentInput,
     source: &str,
     limits: ModelLimits,
-) -> Result<(), ModelError> {
+) -> Result<bool, ModelError> {
     validate_parts(d, source, limits, false, FingerprintCheck::Trusted)
 }
 fn validate_parts(
@@ -193,7 +201,7 @@ fn validate_parts(
     limits: ModelLimits,
     intents: bool,
     fingerprint: FingerprintCheck,
-) -> Result<(), ModelError> {
+) -> Result<bool, ModelError> {
     require(
         d.model_version == MODEL_VERSION,
         "model_version",
@@ -483,7 +491,7 @@ fn validate_parts(
             || format!("diagnostics[{i}].node"),
         )?;
     }
-    Ok(())
+    Ok(dense)
 }
 
 fn validate_intents(d: &DocumentInput, source: &str) -> Result<(), ModelError> {

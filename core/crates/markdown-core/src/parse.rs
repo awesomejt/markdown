@@ -613,6 +613,29 @@ fn finish_v1(
     }
 }
 
+/// Dense parser ID `{prefix}{index}`, identical to `format!` output. Called
+/// once per node, so it skips the formatting machinery and sizes the string
+/// exactly (CORE-008).
+fn dense_id(prefix: u8, index: usize) -> String {
+    let mut digits = [0u8; 20];
+    let mut start = digits.len();
+    let mut value = index;
+    loop {
+        start -= 1;
+        digits[start] = b'0' + (value % 10) as u8;
+        value /= 10;
+        if value == 0 {
+            break;
+        }
+    }
+    let mut id = String::with_capacity(1 + digits.len() - start);
+    id.push(char::from(prefix));
+    for &digit in &digits[start..] {
+        id.push(char::from(digit));
+    }
+    id
+}
+
 fn span(range: Range<usize>) -> SourceSpan {
     SourceSpan {
         start: range.start as u64,
@@ -700,7 +723,7 @@ impl Builder<'_> {
             return Err(ParseError::DepthLimit);
         }
         let i = self.doc.nodes.len();
-        let id = NodeId(format!("n{i}"));
+        let id = NodeId(dense_id(b'n', i));
         let (start, end) = (range.start as u64, range.end as u64);
         if let Some(parent) = self.stack.last_mut() {
             let bound = self.doc.nodes[parent.node].span;
@@ -2198,4 +2221,14 @@ fn lexeme_matches(source: &str, span: SourceSpan, destination: &str) -> bool {
     [format!("[x]({raw})"),format!("[x](<{raw}>)")].iter().any(|sample| {
         Parser::new(sample).into_offset_iter().any(|(event,range)|matches!(event,Event::Start(Tag::Link{dest_url,..}) if range.start==0&&range.end==sample.len()&&dest_url.as_ref()==destination))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn dense_ids_match_format() {
+        for i in [0, 1, 9, 10, 99, 100, 461_176, 1_000_000, usize::MAX] {
+            assert_eq!(super::dense_id(b'n', i), format!("n{i}"));
+        }
+    }
 }

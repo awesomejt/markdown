@@ -106,10 +106,39 @@ struct Block {
     section: Option<u64>,
 }
 
+/// Node ID to node index. Parser output uses dense `n{i}` IDs, which resolve
+/// arithmetically; other validated layouts keep a string map (CORE-008).
+enum NodeIds {
+    Dense(usize),
+    Map(HashMap<String, usize>),
+}
+impl NodeIds {
+    /// `dense` comes from model validation, which already checked every ID.
+    fn new(nodes: &[Node], dense: bool) -> Self {
+        if dense {
+            Self::Dense(nodes.len())
+        } else {
+            Self::Map(
+                nodes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| (n.id.0.clone(), i))
+                    .collect(),
+            )
+        }
+    }
+    fn get(&self, id: &NodeId) -> Option<usize> {
+        match self {
+            Self::Dense(len) => crate::dense_id_index(&id.0, b'n').filter(|i| i < len),
+            Self::Map(map) => map.get(&id.0).copied(),
+        }
+    }
+}
+
 /// Lazily built per-snapshot index of anchorable blocks in reading order.
 pub(crate) struct BlockIndex {
     blocks: Vec<Block>,
-    by_id: HashMap<String, usize>,
+    by_id: NodeIds,
 }
 
 fn fnv1a(tag: u8, bytes: &[u8]) -> u64 {
@@ -144,18 +173,14 @@ fn container(kind: &NodeKind) -> bool {
 
 impl BlockIndex {
     /// Iterative walk over a validated tree; bounded by the node count.
-    pub(crate) fn new(source: &str, roots: &[NodeId], nodes: &[Node]) -> Self {
-        let by_id: HashMap<String, usize> = nodes
-            .iter()
-            .enumerate()
-            .map(|(i, n)| (n.id.0.clone(), i))
-            .collect();
+    pub(crate) fn new(source: &str, roots: &[NodeId], nodes: &[Node], dense_ids: bool) -> Self {
+        let by_id = NodeIds::new(nodes, dense_ids);
         let mut blocks = Vec::new();
         let mut occurrences: HashMap<(BlockKind, u64), u32> = HashMap::new();
         let mut section = None;
         let mut stack: Vec<&NodeId> = roots.iter().rev().collect();
         while let Some(id) = stack.pop() {
-            let Some(&i) = by_id.get(&id.0) else { continue };
+            let Some(i) = by_id.get(id) else { continue };
             let node = &nodes[i];
             if let Some(kind) = leaf_kind(&node.content) {
                 let text = node.span.slice(source).unwrap_or("");
@@ -249,7 +274,7 @@ impl Snapshot {
     pub fn anchor_for(&self, node: &NodeId, offset: u64) -> Result<Anchor, AnchorError> {
         let index = self.blocks();
         let (_, nodes) = self.structure();
-        let &i = index.by_id.get(&node.0).ok_or(AnchorError::UnknownNode)?;
+        let i = index.by_id.get(node).ok_or(AnchorError::UnknownNode)?;
         let span = nodes[i].span;
         self.anchor_at(span.start.saturating_add(offset).min(span.end))
     }
@@ -374,6 +399,135 @@ impl Snapshot {
             node: nodes[block.node].id.clone(),
             offset: source_offset - block.start,
             source_offset,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DocumentId, ParseLimits, RevisionId, SourceSpan, parse_markdown};
+    use std::sync::Arc;
+
+    const SOURCE: &str = "# Title\n\nFirst paragraph.\n\n> Quoted *text*.\n\n- one\n- two\n\n\
+                          | a | b |\n| - | - |\n| 1 | 2 |\n\n```\ncode\n```\n\n---\n\n\
+                          First paragraph.\n\n## Next\n\nLast words.\n";
+
+    fn parsed() -> crate::Document {
+        let id = DocumentId("doc".into());
+        let revision = RevisionId("r1".into());
+        parse_markdown(SOURCE, id, revision, ParseLimits::default()).unwrap()
+    }
+
+    /// The same document with every parser ID `n{i}` renamed to `x{i}`, so
+    /// validation sees a non-dense layout and the index keeps a string map.
+    fn renamed() -> crate::Document {
+        let json = String::from_utf8(parsed().to_json().unwrap()).unwrap();
+        let mut out = String::with_capacity(json.len());
+        let mut rest = json.as_str();
+        while let Some(at) = rest.find("\"n") {
+            let digits = rest[at + 2..]
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count();
+            let is_id = digits > 0 && rest[at + 2 + digits..].starts_with('"');
+            out.push_str(&rest[..at]);
+            out.push_str(if is_id { "\"x" } else { "\"n" });
+            rest = &rest[at + 2..];
+        }
+        out.push_str(rest);
+        assert_ne!(json, out, "fixture IDs were renamed");
+        crate::Document::from_json(out.as_bytes(), SOURCE, Default::default()).unwrap()
+    }
+
+    fn snapshot(document: crate::Document) -> Snapshot {
+        Snapshot::detached(Arc::from(SOURCE), super::super::SnapshotModel::V1(document))
+    }
+
+    #[test]
+    fn dense_and_mapped_ids_build_identical_indexes() {
+        let (dense, mapped) = (snapshot(parsed()), snapshot(renamed()));
+        assert!(dense.dense_ids());
+        assert!(!mapped.dense_ids());
+        assert!(matches!(dense.blocks().by_id, NodeIds::Dense(_)));
+        assert!(matches!(mapped.blocks().by_id, NodeIds::Map(_)));
+        let rename = |id: &NodeId| NodeId(id.0.replacen('n', "x", 1));
+        for offset in 0..=SOURCE.len() as u64 {
+            let (a, b) = (
+                dense.anchor_at(offset).unwrap(),
+                mapped.anchor_at(offset).unwrap(),
+            );
+            assert_eq!(
+                Anchor {
+                    node: rename(&a.node),
+                    ..a.clone()
+                },
+                b
+            );
+            let (ra, rb) = (
+                dense.resolve(&b).unwrap().unwrap(),
+                mapped.resolve(&a).unwrap().unwrap(),
+            );
+            assert_eq!(
+                (ra.quality, ra.source_offset),
+                (rb.quality, rb.source_offset)
+            );
+            assert_eq!(rename(&ra.node), rb.node);
+        }
+        let (_, nodes) = dense.structure();
+        for node in nodes {
+            let SourceSpan { start, end } = node.span;
+            let a = dense.anchor_for(&node.id, end - start).unwrap();
+            let b = mapped.anchor_for(&rename(&node.id), end - start).unwrap();
+            assert_eq!(
+                Anchor {
+                    node: rename(&a.node),
+                    ..a
+                },
+                b
+            );
+        }
+    }
+
+    #[cfg(feature = "model-v2")]
+    #[test]
+    fn v2_parser_documents_use_the_dense_index() {
+        let (id, revision) = (DocumentId("doc".into()), RevisionId("r1".into()));
+        let document =
+            crate::parse_markdown_v2(SOURCE, id, revision, ParseLimits::default()).unwrap();
+        let snapshot =
+            Snapshot::detached(Arc::from(SOURCE), super::super::SnapshotModel::V2(document));
+        assert!(snapshot.dense_ids());
+        assert!(matches!(snapshot.blocks().by_id, NodeIds::Dense(_)));
+        assert_eq!(
+            snapshot.anchor_at(0).unwrap(),
+            self::snapshot(parsed()).anchor_at(0).unwrap()
+        );
+    }
+
+    #[test]
+    fn unknown_ids_are_rejected_in_both_layouts() {
+        let (dense, mapped) = (snapshot(parsed()), snapshot(renamed()));
+        let count = dense.structure().1.len();
+        for id in [
+            format!("n{count}"),
+            "n01".into(),
+            "x0".into(),
+            "n".into(),
+            "missing".into(),
+        ] {
+            assert_eq!(
+                dense.anchor_for(&NodeId(id.clone()), 0),
+                Err(AnchorError::UnknownNode),
+                "{id}"
+            );
+        }
+        for id in [format!("x{count}"), "n0".into(), "missing".into()] {
+            assert_eq!(
+                mapped.anchor_for(&NodeId(id.clone()), 0),
+                Err(AnchorError::UnknownNode),
+                "{id}"
+            );
         }
     }
 }

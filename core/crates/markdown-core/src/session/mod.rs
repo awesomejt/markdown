@@ -219,10 +219,18 @@ impl Snapshot {
             SnapshotModel::V2(d) => (&d.input().roots, &d.input().nodes),
         }
     }
+    /// Whether validation found dense parser node IDs.
+    fn dense_ids(&self) -> bool {
+        match &self.model {
+            SnapshotModel::V1(d) => d.dense_ids(),
+            #[cfg(feature = "model-v2")]
+            SnapshotModel::V2(d) => d.dense_ids(),
+        }
+    }
     fn blocks(&self) -> &anchor::BlockIndex {
         self.blocks.get_or_init(|| {
             let (roots, nodes) = self.structure();
-            anchor::BlockIndex::new(&self.source, roots, nodes)
+            anchor::BlockIndex::new(&self.source, roots, nodes, self.dense_ids())
         })
     }
 }

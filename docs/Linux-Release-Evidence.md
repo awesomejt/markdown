@@ -3,8 +3,8 @@
 Tracks unwaived Linux performance, cold launch, presentation, accessibility,
 display and manual release gaps carried from
 [LNX-002](Linux-MVP-Acceptance.md#what-remains-open) into DESK-002 through
-LNX-003. No numeric target is waived here. LNX-003A–F investigated and
-reduced the warm launch, long-line and relaunch paths; their detail stays in
+LNX-003. No numeric target is waived here. LNX-003A–F and CORE-008
+investigated and reduced the warm launch, long-line and relaunch paths; their detail stays in
 [Linux-Launch-Investigation.md](Linux-Launch-Investigation.md). The remaining
 work is split into focused delivery phases, mirroring the macOS split in
 [macOS-Release-Evidence.md](macOS-Release-Evidence.md).
@@ -20,7 +20,7 @@ work is split into focused delivery phases, mirroring the macOS split in
 | LNX-003E | Restoration capture off the first frame | Done (PR #108) |
 | LNX-003F | Relaunch anchor index off the GTK thread | Done (PR #109) |
 | LNX-003G | Application-cold launch measurement (D-016 700 ms) | Done (PR #111) |
-| **CORE-008** | **Shared core 5 MiB session and anchor index cost** | **Next (agent-run)** |
+| CORE-008 | Shared core 5 MiB session and anchor index cost | Done (PR #112) |
 | **LNX-003H** | **Owner manual, screen-reader and display checklist** | Pending (owner) |
 | **LNX-003I** | **Residual D-016, presentation and display disposition** | Pending |
 | LNX-003 | Aggregate closeout when G–I clear or are owner-decided | Waiting on I |
@@ -40,14 +40,14 @@ Every launch value is a GTK `after-paint` proxy, not compositor presentation.
 | Gap | Target / expectation | Current evidence | Owner |
 | --- | --- | --- | --- |
 | Warm launch, prose 1 MiB | D-016 ≤ 400 ms | 351.95 / 355.52 / 369.80 (LNX-003A); proxy within | LNX-003I (presentation only) |
-| Warm launch, prose 5 MiB | D-016 ≤ 400 ms | 632.31 / 637.72 / 643.69 (LNX-003F); misses | CORE-008, then LNX-003I |
-| Warm relaunch with saved position, prose 5 MiB | D-016 ≤ 400 ms | 715.68 / 729.45 / 757.18 (LNX-003F); misses | CORE-008, then LNX-003I |
+| Warm launch, prose 5 MiB | D-016 ≤ 400 ms | 606.77 / 626.63 / 627.30 ([CORE-008](Linux-Launch-Investigation.md#core-008-shared-core-anchor-index-and-node-ids)); misses | LNX-003I |
+| Warm relaunch with saved position, prose 5 MiB | D-016 ≤ 400 ms | 637.00 / 646.82 / 654.20 (CORE-008); misses | LNX-003I |
 | Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | 394.01 / 398.71 / 415.73 traced (LNX-003G warm series); two runs over | LNX-003I |
 | Verified off-screen long-line jump | D-016 ≤ 150 ms | 143.26 / 146.22 / 150.62 (LNX-003D); one run over | LNX-003I |
 | Prose outline jumps | D-016 ≤ 150 ms | ≤ 28.16 ms (LNX-003A); target movement not verified for prose | LNX-003I |
-| Application-cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Prose 1 MiB 505.21 and long lines 558.65 max, within; prose 5 MiB 775.02 / 791.77 / 820.86, misses; one unexplained 1,318.1 ms first-eviction sample ([LNX-003G](#lnx-003g-results)) | CORE-008, then LNX-003I |
+| Application-cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Prose 1 MiB 505.21 and long lines 558.65 max, within; prose 5 MiB 775.02 / 791.77 / 820.86, misses; one unexplained 1,318.1 ms first-eviction sample ([LNX-003G](#lnx-003g-results)); not re-measured after CORE-008 | LNX-003I |
 | Compositor presentation boundary (D-012) | First presented frame of content | `after-paint` proxy with mapped-text checks only | LNX-003I |
-| Shared core session and anchor index | Largest measured contributors | `core_callback` ~295 ms; anchor index ~137 ms on relaunch | CORE-008 |
+| Shared core session and anchor index | Largest measured contributors | Anchor index 138 → 30 ms, off the relaunch critical path; `core_callback` ~287–290 ms remains the largest interval, spread across validation, text and allocation (CORE-008) | LNX-003I |
 | Physical keyboard, window controls, About appearance | Manual release check | Agent smokes only | LNX-003H |
 | Live desktop portal file and folder pickers | Manual release check | Agent smokes only | LNX-003H |
 | Real Orca session | Readable headings, paragraphs, tables, properties | AT-SPI tree checks only; off-screen structural navigation deferred to ADV-001 (D-035) | LNX-003H |

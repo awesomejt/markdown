@@ -135,6 +135,9 @@ impl DocumentInput {
 #[serde(transparent)]
 pub struct Document {
     input: DocumentInput,
+    /// See `crate::Document`: derived from `input`, never serialized.
+    #[serde(skip)]
+    dense_ids: bool,
 }
 fn error(code: &'static str) -> ModelError {
     ModelError {
@@ -171,14 +174,15 @@ impl Document {
         let (structure, links, resources) = input.split();
         // Shares only the version-independent tree/source/metadata checks. This
         // unchecked structural DTO is never published as a validated v1 Document.
-        if trusted {
-            crate::validate::validate_structure_trusted(&structure, source, limits)?;
+        let dense_ids = if trusted {
+            crate::validate::validate_structure_trusted(&structure, source, limits)?
         } else {
-            crate::validate::validate_structure(&structure, source, limits)?;
-        }
+            crate::validate::validate_structure(&structure, source, limits)?
+        };
         validate_intents(&structure, &links, &resources, source, limits)?;
         Ok(Self {
             input: DocumentInput::from_structure(structure, links, resources),
+            dense_ids,
         })
     }
     pub fn from_json(bytes: &[u8], source: &str, limits: ModelLimits) -> Result<Self, ModelError> {
@@ -196,6 +200,9 @@ impl Document {
     }
     pub fn into_input(self) -> DocumentInput {
         self.input
+    }
+    pub(crate) fn dense_ids(&self) -> bool {
+        self.dense_ids
     }
     /// Explicit upgrade; a legacy denial can never become an actionable target.
     pub fn from_v1(

@@ -762,3 +762,139 @@ That happens only for empty or near-empty documents. Under D-029 this review
 approves the merge; one of three reviews was used.
 [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46753479424)
 passes, including Linux native and the required `complete` job.
+
+## CORE-008 shared core anchor index and node IDs
+
+Measured 2026-12-01 on the same Ryzen 9 5950X / CachyOS KDE Wayland host
+(kernel 7.3.6-3-cachyos, GTK 4.24.2, pinned Rust 1.99.1) with the frozen
+`prose-5mib` fixture (`43086da3…`). The change is in the shared core only. The
+semantic model, goldens, anchor wire format, fingerprints and the C ABI are
+unchanged.
+
+### Profiled contributors
+
+There is no `perf` on this host, so attribution uses Valgrind Callgrind
+(instruction counts, plus cache simulation for the index) over a scratch
+harness that runs a `DocumentSession` parse and then the first `anchor_at`.
+Wall-clock splits come from the same harness without Valgrind.
+
+- **Anchor index, ~137 ms.** `BlockIndex::new` built a
+  `HashMap<String, usize>` over every node ID: 461,177 string clones,
+  SipHash insertions and allocations, of 401 M instructions in total. With
+  that map removed, a second full scan to prove the IDs dense still cost
+  about 20 ms in cache misses on the ID strings, although model validation
+  had already made the same check during the parse.
+- **Parse, ~245 ms in the harness (~263 ms in `core-probe`).** Validation is
+  about 21% of the parse instructions, text and autolink work about 20%, and
+  `format!("n{i}")` in `Builder::add` about 340 M instructions (~740 per
+  node). Callgrind shows SHA-256 on sha2's soft path, but Valgrind hides
+  SHA-NI from CPUID. Natively, sha2 0.10.9 hashes the 5 MiB source in
+  2.69–4.23 ms (five runs) through SHA-NI, so the Apple-only `asm` feature
+  is not needed here.
+
+### Bounded change
+
+- Model validation returns whether every node ID is the dense parser form
+  `n{i}`. Both validated `Document` types (v1 and v2) keep that result in a
+  private field. It is derived from the input, so it never changes equality,
+  serialization or the wire form.
+- The anchor index resolves dense IDs arithmetically with the existing
+  `dense_id_index` helper and keeps the string map only for other validated
+  ID layouts. Unit tests rename every ID of a parsed document to force the map
+  path. They check that every source offset and every node gives the same
+  anchor and resolution under both layouts, and that unknown, out-of-range
+  and leading-zero IDs are rejected. A v2 parser document takes the dense
+  path.
+- `Builder::add` writes node IDs with a small digit writer and an exactly
+  sized string instead of `format!`. A unit test checks that it matches
+  `format!` from 0 to `usize::MAX`.
+
+Rewriting the FNV-1a fingerprint loop was tried and reverted: the loop is
+bound by multiply latency and did not change the index time.
+
+### Five-run before/after comparison
+
+The control is `develop` at `f1dadd5` (executable `072abcac…`, core
+`95c95c95…`); the candidate executable is
+`85cf611936aad3fb0f0470ca7265869718b15d436dbe8be5143fc0b7f11378bf`, with core
+`f7e4ad673c9e1cf039d269f547fbc7383236af1a529ee007a9c2147890b5c46a`. The app
+source is unchanged; the executables differ only in the embedded core package
+identity. Each build and mode was warmed once, then five pairs were run with
+the order swapped on alternate pairs. Caches are warm, not evicted, and no
+samples are removed. Restoration goes to a scratch path per build. Cells are
+min / median / max in ms.
+
+| Workload | Control | Candidate |
+| --- | --- | --- |
+| Harness first anchor index build | 136.35 / 138.00 / 139.76 | 29.66 / 29.81 / 30.63 |
+| `core-probe single` parse | 258.11 / 262.75 / 271.28 | 245.06 / 251.50 / 263.20 |
+| `core-probe single` encode | 41.06 / 43.60 / 44.76 | 41.33 / 43.81 / 44.45 |
+| `core-probe single` blocking call | 317.21 / 326.26 / 327.49 | 300.08 / 309.56 / 320.64 |
+| `window-relaunch` | 711.13 / 729.79 / 734.59 | 637.00 / 646.82 / 654.20 |
+| `window-relaunch-trace` | 710.02 / 729.13 / 739.11 | 646.58 / 669.91 / 673.04 |
+| `window-launch` | 621.14 / 636.54 / 645.96 | 606.77 / 626.63 / 627.30 |
+| `window-launch-trace` | 622.97 / 630.11 / 674.01 | 605.21 / 627.75 / 637.44 |
+
+The harness rows are two separate five-run series, at `f1dadd5` and at the
+candidate, not pairs. Every `core-probe` run published 461,177 nodes and
+copied 50,086,584 bytes, and its peak RSS stayed at 245–247 MB, in both builds.
+
+| Trace interval | Relaunch control | Relaunch candidate | Launch control | Launch candidate |
+| --- | --- | --- | --- | --- |
+| `core_callback` | 290.93 / 296.37 / 301.67 | 284.82 / 290.46 / 297.36 | 293.26 / 299.06 / 328.04 | 282.84 / 286.61 / 290.67 |
+| `plan_finished` | 136.48 / 138.58 / 144.36 | 65.52 / 67.57 / 71.69 | 64.70 / 65.91 / 68.85 | 65.85 / 66.25 / 73.62 |
+| `load_ui_finished` | 23.58 / 24.16 / 25.22 | 23.56 / 23.99 / 25.94 | 0.06 / 0.07 / 0.07 | 0.06 / 0.06 / 0.07 |
+
+Every relaunch restored fragment 60681 with its selection, and every traced
+run had visible text rows that matched the plan. On relaunch, the index
+(now ~30 ms) finishes before the render plan (~66 ms), so the worker no
+longer waits for it. `plan_finished` matches a plain launch, and the relaunch
+median falls by about 83 ms. The same change removes the ~70 ms of extra
+worker time per restoring load noted under LNX-003F. On launch, the node ID
+writer saves about 11 ms of parse in `core-probe`. The app medians move by
+less than the run-to-run spread, so this does not establish a launch gain.
+
+Prose 5 MiB still misses D-016 400 ms: relaunch by about 247 ms and launch
+by about 227 ms at the untraced medians. `core_callback` (~287–290 ms) is
+still the largest interval. Parse validation, text and autolink handling and
+allocation spread its cost, and none of them has a bounded fix like the ID
+map. No target is waived; `meets_target` stays null. Cold launch was not
+re-measured.
+
+### Reproduction and validation
+
+Use the pinned Linux toolchain from HANDOFF.md. Passed on the candidate:
+
+- `python3 tools/check.py all`: formatting, Clippy with warnings denied,
+  core debug, all-feature and release tests (including the new anchor and ID
+  unit tests), goldens, fixtures, conformance, path regressions, links,
+  Markdown lint and whitespace.
+- `python3 apps/linux/tools/check.py`: Linux debug and release suites (30
+  host, 4 reporting, 20 rendering and 20 core consumer tests each), GTK
+  smokes, relaunch restoration and relocated, prefix-installed artifact
+  verification.
+
+For measurement, rebuild `markdown-linux` with `cargo build -p
+markdown-linux --release` without `MARKDOWN_PACKAGED_RUNPATH`. `artifact.py`
+leaves its packaged binary, with RUNPATH `$ORIGIN/../lib`, at the same output
+path, and a later `--workspace` build does not replace it. Then:
+
+```sh
+for i in 1 2 3 4 5; do build/linux/target/release/core-probe single build/fixtures/performance/prose-5mib.md; done
+python3 apps/linux/tools/measure.py window-relaunch-trace --configuration release --profile prose-5mib --runs 5
+python3 apps/linux/tools/measure.py window-launch-trace --configuration release --profile prose-5mib --runs 5
+```
+
+For a paired control, copy a control build's `target/release/markdown-linux`
+and `core-package/release/` into a scratch tree with the same relative layout,
+so its development RUNPATH loads the control core.
+
+### CORE-008 review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/112#pullrequestreview-6141965491)
+reviewed `67bb1cf54a49d431fb96497c0cca676ac1ec8365` with 0 blockers,
+0 concerns and 0 nits. It checked that every validated constructor derives
+the dense flag from validation, that neither `Document` deserializes around
+it, and that the dense path bounds-checks and rejects leading zeros. Under
+D-029 this review approves the merge; one of three reviews was used.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46768122736) passes.

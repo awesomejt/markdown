@@ -1358,3 +1358,25 @@ package layout; rebuild the development release before using `measure.py`.
   that independent profiling task. No platform switch is needed yet. Cold,
   manual and compositor evidence remain in LNX-003. See
   [Linux investigation](../docs/Linux-Launch-Investigation.md).
+
+## Superseded posture: LNX-003F/G (replaced at CORE-008 closeout, 2026-12-01)
+
+- LNX-003F (PR #109, closed under D-029) builds the snapshot's anchor index
+  on a worker thread, alongside the render plan, for loads that restore a
+  saved position (relaunch, reload, external refresh). The pre-frame restore
+  stays on the GTK thread, so nothing jumps, and falls from ~150 to ~25 ms.
+  5 MiB relaunch median 777.34 → 729.45 ms; plain launch unchanged at
+  ~637 ms. Both remain over D-016 400 ms, which is not waived. The index build
+  (~137 ms) is now the relaunch critical path, and `core_callback` (~295 ms)
+  is the largest launch interval; both are shared-core work. LNX-003B–F are
+  complete. The LNX-003 aggregate is split (PR #110) into LNX-003G
+  (agent-run application-cold launch), CORE-008 (shared core session and
+  anchor index), LNX-003H (owner manual, Orca, CAP-14 checklist) and
+  LNX-003I (residual disposition) before LNX-003. LNX-003G adds
+  `measure.py --cold` (no root, `posix_fadvise` eviction of the app's file
+  set widened with siblings and GTK/GLib/GPU cache directories, per-run major
+  faults and block reads): prose 1 MiB and long lines are within 700 ms;
+  prose 5 MiB 791.77 ms median misses, mainly from warm core and plan cost.
+  One unexplained 1,318 ms first-eviction sample is kept for LNX-003I. See
+  [Linux release evidence](../docs/Linux-Release-Evidence.md) and the
+  [Linux investigation](../docs/Linux-Launch-Investigation.md).

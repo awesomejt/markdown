@@ -8,25 +8,22 @@ read.
 
 ## Current posture
 
-- LNX-003F (PR #109, closed under D-029) builds the snapshot's anchor index
-  on a worker thread, alongside the render plan, for loads that restore a
-  saved position (relaunch, reload, external refresh). The pre-frame restore
-  stays on the GTK thread, so nothing jumps, and falls from ~150 to ~25 ms.
-  5 MiB relaunch median 777.34 → 729.45 ms; plain launch unchanged at
-  ~637 ms. Both remain over D-016 400 ms, which is not waived. The index build
-  (~137 ms) is now the relaunch critical path, and `core_callback` (~295 ms)
-  is the largest launch interval; both are shared-core work. LNX-003B–F are
-  complete. The LNX-003 aggregate is split (PR #110) into LNX-003G
-  (agent-run application-cold launch), CORE-008 (shared core session and
-  anchor index), LNX-003H (owner manual, Orca, CAP-14 checklist) and
-  LNX-003I (residual disposition) before LNX-003. LNX-003G adds
-  `measure.py --cold` (no root, `posix_fadvise` eviction of the app's file
-  set widened with siblings and GTK/GLib/GPU cache directories, per-run major
-  faults and block reads): prose 1 MiB and long lines are within 700 ms;
-  prose 5 MiB 791.77 ms median misses, mainly from warm core and plan cost.
-  One unexplained 1,318 ms first-eviction sample is kept for LNX-003I. See
-  [Linux release evidence](docs/Linux-Release-Evidence.md) and the
-  [Linux investigation](docs/Linux-Launch-Investigation.md).
+- Linux release evidence (LNX-003) is split into LNX-003A–G (done),
+  CORE-008 (done), LNX-003H (owner manual, Orca, CAP-14 checklist) and
+  LNX-003I (residual disposition) before LNX-003. CORE-008 (PR #112, closed
+  under D-029) makes the snapshot anchor index resolve dense `n{i}` node IDs
+  arithmetically: model validation's density result is kept on both validated
+  `Document` types (private, never serialized), and `Builder::add` writes IDs
+  without `format!`. Prose 5 MiB, paired medians: first index build 138 → 30 ms,
+  `core-probe` parse 262.75 → 251.50 ms, relaunch 729.79 → 646.82 ms (index
+  no longer gates the worker), launch 636.54 → 626.63 ms (within noise). Both
+  still miss D-016 400 ms, which is not waived. `core_callback` (~287–290 ms)
+  remains the largest interval, spread across validation, text/autolink work
+  and allocation; native SHA-256 uses SHA-NI (~2.7 ms) and is not a
+  contributor on x86-64. Application-cold (LNX-003G) was not re-measured. One
+  unexplained 1,318 ms cold sample is kept for LNX-003I. LNX-003I waits on
+  the owner's LNX-003H. See [Linux release evidence](docs/Linux-Release-Evidence.md)
+  and the [Linux investigation](docs/Linux-Launch-Investigation.md).
 
 - DESK-002 requires MAC-003, WIN-003 and LNX-003 for unwaived release evidence
   and budget gaps. MAC-003A–D closed on Mac through PR #101. CORE-007 closed
