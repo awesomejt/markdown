@@ -22,7 +22,7 @@ Where a status line below conflicts with those files, they win.
   (`core_callback`, ~295 ms) is the largest remaining interval. Next on Linux:
   **LNX-003F**, the same index build during relaunch anchor resolution
   (code-inspected, unmeasured). Cold, manual and compositor evidence remain in
-  LNX-003. See [Linux investigation](docs/Linux-Launch-Investigation.md).
+  LNX-003. See [Linux investigation](../docs/Linux-Launch-Investigation.md).
 
 From MEMORY.md "Current posture", newest first, as it stood before DOC-001.
 
