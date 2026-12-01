@@ -551,12 +551,29 @@ CORE-006 no longer carry. The three host chains are independent.
   Measure that relaunch path and remove or reduce the index build, restoring
   top line and selection without a visible post-frame jump. Shared core changes
   require a separately scoped task. No D-016 target is waived.
+- **LNX-003G — Measure Linux application-cold launch.** Evict the app's own
+  file set with `posix_fadvise(DONTNEED)` before each of five
+  `window-launch-trace` runs per D-016 profile; record major faults and block
+  reads beside warm runs, against 700 ms, without root. See
+  [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md).
+- **CORE-008 — Reduce shared core 5 MiB session and anchor index cost.**
+  Profile `core_callback` (~295 ms on Linux) and the lazy snapshot anchor
+  index (~137 ms on relaunch) with `core-probe`; reduce the measured dominant
+  contributor without changing model output, goldens or the C ABI; record
+  five-run before/after spreads.
+- **LNX-003H — Collect Linux manual release evidence.** Owner checklist:
+  physical keyboard, window controls, About, live portal pickers, Orca,
+  mixed-scale display (CAP-14), optional system-wide `drop_caches` series.
+- **LNX-003I — Reconcile residual Linux D-016 and presentation gaps.** After
+  G, H and CORE-008, take each open gap to a focused task or an explicit owner
+  decision, including whether the `after-paint` proxy suffices for D-012.
 - **MAC-003, WIN-003, LNX-003 — Platform release evidence.** Resolve each
   platform's open performance and native validation gaps before DESK-002.
   macOS is split into MAC-003E→F→G then MAC-003; see
-  [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Windows and
-  Linux follow-ups LNX-003B–F precede LNX-003; Windows still needs a
-  host-local investigation (WIN-003A).
+  [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Linux is
+  split into LNX-003G, LNX-003H and CORE-008, then LNX-003I and LNX-003; see
+  [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md). Windows still
+  needs a host-local investigation (WIN-003A).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -714,7 +731,8 @@ They stay open until fixed or explicitly accepted; none is waived.
   409.68 ms / max 412.50 ms, 1 MiB single-line Pango wrapping).
 - **Cold launches across all three hosts (D-012/D-016, 700 ms):** unmeasured on
   macOS (`measure.py launch --cold`; MAC-003E + owner `sudo purge`), Windows,
-  and Linux.
+  and Linux (application-cold series in LNX-003G; optional owner
+  `drop_caches` series in LNX-003H).
 - **Mixed-scale displays and display pacing (CAP-14):** unmeasured on macOS,
   Windows, and Linux.
 - **macOS first VoiceOver line query on 5 MiB:** `accessibilityLine(for:)`
@@ -776,6 +794,7 @@ MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D ->
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
 WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
+LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
 HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003
 DESK-002 -> IOS-001 -> IOS-002

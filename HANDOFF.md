@@ -1,5 +1,28 @@
 # Agent Session and Platform Handoff
 
+## LNX-003 release evidence split
+
+Updated: 2026-12-01 (America/Denver). The LNX-003 aggregate is split into
+focused phases on a `patch/` branch (docs and state only, D-033), mirroring the
+MAC-003 split. [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md)
+holds the gap register, the application-cold procedure and the owner
+checklist. New tasks and edges in `project.yaml`:
+
+- **LNX-003G**: application-cold launch, agent-run without root
+  (`posix_fadvise(DONTNEED)` on the app's file set, major faults and block
+  reads as evidence of the treatment).
+- **CORE-008**: shared core 5 MiB session (`core_callback` ~295 ms) and lazy
+  anchor index (~137 ms) on x86-64 Linux.
+- **LNX-003H**: owner checklist (keyboard, window controls, About, portals,
+  Orca, CAP-14, optional `drop_caches` series).
+- **LNX-003I**: residual disposition, including whether the `after-paint`
+  proxy is acceptable D-012 evidence.
+- `LNX-003G → LNX-003I`, `LNX-003H → LNX-003I`, `CORE-008 → LNX-003I`,
+  `LNX-003I → LNX-003`.
+
+Next on Linux: LNX-003G, then CORE-008. LNX-003H needs the owner. No D-016
+target is waived.
+
 ## LNX-003F closeout (PR #109)
 
 Updated: 2026-12-01 (America/Denver). LNX-003F is closed under D-029.
