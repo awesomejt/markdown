@@ -3,17 +3,22 @@
 
 Pipeline and GTK after-paint proxies, repeated-load memory, and interaction timings
 from the app's own `--measure` modes. Rows hold counts, times, and memory only.
+`--cold` evicts the app's own files from the page cache before each window
+launch (LNX-003G); it needs no root and is not a system-wide cold cache.
 Build the app first (apps/linux/tools/check.py) and generate the performance fixtures
 (tools/generate_performance_fixtures.py).
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import statistics
 import subprocess
 import tempfile
+import threading
 import time
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -47,6 +52,94 @@ def run_measure(binary: Path, mode: str, doc_path: Path) -> dict:
     return json.loads(text)
 
 
+def run_measure_usage(binary: Path, mode: str, doc_path: Path) -> dict:
+    """Run one measure process and add its own major faults and block reads.
+
+    `wait4` reports the resource usage of that child alone, so warm and cold
+    rows show whether a launch had to read its files from storage.
+    """
+    cmd = [str(binary), "--measure", mode, str(doc_path)]
+    process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    timer = threading.Timer(120, process.kill)
+    timer.start()
+    try:
+        stdout = process.stdout.read()
+        _, status, usage = os.wait4(process.pid, 0)
+    finally:
+        timer.cancel()
+        process.stdout.close()
+    process.returncode = os.waitstatus_to_exitcode(status)
+    if process.returncode != 0:
+        raise subprocess.CalledProcessError(process.returncode, cmd, stdout)
+    text = "\n".join(line for line in stdout.decode().splitlines() if line.strip())
+    if not text:
+        raise SystemExit(f"No output from: {' '.join(cmd)}")
+    row = json.loads(text)
+    row["major_faults"] = usage.ru_majflt
+    row["block_input_ops"] = usage.ru_inblock
+    return row
+
+
+def inventory_files(binary: Path, mode: str, doc: Path, passes: int = 3) -> list[Path]:
+    """Collect regular files that launches of this build map or hold open.
+
+    Polls /proc/<pid>/maps and /proc/<pid>/fd every 2 ms over several warm
+    launches and keeps the union. Short-lived reads between polls can be
+    missed; the binary and fixture are always included.
+    """
+    seen: set[str] = set()
+    for _ in range(passes):
+        process = subprocess.Popen([str(binary), "--measure", mode, str(doc)],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = Path("/proc") / str(process.pid)
+        while process.poll() is None:
+            try:
+                for line in (proc / "maps").read_text().splitlines():
+                    fields = line.split(None, 5)
+                    if len(fields) == 6 and fields[5].startswith("/"):
+                        seen.add(fields[5])
+                for fd in (proc / "fd").iterdir():
+                    with contextlib.suppress(OSError):
+                        seen.add(os.readlink(fd))
+            except OSError:
+                pass  # the process exited between polls
+            time.sleep(0.002)
+        if process.returncode != 0:
+            raise SystemExit(f"inventory launch failed with exit status {process.returncode}")
+    return regular_files(seen | {str(binary.resolve()), str(doc.resolve())})
+
+
+def regular_files(paths) -> list[Path]:
+    files = set()
+    for name in paths:
+        if not name.startswith("/") or name.endswith(" (deleted)"):
+            continue
+        with contextlib.suppress(OSError):
+            if stat.S_ISREG(os.stat(name).st_mode):
+                files.add(Path(name))
+    return sorted(files)
+
+
+def evict_files(files: list[Path]) -> dict:
+    """Drop clean, unmapped page-cache pages of each file without root."""
+    evicted = failed = size = 0
+    for path in files:
+        try:
+            fd = os.open(path, os.O_RDONLY)
+        except OSError:
+            failed += 1
+            continue
+        try:
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            size += os.fstat(fd).st_size
+            evicted += 1
+        except OSError:
+            failed += 1
+        finally:
+            os.close(fd)
+    return {"files": evicted, "failed": failed, "bytes": size}
+
+
 def spread(values: list[float]) -> dict:
     if not values:
         return {"min": 0.0, "median": 0.0, "max": 0.0}
@@ -57,7 +150,7 @@ def spread(values: list[float]) -> dict:
     }
 
 
-def target_report(mode: str, profile: str, values: list[float]) -> dict:
+def target_report(mode: str, profile: str, values: list[float], cold: bool = False) -> dict:
     """Compare proxies with D-016 references without asserting compliance.
 
     All three accepted profiles include the 5 MiB prose fixture. No current
@@ -66,7 +159,9 @@ def target_report(mode: str, profile: str, values: list[float]) -> dict:
     """
     if profile not in PROFILES:
         raise ValueError(f"Unknown D-016 profile: {profile}")
-    target = JUMP if mode == "jump-frame" else WARM_LAUNCH
+    if cold and mode != "window-launch":
+        raise ValueError(f"Cold reporting covers window-launch only, not {mode}")
+    target = JUMP if mode == "jump-frame" else COLD_LAUNCH if cold else WARM_LAUNCH
     relaunch = mode == "window-relaunch"
     notes = {
         "launch": "File read through core session and render-plan build; excludes process startup and presentation. No warm or cold launch verdict.",
@@ -74,11 +169,17 @@ def target_report(mode: str, profile: str, values: list[float]) -> dict:
         "jump-frame": "Last outline activation through GTK after-paint; target visibility and off-screen movement unverified.",
         "window-relaunch": "Process spawn with a saved mid-document position through GTK after-paint; the restored top fragment and selection are checked at that paint. Compositor presentation unverified. Warm cache, not cold launch.",
     }
+    if cold:
+        notes[mode] = ("Process spawn through GTK after-paint after evicting the app's own file set "
+                       "with posix_fadvise(DONTNEED) before each run, with no warm-up. Pages that other "
+                       "processes map stay resident; this is application-cold, not a system-wide "
+                       "cold cache. Content realization and compositor presentation unverified.")
     if mode == "jump-frame" and profile == "long-lines-1mib":
         notes[mode] += " This fixture has one heading at byte zero; activation is not an off-screen jump."
     comparable = mode in ("window-launch", "window-relaunch") or (mode == "jump-frame" and profile != "long-lines-1mib")
     return {
-        "metric_kind": {"launch": "in_process_pipeline", "window-launch": "warm_launch_frame_proxy",
+        "metric_kind": "application_cold_launch_frame_proxy" if cold else {
+                        "launch": "in_process_pipeline", "window-launch": "warm_launch_frame_proxy",
                         "window-relaunch": "warm_relaunch_frame_proxy",
                         "jump-frame": "outline_activation_frame_proxy"}[mode],
         "d016_profile": profile,
@@ -162,9 +263,13 @@ def main():
     parser.add_argument("--profile", action="append", choices=PROFILES)
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
     parser.add_argument("--count", type=int, default=20, help="repeated loads")
+    parser.add_argument("--cold", action="store_true",
+                        help="evict the app's own files from the page cache before each launch (no root)")
     args = parser.parse_args()
     if args.runs < 1 or args.count < 1:
         parser.error("--runs and --count must be positive")
+    if args.cold and args.mode not in ("window-launch", "window-launch-trace"):
+        parser.error("--cold supports only window-launch and window-launch-trace")
 
     if args.mode == "jump-verified":
         if args.profile and args.profile != ["long-lines-1mib"]:
@@ -203,11 +308,17 @@ def main():
             traced = args.mode.endswith("-trace")
             if relaunch:
                 prepare_relaunch(binary, doc)
-            _ = run_measure(binary, args.mode, doc)
-            rows = []
+            if args.cold:
+                # The inventory launches also warm everything; each run evicts first.
+                files = inventory_files(binary, args.mode, doc)
+            else:
+                _ = run_measure_usage(binary, args.mode, doc)
+            rows, evictions = [], []
             for _ in range(args.runs):
+                if args.cold:
+                    evictions.append(evict_files(files))
                 t0 = time.clock_gettime(time.CLOCK_MONOTONIC)
-                r = run_measure(binary, args.mode, doc)
+                r = run_measure_usage(binary, args.mode, doc)
                 r["spawn_to_after_paint_ms"] = (r["after_paint_monotonic_s"] - t0) * 1000.0
                 if relaunch and r.get("restored_selection_matches") is not True:
                     raise SystemExit(f"{args.mode} first paint did not show the saved position")
@@ -228,18 +339,34 @@ def main():
                 "configuration": args.configuration,
                 "runs": args.runs,
                 "spawn_to_after_paint_ms": spread(frame_times),
-                **target_report("window-relaunch" if relaunch else "window-launch", name, frame_times),
+                **target_report("window-relaunch" if relaunch else "window-launch", name, frame_times,
+                                cold=args.cold),
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
+                "cache": "application-cold" if args.cold else "warm",
+                "major_faults": [r["major_faults"] for r in rows],
+                "block_input_ops": [r["block_input_ops"] for r in rows],
             }
+            if args.cold:
+                out["cache_treatment"] = {
+                    "method": "posix_fadvise(POSIX_FADV_DONTNEED) on the inventoried file set before each run",
+                    "inventoried_files": len(files),
+                    "inventoried_bytes": sum(path.stat().st_size for path in files),
+                    "per_run": evictions,
+                }
             if relaunch:
                 out["restored_positions"] = [{key: r[key] for key in (
                     "restored_top_fragment", "saved_top_fragment", "restored_selection_matches")}
                                              for r in rows]
             if traced:
                 out["target_note"] = (
-                    "Warm process spawn through GTK after-paint; mapped viewport text is checked "
+                    f"{'Application-cold' if args.cold else 'Warm'} process spawn through GTK "
+                    "after-paint; mapped viewport text is checked "
                     "after the timestamp. See per-run observations. Compositor presentation "
                     "is unverified; no D-012/D-016 compliance verdict.")
+                if args.cold:
+                    out["target_note"] += (" The app's own file set is evicted before each run; "
+                                           "pages other processes map stay resident, so this is "
+                                           "not a system-wide cold cache.")
                 out.update({
                     "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
                     "fixture_sha256": hashlib.sha256(doc.read_bytes()).hexdigest(),
