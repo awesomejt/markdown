@@ -1327,3 +1327,20 @@ package layout; rebuild the development release before using `measure.py`.
   next native profiling task. No platform switch is needed yet. Cold/manual
   and compositor evidence remain in LNX-003. See
   [Linux investigation](../docs/Linux-Launch-Investigation.md).
+
+## LNX-003D posture superseded by LNX-003E (2026-12-01)
+
+- LNX-003D (PR #107) reduces Linux long-line label shaping by disabling
+  Pango-generated hyphens, preserving WordChar wrapping and 512-byte fragments.
+  Controlled launch median: 408.70 → 394.50 ms (max 409.12); verified derived
+  off-screen jump: 165.22 → 143.98 ms. A separate jump run reaches 150.62 ms;
+  no D-016 waiver or compositor-presentation claim. Native debug/release,
+  artifact, common, negative-probe and selection/text checks pass; AT-SPI
+  retains the documented D-035 limits. Grok review 1 at `37cd6ce` has no
+  blockers/concerns; its sole diagnostic-wording nit is fixed at `74f494c`.
+  Approved-head CI passes, including Linux native and required `complete`.
+  Next on Linux: LNX-003E, measured pre-frame restoration position capture
+  (129.06 / 130.26 / 131.24 ms in LNX-003C, PR #106). Use a fresh context for
+  that independent profiling task. No platform switch is needed yet. Cold,
+  manual and compositor evidence remain in LNX-003. See
+  [Linux investigation](../docs/Linux-Launch-Investigation.md).

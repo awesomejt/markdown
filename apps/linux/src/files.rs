@@ -135,6 +135,12 @@ struct WindowDocument {
     workspace_refresh_pending: bool,
     pending_folder_recovery: Option<(String, &'static str, PathBuf)>,
     saved_position: Option<markdown_linux::restoration::SavedPosition>,
+    /// Set while a deferred restoration save waits for this window's anchor
+    /// index (LNX-003E): the load serial, and the position the document was
+    /// restored to, if any. Non-blocking saves record that position instead
+    /// of capturing, so they never build this window's index on the GTK thread.
+    restoration_pending: Option<(u64, Option<markdown_linux::restoration::SavedPosition>)>,
+    restoration_serial: u64,
     pending_search_jump: Option<WorkspaceSearchJump>,
     pending_anchor_jump: Option<String>,
     weak_self: Weak<RefCell<WindowDocument>>,
@@ -265,7 +271,7 @@ impl WindowDocument {
                         return glib::ControlFlow::Continue;
                     };
                     state_ref.poll_source.take();
-                    let should_save = match event {
+                    let installed = match event {
                         LoadEvent::Loaded {
                             document,
                             plan,
@@ -292,9 +298,13 @@ impl WindowDocument {
                                     .reader
                                     .install_document(plan, Some(document.clone()));
                                 markdown_linux::launch_trace::mark("reader_install_finished");
-                                if let Some(saved) = state_ref.saved_position.take() {
-                                    state_ref.reader.restore_position(&saved, &document);
+                                let restored = state_ref.saved_position.take();
+                                if let Some(saved) = &restored {
+                                    state_ref.reader.restore_position(saved, &document);
                                 }
+                                state_ref.restoration_serial += 1;
+                                let serial = state_ref.restoration_serial;
+                                state_ref.restoration_pending = Some((serial, restored));
                                 if let Some(jump) = state_ref.pending_search_jump.take()
                                     && state_ref
                                         .loader
@@ -322,7 +332,7 @@ impl WindowDocument {
                             {
                                 state_ref.run_find();
                             }
-                            !unchanged
+                            (!unchanged).then(|| (document, state_ref.restoration_serial))
                         }
                         LoadEvent::Failed(error) => {
                             state_ref.pending_search_jump = None;
@@ -342,13 +352,14 @@ impl WindowDocument {
                                     RecoveryTarget::File(target_path),
                                 );
                             }
-                            false
+                            None
                         }
                     };
                     markdown_linux::launch_trace::mark("load_ui_finished");
+                    let weak_save = state_ref.weak_self.clone();
                     drop(state_ref);
-                    if should_save {
-                        save_all_restoration();
+                    if let Some((document, serial)) = installed {
+                        save_restoration_after_anchor_index(weak_save, document, serial);
                     }
                     markdown_linux::launch_trace::mark("load_handled");
                     glib::ControlFlow::Break
@@ -1171,6 +1182,8 @@ pub fn attach(window: &gtk::ApplicationWindow, label: &gtk::Label) {
             workspace_refresh_pending: false,
             pending_folder_recovery: None,
             saved_position: None,
+            restoration_pending: None,
+            restoration_serial: 0,
             pending_search_jump: None,
             pending_anchor_jump: None,
             weak_self: weak.clone(),
@@ -1584,7 +1597,77 @@ pub fn attach(window: &gtk::ApplicationWindow, label: &gtk::Label) {
     });
     window.connect_destroy(detach);
 }
+/// Persist restoration after a newly installed document without building the
+/// snapshot's anchor index on the GTK thread. The first anchor request builds
+/// that index (about 125 ms for 5 MiB prose, LNX-003E); snapshots are immutable
+/// and safe to read concurrently, so a blocking-pool thread builds it and the
+/// save then runs here. A superseded document or closed window skips the save:
+/// a newer load schedules its own, and closing the last window or shutdown
+/// captures synchronously. Until then, other windows' saves use this window's
+/// `restoration_pending` position rather than building its index.
+fn save_restoration_after_anchor_index(
+    window: Weak<RefCell<WindowDocument>>,
+    document: Arc<markdown_linux_core::CoreDocument>,
+    serial: u64,
+) {
+    glib::spawn_future_local(async move {
+        let warmed = document.clone();
+        // Ignore the outcome: success or NoBlocks leaves the index built, and
+        // any other error recurs in the save's own capture, which handles it.
+        let _ = gio::spawn_blocking(move || {
+            let _ = warmed.anchor_at(0);
+        })
+        .await;
+        finish_deferred_restoration(window, document, serial);
+    });
+}
+
+/// Clear this load's pending marker, then save if the window still shows the
+/// document. A busy window state retries on idle rather than skipping, so the
+/// marker cannot outlive the save it stands in for.
+fn finish_deferred_restoration(
+    window: Weak<RefCell<WindowDocument>>,
+    document: Arc<markdown_linux_core::CoreDocument>,
+    serial: u64,
+) {
+    let Some(state) = window.upgrade() else {
+        return;
+    };
+    let current = {
+        let Ok(mut st) = state.try_borrow_mut() else {
+            glib::idle_add_local_once(move || {
+                finish_deferred_restoration(window, document, serial);
+            });
+            return;
+        };
+        // A newer load owns the marker under a newer serial.
+        if st
+            .restoration_pending
+            .as_ref()
+            .is_some_and(|p| p.0 == serial)
+        {
+            st.restoration_pending = None;
+        }
+        st.loader
+            .document
+            .as_ref()
+            .is_some_and(|latest| Arc::ptr_eq(latest, &document))
+    };
+    if current {
+        save_all_restoration();
+    }
+}
+
+/// Save every window without capturing a position on the GTK thread for a
+/// window whose deferred save is still pending; see `restoration_pending`.
 pub fn save_all_restoration() {
+    save_restoration(false);
+}
+
+/// `capture_pending` forces a capture for every window, building any missing
+/// anchor index synchronously. Only the last window closing and shutdown use
+/// it, because no deferred save may follow them.
+fn save_restoration(capture_pending: bool) {
     let mut states = Vec::new();
     let mut has_windows = false;
     WINDOWS.with(|all| {
@@ -1604,12 +1687,15 @@ pub fn save_all_restoration() {
                 let path_str = doc_cap
                     .map(|c| c.path().to_string_lossy().to_string())
                     .unwrap_or_default();
-                let saved = core_doc.and_then(|cd| {
-                    markdown_linux::launch_trace::mark("restoration_position_started");
-                    let saved = doc.reader.save_position(cd);
-                    markdown_linux::launch_trace::mark("restoration_position_finished");
-                    saved
-                });
+                let saved = match &doc.restoration_pending {
+                    Some((_, restored)) if !capture_pending => restored.clone(),
+                    _ => core_doc.and_then(|cd| {
+                        markdown_linux::launch_trace::mark("restoration_position_started");
+                        let saved = doc.reader.save_position(cd);
+                        markdown_linux::launch_trace::mark("restoration_position_finished");
+                        saved
+                    }),
+                };
                 let state =
                     markdown_linux::restoration::WindowRestorationState::from_saved_position(
                         path_str,
@@ -1638,7 +1724,7 @@ pub fn detach(window: &gtk::ApplicationWindow) {
     let count = WINDOWS.with(|all| all.borrow().len());
     if count == 1 {
         // Last window closing: save its position right before close so it is restored on relaunch.
-        save_all_restoration();
+        save_restoration(true);
     }
     WINDOWS.with(|all| {
         if let Some(state) = all.borrow_mut().remove(&k) {
@@ -1651,7 +1737,7 @@ pub fn detach(window: &gtk::ApplicationWindow) {
 }
 
 pub fn shutdown() {
-    save_all_restoration();
+    save_restoration(true);
     let states = WINDOWS.with(|all| std::mem::take(&mut *all.borrow_mut()));
     for state in states.into_values() {
         state.borrow_mut().close();

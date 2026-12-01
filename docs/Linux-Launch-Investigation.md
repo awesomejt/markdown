@@ -481,3 +481,172 @@ binary identity. [Approved-head CI](https://github.com/awesomejt/markdown/action
 passes at `74f494c`, including Linux native, core and required `complete`.
 D-029 approves the task closeout. No further review is requested for its
 state/documentation commit; that commit still requires passing CI before merge.
+
+## LNX-003E restoration capture off the first frame
+
+Measured 2026-12-01 on the same Ryzen 9 5950X / CachyOS KDE Wayland host with
+kernel 7.3.6-3-cachyos, GTK 4.24.2, GLib 2.90.2, Pango 1.58.2 and pinned
+Rust 1.99.1. Implementation source: `c443db6`. No shared core, model, plan
+or D-016 target changed. Both binaries link the same release core
+(`95c95c95e835d2382d8355466ee3212f431d2446726356de7d567e5005303614`), and the
+5 MiB prose fixture remains
+`43086da373aa098b0a03817236f52c82d7b5383d7564ee41098e75c58246c715`.
+Control executable (`develop` at `3308675`) SHA-256:
+`d343c487018bacdd769ade2647ab219a30ae7c569082f51d3096a12611a0e613`; candidate:
+`45e8e2e73bef4e3b72f206fdca3974cf17f5786ad13b0a51d18849e250abfd19`.
+
+### Profiled cause
+
+Temporary, uncommitted timers inside `Reader::save_position` split the
+LNX-003C `restoration_position_finished` interval over four traced 5 MiB
+launches. The first `CoreDocument::anchor_at` call took 124.76–134.36 ms,
+finding the first visible fragment took 3.48–4.16 ms, and plan source mapping
+and a second `anchor_at` each rounded to 0.00 ms. The first anchor request on a
+snapshot lazily builds the shared core's block index (`Snapshot::blocks`, an
+id map and leaf fingerprints over the whole document); later requests reuse it.
+So about 97% of the stall is one-time index construction, not viewport lookup,
+source mapping, serialization or the restoration write.
+
+### Bounded change
+
+The load handler no longer captures the position synchronously. It schedules
+the save: `gio::spawn_blocking` requests an anchor on the immutable snapshot,
+which builds the index on a blocking-pool thread (the FFI contract permits
+concurrent snapshot reads), and the save then runs on the GTK thread. It saves
+only if the window still exists and its loader still holds that same document
+(`Arc::ptr_eq`). A superseded load skips its save, because the newer load
+schedules one; close, detach and shutdown still save synchronously. The capture
+itself is unchanged, so anchors still carry the latest generation and include
+any selection. The launch trace drops the restoration milestones from its
+timed sequence. Capture inside load handling (before `load_handled`) now fails
+validation; capture after it is accepted before or after the frame. A host unit
+test covers those orders. The
+documents GTK smoke checks that the deferred save records the loaded document
+with a top anchor, and that after a reload is superseded by another open and
+the saves settle, only the newer document is recorded.
+
+### Five-run before/after comparison
+
+Warm each binary and mode once, then run five pairs. Within each pair and mode,
+the control/candidate order alternates. Restoration writes go to a scratch
+`MARKDOWN_RESTORATION_PATH`. No cache eviction or outlier removal.
+Cells are min / median / max in milliseconds.
+
+| Spawn to after-paint | Control | Candidate |
+| --- | --- | --- |
+| `window-launch` | 758.75 / 763.64 / 774.18 | 622.77 / 636.21 / 649.68 |
+| `window-launch-trace` | 746.30 / 759.74 / 771.84 | 624.07 / 633.04 / 661.84 |
+
+Untraced control runs in pair order: 759.48, 758.75, 763.64, 770.52, 774.18 ms;
+candidate: 629.24, 649.68, 622.77, 639.51, 636.21 ms.
+
+| Trace interval | Control | Candidate |
+| --- | --- | --- |
+| `spawn_to_probe` | 20.00 / 20.65 / 20.85 | 19.63 / 20.70 / 21.51 |
+| `activated` | 64.80 / 68.05 / 69.46 | 66.36 / 67.48 / 70.77 |
+| `open_requested` | 121.49 / 127.72 / 128.12 | 119.73 / 125.09 / 157.42 |
+| `worker_read_started` | 0.14 / 0.18 / 0.22 | 0.16 / 0.17 / 0.22 |
+| `read_finished` | 1.24 / 1.40 / 1.97 | 1.66 / 1.80 / 1.96 |
+| `core_callback` | 285.82 / 290.78 / 294.17 | 287.57 / 294.75 / 298.63 |
+| `plan_finished` | 64.49 / 65.59 / 72.49 | 65.15 / 65.82 / 74.10 |
+| `ui_polled` | 0.91 / 10.86 / 15.83 | 2.83 / 7.43 / 10.63 |
+| `reader_install_started` | 0.20 / 0.21 / 0.21 | 0.19 / 0.21 / 0.22 |
+| `reader_install_finished` | 19.05 / 19.54 / 21.00 | 17.98 / 19.16 / 19.54 |
+| `load_ui_finished` | 0.06 / 0.06 / 0.09 | 0.06 / 0.06 / 0.06 |
+| `restoration_position_started` | 0.00 / 0.00 / 0.00 | not before the frame |
+| `restoration_position_finished` | 127.44 / 129.39 / 137.06 | not before the frame |
+| `load_handled` | 0.06 / 0.07 / 0.07 | 0.00 / 0.00 / 0.00 |
+| `frame_hooked` | 1.11 / 1.15 / 1.29 | 1.02 / 1.42 / 1.56 |
+| `after_paint` | 23.98 / 24.75 / 24.97 | 26.35 / 27.19 / 29.68 |
+
+Every traced run in both builds had 205 bound and 17 visible text rows matching
+their plan fragments. The candidate's `after_paint` interval is about 2.4 ms
+longer at the median. It plausibly reflects the concurrent index build
+competing for CPU, but this run does not attribute it. In a separate five-run
+check with temporary, uncommitted instrumentation, the probe stayed alive for
+600 ms after the frame. The deferred save then ran after `after_paint` each
+time, and its GTK-thread capture took 0.17–0.30 ms.
+
+The 5 MiB warm frame proxy still exceeds the 400 ms D-016 target by about
+236 ms at the median. The largest remaining interval is the shared core
+pipeline (`core_callback`), followed by window construction and plan
+preparation. No target is waived; no compositor-presentation, cold-launch or
+new screen-reader evidence is claimed. `meets_target` stays null.
+
+### Residual: relaunch anchor resolution
+
+The same lazy index is also built on the GTK thread when a window is relaunched
+with a saved reading position. `Reader::restore_position` calls
+`resolve_anchor` synchronously in the load handler, so that index build happens
+before the first frame. This is established by code inspection, but not
+measured. Restoring before the frame avoids a visible jump, so it needs a design
+choice rather than a simple deferral. **LNX-003F** tracks it; this task does not
+change it.
+
+### Reproduction and validation
+
+Use the pinned Linux toolchain environment from HANDOFF.md. Passed:
+
+- `python3 apps/linux/tools/check.py`: formatting, Clippy with warnings denied,
+  dependency/license checks, debug/release tests (28 host, 4 reporting,
+  20 rendering and 20 core consumer tests each), GTK smokes including the new
+  deferred-save checks, associations, relaunch restoration (top line and
+  selection) and relocated/prefix-installed artifact verification.
+- `python3 apps/linux/tools/test_measure.py`: eight tests.
+- `python3 tools/check.py common`: fixtures, schemas, conformance, host/path
+  regressions, local links, Markdown lint and whitespace.
+- Rebuild the development release after artifact verification:
+  `cargo build --manifest-path apps/linux/Cargo.toml --workspace --locked --target-dir build/linux/target --release`.
+  Build the control from a `3308675` worktree with
+  `MARKDOWN_CORE_PACKAGE=$PWD/build/linux/core-package/release` and a separate
+  target directory. Then alternate pairs as in the
+  [LNX-003C snippet](#lnx-003c-reproduction-and-validation), with both binaries
+  and both modes.
+
+### LNX-003E review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/108#pullrequestreview-6140337256)
+reviewed `c2b2d278110dd92af24f6bb3cc6344acb8b4c264` with 0 blockers,
+2 concerns and 1 nit. All three are addressed:
+
+- **Multi-window capture (concern).** `save_all_restoration` captured every
+  window. So one window's deferred save could build another window's pending
+  anchor index on the GTK thread. Each window now records a pending marker
+  (load serial plus any restored position) until its own deferred save runs.
+  Non-blocking saves record that position instead of capturing; a newer load
+  replaces the marker, and only the matching serial clears it. Closing the last
+  window and shutdown still capture every window synchronously, because no
+  deferred save follows them.
+- **Timing-dependent trace (concern).** On small documents the deferred save
+  can finish before `frame_hooked`, which falsely failed validation. Validation
+  now checks the publication milestones with the restoration marks filtered
+  out, and rejects those marks only before `load_handled`. Intervals are
+  computed over the publication milestones, so any deferred capture time
+  stays inside its enclosing interval. The host test covers absent capture,
+  capture after handling before and after the frame, capture at exit, capture
+  inside handling, and an extra milestone.
+- **Superseded smoke (nit).** The reload is normally discarded before it
+  installs, so the smoke checks the end state, not the deferred save's own
+  skip. Its comment now says so. Forcing that race with a tiny fixture would be
+  timing-dependent.
+
+Revalidation passed: `python3 apps/linux/tools/check.py`, with the same test
+counts, smokes, relaunch and artifact checks in both configurations. After a
+release rebuild, three traced launches each of 5 MiB, 1 MiB and a three-line
+document validated with matching viewport text and no capture in load
+handling. A five-run `measure.py window-launch-trace --profile prose-5mib`
+gave 626.64 / 631.94 / 634.99 ms (executable
+`f145a5e08022e360d346690b7266795e41751c4e372a9073ce6ec0ca69657761`). This is a
+consistency check, not a new before/after comparison. The comparison above
+retains implementation `c443db6`. The multi-window fix changes behavior
+significantly, so Grok review 2 is requested.
+
+Grok [review 2](https://github.com/awesomejt/markdown/pull/108#pullrequestreview-6140407326)
+reviewed `83d2531cf1e335233e69189b1fb11fb684f8b09e` with 0 blockers, 0 concerns
+and 1 nit; both earlier concerns are confirmed addressed. The nit: a failed
+window-state borrow would skip clearing the pending marker. Non-blocking saves
+would then keep recording the restored position until the next load. The
+clear now retries on idle instead of skipping, and the save runs after it.
+`python3 apps/linux/tools/check.py` passed again in both configurations. Under
+D-029 this review approves the merge. No further review is requested for this
+nit-only fix; two of three reviews were used.
