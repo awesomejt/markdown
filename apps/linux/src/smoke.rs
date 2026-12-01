@@ -723,7 +723,7 @@ async fn reader(window: &gtk::ApplicationWindow) -> Result<(), String> {
     reader.select_all();
     check(
         reader.selected_text().as_deref() == Some(format!("Long text\n\n{long_text}").as_str()),
-        "long text full selection preserves Unicode and adds no hyphens",
+        "long text full selection preserves exact Unicode source text",
     )?;
     check(
         reader.selected_markdown().as_deref() == Some(long_source.as_bytes()),
