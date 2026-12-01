@@ -1,0 +1,116 @@
+# Linux release evidence (LNX-003)
+
+Tracks unwaived Linux performance, cold launch, presentation, accessibility,
+display and manual release gaps carried from
+[LNX-002](Linux-MVP-Acceptance.md#what-remains-open) into DESK-002 through
+LNX-003. No numeric target is waived here. LNX-003A–F investigated and
+reduced the warm launch, long-line and relaunch paths; their detail stays in
+[Linux-Launch-Investigation.md](Linux-Launch-Investigation.md). The remaining
+work is split into focused delivery phases, mirroring the macOS split in
+[macOS-Release-Evidence.md](macOS-Release-Evidence.md).
+
+## Delivery split
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| LNX-003A | Warm launch and jump investigation | Done (PR #104) |
+| LNX-003B | D-016 profile and proxy reporting | Done (PR #105) |
+| LNX-003C | 5 MiB load-to-present attribution | Done (PR #106) |
+| LNX-003D | Long-line layout and verified off-screen jump | Done (PR #107) |
+| LNX-003E | Restoration capture off the first frame | Done (PR #108) |
+| LNX-003F | Relaunch anchor index off the GTK thread | Done (PR #109) |
+| **LNX-003G** | **Cold launch measurement (D-016 700 ms), agent-run** | **Next** |
+| **CORE-008** | **Shared core 5 MiB session and anchor index cost** | **Next after G (agent-run)** |
+| **LNX-003H** | **Owner manual, screen-reader and display checklist** | Pending (owner) |
+| **LNX-003I** | **Residual D-016, presentation and display disposition** | Pending |
+| LNX-003 | Aggregate closeout when G–I clear or are owner-decided | Waiting on I |
+
+Joins: `LNX-003G → LNX-003I`, `LNX-003H → LNX-003I`, `CORE-008 → LNX-003I`,
+and `LNX-003I → LNX-003`. The existing `LNX-003D → LNX-003` and
+`LNX-003F → LNX-003` edges remain. G, H and CORE-008 do not depend on each
+other. G and CORE-008 run on this host without owner action; H needs the
+owner at the desktop.
+
+## Gap register
+
+Values are min / median / max in ms from the latest five-run series on the
+named host (AMD Ryzen 9 5950X, CachyOS, KDE Plasma 6.8 Wayland, GTK 4.24).
+Every launch value is a GTK `after-paint` proxy, not compositor presentation.
+
+| Gap | Target / expectation | Current evidence | Owner |
+| --- | --- | --- | --- |
+| Warm launch, prose 1 MiB | D-016 ≤ 400 ms | 351.95 / 355.52 / 369.80 (LNX-003A); proxy within | LNX-003I (presentation only) |
+| Warm launch, prose 5 MiB | D-016 ≤ 400 ms | 632.31 / 637.72 / 643.69 (LNX-003F); misses | CORE-008, then LNX-003I |
+| Warm relaunch with saved position, prose 5 MiB | D-016 ≤ 400 ms | 715.68 / 729.45 / 757.18 (LNX-003F); misses | CORE-008, then LNX-003I |
+| Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | 392.72 / 393.62 / 402.54 traced (LNX-003D); one run over | LNX-003I |
+| Verified off-screen long-line jump | D-016 ≤ 150 ms | 143.26 / 146.22 / 150.62 (LNX-003D); one run over | LNX-003I |
+| Prose outline jumps | D-016 ≤ 150 ms | ≤ 28.16 ms (LNX-003A); target movement not verified for prose | LNX-003I |
+| Cold launch, all three profiles | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Unmeasured | LNX-003G |
+| Compositor presentation boundary (D-012) | First presented frame of content | `after-paint` proxy with mapped-text checks only | LNX-003I |
+| Shared core session and anchor index | Largest measured contributors | `core_callback` ~295 ms; anchor index ~137 ms on relaunch | CORE-008 |
+| Physical keyboard, window controls, About appearance | Manual release check | Agent smokes only | LNX-003H |
+| Live desktop portal file and folder pickers | Manual release check | Agent smokes only | LNX-003H |
+| Real Orca session | Readable headings, paragraphs, tables, properties | AT-SPI tree checks only; off-screen structural navigation deferred to ADV-001 (D-035) | LNX-003H |
+| Mixed-scale displays and frame pacing (CAP-14) | Named-host evidence | Unmeasured | LNX-003H, then LNX-003I |
+| System-wide cold cache (optional) | Owner `drop_caches` series | Not run; needs `sudo` | LNX-003H |
+
+## LNX-003G — Cold launch scope
+
+D-016 cold launch needs explicit cache treatment. A full system drop
+(`echo 3 > /proc/sys/vm/drop_caches`) needs root, and the agent shell has no
+passwordless `sudo`. LNX-003G therefore measures an **application-cold**
+launch, which an unprivileged process can produce:
+
+1. Find the app's file set: the executable, the packaged
+   `libmarkdown_ffi.so`, the fixture, and every regular file that a warm
+   launch maps or opens (from `/proc/<pid>/maps` and `/proc/<pid>/fd` while
+   the process runs).
+2. Before each measured launch, apply `posix_fadvise(POSIX_FADV_DONTNEED)` to
+   every file in that set. No warm-up run precedes a cold series.
+3. Record per-run major page faults and block input operations from the
+   child's resource usage, beside warm runs of the same build. These show
+   whether the treatment actually forced storage reads.
+
+Limits to record with the results: clean pages that other running processes
+map (glibc, Mesa, fonts used by the desktop shell) stay resident, as they
+would for a real launch on a running desktop. On this kernel, an unprivileged
+user cannot read residency for system files it does not own (`cachestat` and
+`mincore` refuse or pretend), so residency is verified only for owned files.
+This series is not a post-boot or system-wide cold result; the optional owner
+`drop_caches` series in LNX-003H covers that case.
+
+Report spawn to `after-paint` with mapped viewport text checks
+(`window-launch-trace`) for all three D-016 profiles against 700 ms. Keep every
+sample; leave `meets_target` null because the boundary is still a proxy.
+
+## LNX-003H — Owner manual release checklist
+
+Run against the release build or the relocated development artifact from
+`apps/linux/tools/check.py`, on the named host, in a KDE Plasma Wayland
+session. Record dated pass, fail or blocked notes. A finding that needs a
+product change becomes a focused follow-up task.
+
+| # | Check | How | Result |
+| --- | --- | --- | --- |
+| 1 | Physical keyboard | Open, outline, find, workspace and preferences shortcuts from the [manual shell check](../apps/linux/README.md#manual-shell-check) | _pending_ |
+| 2 | Window controls | Minimize, maximize, resize, close and a second window | _pending_ |
+| 3 | About appearance | Version, `model-v2 (ABI v1, anchor v1)`, core package id and source commit; no filesystem paths | _pending_ |
+| 4 | Portal pickers | Open a file and a folder through the live desktop portal | _pending_ |
+| 5 | Orca reading | With Orca running, read headings, a paragraph, a table and the Properties expander; note any 5 MiB pause | _pending_ |
+| 6 | Mixed-scale display (CAP-14) | Move a 5 MiB document between monitors at different scales; note blur, relayout and scrolling smoothness | _pending_ (blocked if only one display) |
+| 7 | Optional system-wide cold series | With `sudo`, drop caches before each of five `window-launch-trace` runs per profile, using the LNX-003G procedure | _optional_ |
+
+## LNX-003I — Residual disposition inputs
+
+After G, H and CORE-008 land, LNX-003I takes each still-open row in the gap
+register to a focused successor task or an explicit owner decision in
+`agents/Decisions.md`. That includes whether a GTK `after-paint` proxy with
+mapped-text checks is acceptable evidence for D-012 presentation, or whether a
+compositor presentation-time measurement is required. Rebaseline warm launch
+on the same software stack before asking for a decision.
+
+## Relationship to DESK-002
+
+DESK-002 stays blocked on MAC-003, WIN-003 and LNX-003. Closing LNX-003 needs
+G–I evidence or owner decisions, recorded here. It does not waive macOS or
+Windows release evidence.

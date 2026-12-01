@@ -6,6 +6,9 @@ frame proxy. The long-line outline activation is also slow, but does not
 measure an off-screen jump. The 1 MiB prose warm-launch proxy and both prose jump proxies fall within their
 targets in these five-run samples; they do not prove content presentation. No target is waived; cold launch remains unmeasured.
 
+The remaining release gaps and their delivery phases (LNX-003G–I, CORE-008)
+are tracked in [Linux-Release-Evidence.md](Linux-Release-Evidence.md).
+
 ## Host and build
 
 Measured 2026-12-01 on the AMD Ryzen 9 5950X x86-64, CachyOS kernel
