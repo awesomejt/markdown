@@ -151,3 +151,142 @@ The native checks emit GTK theme/slider and unavailable accessibility-bus
 warnings in this session; this task claims no new screen-reader evidence.
 Cold launch, actual content presentation and valid off-screen long-line
 navigation remain unmeasured here. LNX-003C and LNX-003D retain that work.
+
+## LNX-003C native launch attribution
+
+Measured 2026-12-01 on the same Ryzen 9 5950X / CachyOS KDE Wayland host,
+with kernel 7.3.6-3-cachyos, GTK 4.24.2, GLib 2.90.2, Pango 1.58.2,
+Python 3.14.10 and pinned Rust 1.99.1. Implementation source:
+`60e1219dfec4a5db16cac0d15c5ab54f4e306c17`. After native artifact verification,
+rebuild the development release before measuring (the artifact build changes
+its RUNPATH). Executable SHA-256:
+`61823665c0eec229f5995cdfcab696f96745c3b09c356e745c65b134e7fbd21d`; linked release core SHA-256:
+`95c95c95e835d2382d8355466ee3212f431d2446726356de7d567e5005303614`; generated 5 MiB prose SHA-256:
+`43086da373aa098b0a03817236f52c82d7b5383d7564ee41098e75c58246c715`.
+
+The new opt-in `window-launch-trace` uses the actual capability, background
+loader, resource-aware render plan and GTK reader path. Consecutive milestone
+intervals partition its wall time; they are not summed worker/UI CPU costs.
+In particular, GTK can process its initial frame while the core worker runs.
+The core interval includes admission, input copying, parse/model, flat-view
+encode, adapter copy and callback dispatch; this task does not separate them.
+The plan interval includes callback preparation and resource-aware plan building.
+There is no subtraction of the older independent pipeline probe.
+
+Warm each mode once, then run five pairs on the same binary, reversing the
+within-pair order on alternate pairs (control/trace, trace/control, and so on).
+Do not evict caches or remove outliers. All cells below are min / median / max
+in milliseconds.
+
+| Launch boundary | Spread |
+| --- | --- |
+| Control spawn to after-paint | 761.69 / 784.13 / 829.25 |
+| Traced spawn to after-paint | 772.43 / 799.73 / 810.59 |
+| Paired trace minus control | -29.52 / 15.07 / 45.01 |
+
+Control runs, in pair order: 765.57, 761.69, 784.13, 829.25, 787.81 ms.
+Traced runs: 810.59, 776.76, 772.43, 799.73, 806.41 ms.
+The paired difference includes scheduling, cache, graphics and other host noise;
+five pairs do not isolate an exact instrumentation cost. Trace collection adds
+an enabled check, clocks, a mutex and fixed milestone records. Both modes retain
+disabled checks; this comparison does not quantify their cost against the
+pre-instrumentation executable. Text/geometry observations and JSON formatting
+happen after the timestamp and are excluded from the callback metric. Their
+cost remains in the older `in_process_ms` field, which also includes shutdown;
+use spawn-to-callback for the launch comparison. No latency improvement is claimed.
+
+| Interval ending at | Meaning since prior milestone | Spread |
+| --- | --- | --- |
+| `spawn_to_probe` | Process runtime and ABI validation before probe start | 19.69 / 20.36 / 22.29 |
+| `activated` | GTK startup and application activation | 67.53 / 68.48 / 71.23 |
+| `open_requested` | Window, commands and native reader construction | 123.84 / 129.34 / 137.48 |
+| `worker_read_started` | Capability/session setup and worker dispatch | 0.15 / 0.17 / 0.20 |
+| `read_finished` | Bounded file read and revision capture | 1.36 / 1.74 / 2.05 |
+| `core_callback` | Core submission through completed callback | 304.19 / 322.08 / 326.17 |
+| `plan_finished` | Resource-aware render-plan preparation | 66.05 / 67.28 / 71.82 |
+| `ui_polled` | Completion delivery and UI polling delay | 0.16 / 3.38 / 10.13 |
+| `reader_install_started` | Publication, recovery UI and recents | 0.18 / 0.19 / 0.21 |
+| `reader_install_finished` | GTK reader/model installation | 18.93 / 20.20 / 22.13 |
+| `load_ui_finished` | Watcher/status and remaining load UI | 0.07 / 0.07 / 0.08 |
+| `restoration_position_started` | Enter restoration position capture | 0.00 / 0.00 / 0.00 |
+| `restoration_position_finished` | Reading-position capture including anchor generation | 134.10 / 136.05 / 140.32 |
+| `load_handled` | Restoration state assembly and serialization/write | 0.14 / 0.16 / 0.17 |
+| `frame_hooked` | Probe polling, source observation and hook setup | 1.10 / 1.21 / 1.32 |
+| `after_paint` | Next GTK frame through after-paint | 23.12 / 24.13 / 24.84 |
+
+Each run's stages, including the external prefix, reconcile with its total
+(to the callback timestamp precision); independently summarized stage medians
+need not sum to the median total. Missing or reordered milestones fail the
+probe instead of emitting an apparently complete attribution.
+
+The largest measured interval is the core pipeline; shared-core optimization
+would need a separate shared phase. A substantial Linux-owned pre-frame stall
+is isolated to `reader.save_position` during `save_all_restoration`, not the
+restoration JSON write. This establishes the synchronous capture cost, not the
+internal distribution between viewport lookup, source mapping and C-ABI anchor
+generation. **LNX-003E** now profiles and reduces that capture cost, preserving
+latest-generation anchors, selection, reload, external-edit and close/relaunch
+restoration. The dependency is LNX-003C → LNX-003E → LNX-003; LNX-003D remains
+independently ready. Even eliminating this interval alone would not establish
+the 400 ms warm budget, given the remaining measured work. No target is waived.
+
+### Frame-proxy assessment and remaining evidence
+
+Every traced pair had 205 bound text rows and 17 mapped, positive-area labels
+intersecting the reader scroll viewport; all those labels' plain text matched
+their current-epoch plan fragments. A separate five-run harness invocation
+passed the same assertions and stage-total reconciliation. This supports that
+the callback follows text-row realization on this fixture. Geometry and label
+text do not prove pixels reached the screen, account for occlusion, or establish
+compositor presentation timing. No screenshot, GPU presentation feedback, new
+screen-reader or rich-block fidelity evidence is claimed. `meets_target` stays
+null; the proxy exceeds 400 ms in every final run. The 700 ms cold target,
+manual release checks and real presentation evidence remain in LNX-003.
+
+### LNX-003C reproduction and validation
+
+Use the pinned Linux toolchain environment from HANDOFF.md. Passed:
+
+- `python3 apps/linux/tools/test_measure.py`: four reporting tests, including
+  raw trace samples, external-prefix reconciliation, retained outliers and
+  null presentation verdicts.
+- `python3 apps/linux/tools/check.py`: formatting, Clippy with warnings denied,
+  dependency/license checks, debug/release tests (27 host, 1 reporting,
+  20 rendering, 20 core consumer tests each), GTK smokes, associations,
+  relaunch restoration, and relocated/prefix-installed artifact verification.
+  The host suite includes missing/reordered trace milestone rejection.
+  An initial format-check failure was fixed with `cargo fmt`; the full rerun
+  passed. GTK emitted theme and unavailable accessibility-bus warnings.
+- `python3 tools/check.py common`: fixtures, schemas, conformance, host/path
+  regressions, local links, Markdown lint and whitespace pass.
+- Rebuild after artifact verification:
+  `cargo build --manifest-path apps/linux/Cargo.toml --workspace --locked --target-dir build/linux/target --release`.
+- `python3 apps/linux/tools/measure.py window-launch-trace --profile prose-5mib --runs 5`:
+  five native samples, visible matching text, complete stages, stage sums and
+  null compliance verdict verified. The harness retains raw timing/count
+  samples and executable/fixture hashes; no text or full private path is emitted.
+
+For the alternating control experiment above, after the same release rebuild,
+run this from the repository root. Each call starts a fresh process:
+
+```python
+import sys
+import time
+sys.path.insert(0, "apps/linux/tools")
+import measure
+
+binary = measure.app_binary("release")
+doc = measure.profile_path("prose-5mib")
+modes = ["window-launch", "window-launch-trace"]
+for mode in modes:
+    measure.run_measure(binary, mode, doc)  # one warm-up each
+for pair in range(5):
+    for mode in modes[::1 if pair % 2 == 0 else -1]:
+        start = time.clock_gettime(time.CLOCK_MONOTONIC)
+        row = measure.run_measure(binary, mode, doc)
+        total = (row["after_paint_monotonic_s"] - start) * 1000
+        stages = row.get("trace_stage_ms", {})
+        if stages:
+            stages["spawn_to_probe"] = total - sum(stages.values())
+        print(mode, total, stages)  # timings only
+```
