@@ -1313,3 +1313,18 @@ On this Linux host, pinned Rust is available with `RUSTUP_HOME` set to
 `$PWD/build/lnx003a-cargo/bin` prepended to `PATH`. Do not copy these caches
 between hosts. Artifact verification leaves the release binary linked for the
 package layout; rebuild the development release before using `measure.py`.
+
+
+## LNX-003C posture superseded by LNX-003D (2026-12-01)
+
+- LNX-003C (PR #106) attributes the Linux 5 MiB native launch path and
+  enforces complete milestones plus matching mapped viewport text. Final
+  five-run frame proxy: 741.54 / 761.81 / 794.24 ms; restoration position
+  capture: 129.06 / 130.26 / 131.24 ms. No presentation compliance or D-016
+  waiver. Debug/release/native/artifact/common checks and reviewed-head CI pass.
+  Grok review 2 at `f0f9414` is clean; both review 1 findings are fixed.
+  Next on Linux: LNX-003D (long-line layout); LNX-003E is also ready to reduce
+  measured synchronous restoration capture. Prefer a fresh context for the
+  next native profiling task. No platform switch is needed yet. Cold/manual
+  and compositor evidence remain in LNX-003. See
+  [Linux investigation](../docs/Linux-Launch-Investigation.md).

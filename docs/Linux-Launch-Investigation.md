@@ -465,3 +465,20 @@ warnings remain in the native checks. Early validation caught and fixed an
 incorrect long-paragraph fragment-size assumption, a Clippy type-complexity
 warning, and a smoke assertion that incorrectly required a short final fragment
 to wrap; final full checks pass.
+
+
+### LNX-003D review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/107#pullrequestreview-6139542128)
+reviewed `37cd6ce6c394de2bf9c0ac9a053b51f087a954b5` with 0 blockers, 0 concerns
+and 1 nit. The selection-smoke diagnostic overstated coverage of visual
+hyphens: source-based selection cannot detect generated Pango hyphens. Commit
+`74f494c` rewords it to assert exact Unicode source text, with formatting,
+debug rebuild and isolated native GTK smoke passing. The thread is resolved.
+No additional review was requested for this wording-only fix; one actual Grok
+review was used. All findings are addressed, with no deferred finding.
+The performance samples above retain implementation `c5a0c55` and its measured
+binary identity. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46738355282)
+passes at `74f494c`, including Linux native, core and required `complete`.
+D-029 approves the task closeout. No further review is requested for its
+state/documentation commit; that commit still requires passing CI before merge.
