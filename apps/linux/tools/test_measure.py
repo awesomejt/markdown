@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Regression checks for Linux measurement reporting (no graphical session needed)."""
 import contextlib
+import copy
 import io
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -64,6 +66,57 @@ class ReportingTests(unittest.TestCase):
                 if not invalid_jump:
                     report = self.report(mode, profile, [limit] * 5)
                     self.assertIs(report["proxy_within_target"], True)
+
+    def test_trace_preserves_samples_visibility_and_external_prefix(self):
+        rows = [{"after_paint_monotonic_s": v / 1000, "peak_rss_kib": 100,
+                 "trace_stage_ms": {"activated": 2, "after_paint": 3},
+                 "bound_text_rows": 205, "visible_text_rows": 17,
+                 "visible_text_matches_plan": True} for v in (10, 11, 12, 13, 500)]
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            binary = measure.Path(directory) / "binary"
+            binary.write_bytes(b"fixture binary")
+            with (patch("sys.argv", ["measure.py", "window-launch-trace", "--profile", "prose-5mib"]),
+                  patch.object(measure, "app_binary", return_value=binary),
+                  patch.object(measure, "profile_path", return_value=binary),
+                  patch.object(measure, "run_measure", side_effect=[rows[0], *rows]),
+                  patch.object(measure.time, "clock_gettime", return_value=0),
+                  contextlib.redirect_stdout(output)):
+                measure.main()
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["trace_stage_ms"]["spawn_to_probe"],
+                         {"min": 5, "median": 7, "max": 495})
+        self.assertEqual(len(report["samples"]), 5)
+        self.assertEqual(next(iter(report["trace_stage_ms"])), "spawn_to_probe")
+        self.assertTrue(all(next(iter(r["trace_stage_ms"])) == "spawn_to_probe"
+                            for r in report["samples"]))
+        self.assertEqual(len(report["binary_sha256"]), 64)
+        self.assertTrue(all(r["visible_text_matches_plan"] for r in report["content_observations"]))
+        self.assertFalse(report["proxy_within_target"])
+        self.assertIsNone(report["meets_target"])
+        for row in report["samples"]:
+            self.assertAlmostEqual(sum(row["trace_stage_ms"].values()), row["spawn_to_after_paint_ms"])
+
+    def test_trace_rejects_bad_content_before_reporting_any_spread(self):
+        good = {"after_paint_monotonic_s": 1, "peak_rss_kib": 100,
+                "trace_stage_ms": {"activated": 2, "after_paint": 3},
+                "bound_text_rows": 205, "visible_text_rows": 17,
+                "visible_text_matches_plan": True}
+        for changes in ({"visible_text_matches_plan": False}, {"visible_text_rows": 0},
+                        {"bound_text_rows": 0}, {"visible_text_matches_plan": None}):
+            output = io.StringIO()
+            bad = {**good, **changes}
+            # A bad final sample must reject the entire run, retaining no biased spread.
+            with (self.subTest(changes=changes),
+                  patch("sys.argv", ["measure.py", "window-launch-trace", "--profile", "prose-5mib"]),
+                  patch.object(measure, "app_binary", return_value=measure.Path("binary")),
+                  patch.object(measure, "profile_path", return_value=measure.Path("profile")),
+                  patch.object(measure, "run_measure", side_effect=copy.deepcopy([good] * 5 + [bad])),
+                  patch.object(measure.time, "clock_gettime", return_value=0),
+                  contextlib.redirect_stdout(output),
+                  self.assertRaisesRegex(SystemExit, "no verified matching viewport text")):
+                measure.main()
+            self.assertEqual(output.getvalue(), "")
 
     def test_invalid_run_count_fails_before_running_binary(self):
         with (patch("sys.argv", ["measure.py", "launch", "--runs", "0"]),

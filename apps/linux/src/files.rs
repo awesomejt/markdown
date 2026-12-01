@@ -287,9 +287,11 @@ impl WindowDocument {
                                 if let Some(cap) = state_ref.loader.capability() {
                                     recents::record_file(cap.path(), &cap.display_name());
                                 }
+                                markdown_linux::launch_trace::mark("reader_install_started");
                                 state_ref
                                     .reader
                                     .install_document(plan, Some(document.clone()));
+                                markdown_linux::launch_trace::mark("reader_install_finished");
                                 if let Some(saved) = state_ref.saved_position.take() {
                                     state_ref.reader.restore_position(&saved, &document);
                                 }
@@ -343,10 +345,12 @@ impl WindowDocument {
                             false
                         }
                     };
+                    markdown_linux::launch_trace::mark("load_ui_finished");
                     drop(state_ref);
                     if should_save {
                         save_all_restoration();
                     }
+                    markdown_linux::launch_trace::mark("load_handled");
                     glib::ControlFlow::Break
                 },
             ));
@@ -1600,7 +1604,12 @@ pub fn save_all_restoration() {
                 let path_str = doc_cap
                     .map(|c| c.path().to_string_lossy().to_string())
                     .unwrap_or_default();
-                let saved = core_doc.and_then(|cd| doc.reader.save_position(cd));
+                let saved = core_doc.and_then(|cd| {
+                    markdown_linux::launch_trace::mark("restoration_position_started");
+                    let saved = doc.reader.save_position(cd);
+                    markdown_linux::launch_trace::mark("restoration_position_finished");
+                    saved
+                });
                 let state =
                     markdown_linux::restoration::WindowRestorationState::from_saved_position(
                         path_str,

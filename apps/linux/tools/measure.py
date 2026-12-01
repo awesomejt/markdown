@@ -7,6 +7,7 @@ Build the app first (apps/linux/tools/check.py) and generate the performance fix
 (tools/generate_performance_fixtures.py).
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import statistics
@@ -89,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "mode",
-        choices=["launch", "window-launch", "jump-frame", "repeated", "interaction", "refresh"],
+        choices=["launch", "window-launch", "window-launch-trace", "jump-frame", "repeated", "interaction", "refresh"],
     )
     parser.add_argument("--configuration", choices=["debug", "release", "Debug", "Release"], default="release")
     parser.add_argument("--profile", action="append", choices=PROFILES)
@@ -122,13 +123,23 @@ def main():
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }
             print(json.dumps(out, indent=2))
-        elif args.mode == "window-launch":
-            _ = run_measure(binary, "window-launch", doc)
+        elif args.mode in ("window-launch", "window-launch-trace"):
+            _ = run_measure(binary, args.mode, doc)
             rows = []
             for _ in range(args.runs):
                 t0 = time.clock_gettime(time.CLOCK_MONOTONIC)
-                r = run_measure(binary, "window-launch", doc)
+                r = run_measure(binary, args.mode, doc)
                 r["spawn_to_after_paint_ms"] = (r["after_paint_monotonic_s"] - t0) * 1000.0
+                if args.mode == "window-launch-trace":
+                    # Rust milestones start inside the probe, after runtime/ABI startup.
+                    # Add the external prefix to partition the full spawn-to-callback interval.
+                    if not (r.get("visible_text_matches_plan") is True
+                            and r.get("visible_text_rows", 0) > 0
+                            and r.get("bound_text_rows", 0) >= r["visible_text_rows"]):
+                        raise SystemExit("window-launch-trace frame has no verified matching viewport text")
+                    stages = r["trace_stage_ms"]
+                    prefix = r["spawn_to_after_paint_ms"] - sum(stages.values())
+                    r["trace_stage_ms"] = {"spawn_to_probe": prefix, **stages}
                 rows.append(r)
             frame_times = [r["spawn_to_after_paint_ms"] for r in rows]
             out = {
@@ -139,6 +150,21 @@ def main():
                 **target_report("window-launch", name, frame_times),
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }
+            if args.mode == "window-launch-trace":
+                out["target_note"] = (
+                    "Warm process spawn through GTK after-paint; mapped viewport text is checked "
+                    "after the timestamp. See per-run observations. Compositor presentation "
+                    "is unverified; no D-012/D-016 compliance verdict.")
+                out.update({
+                    "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+                    "fixture_sha256": hashlib.sha256(doc.read_bytes()).hexdigest(),
+                    "trace_stage_ms": {key: spread([r["trace_stage_ms"][key] for r in rows])
+                                       for key in rows[0]["trace_stage_ms"]},
+                    "content_observations": [{key: r[key] for key in (
+                        "bound_text_rows", "visible_text_rows", "visible_text_matches_plan")}
+                                             for r in rows],
+                    "samples": rows,
+                })
             print(json.dumps(out, indent=2))
         elif args.mode == "jump-frame":
             rows = [run_measure(binary, "jump-frame", doc) for _ in range(args.runs)]

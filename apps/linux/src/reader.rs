@@ -775,6 +775,36 @@ impl Reader {
         self.state.borrow().observed()
     }
 
+    /// Development observation after a frame callback, without exporting text.
+    pub fn content_observation(&self) -> (usize, usize, bool) {
+        let state = self.state.borrow();
+        let rows = state.observed();
+        let (Some(plan), Some(scrolled)) = (&state.plan, state.scrolled.upgrade()) else {
+            return (rows.len(), 0, false);
+        };
+        let mut visible = 0;
+        let mut faithful = true;
+        for (index, label) in &rows {
+            if label.is_mapped()
+                && label.compute_bounds(&scrolled).is_some_and(|b| {
+                    b.width() > 0.0
+                        && b.height() > 0.0
+                        && b.x() < scrolled.width() as f32
+                        && b.y() < scrolled.height() as f32
+                        && b.x() + b.width() > 0.0
+                        && b.y() + b.height() > 0.0
+                })
+            {
+                visible += 1;
+                faithful &= plan
+                    .fragments
+                    .get(*index as usize)
+                    .is_some_and(|f| label.text() == f.text());
+            }
+        }
+        (rows.len(), visible, visible > 0 && faithful)
+    }
+
     pub fn row_count(&self) -> usize {
         self.state.borrow().rows.len()
     }

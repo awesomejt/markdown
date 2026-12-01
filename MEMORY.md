@@ -8,15 +8,17 @@ read.
 
 ## Current posture
 
-- LNX-003B (PR #105) corrects D-016 reporting for all three Linux profiles.
-  Pipeline and frame-proxy output makes no presentation compliance claim;
-  native five-run reporting checks and debug/release/native/artifact/common
-  validation pass. Grok reviewed `e574d79` with 0 blockers, 0 concerns and
-  2 nits, both addressed at `789a3a7` under the minor-fix exemption.
-  Next on Linux: LNX-003C (5 MiB presentation attribution), independently
-  LNX-003D (long-line layout). LNX-003A's measured latency gaps remain;
-  cold/manual evidence stays in LNX-003. No platform switch is needed yet.
-  See [Linux investigation](docs/Linux-Launch-Investigation.md).
+- LNX-003C (PR #106) attributes the Linux 5 MiB native launch path and
+  enforces complete milestones plus matching mapped viewport text. Final
+  five-run frame proxy: 741.54 / 761.81 / 794.24 ms; restoration position
+  capture: 129.06 / 130.26 / 131.24 ms. No presentation compliance or D-016
+  waiver. Debug/release/native/artifact/common checks and reviewed-head CI pass.
+  Grok review 2 at `f0f9414` is clean; both review 1 findings are fixed.
+  Next on Linux: LNX-003D (long-line layout); LNX-003E is also ready to reduce
+  measured synchronous restoration capture. Prefer a fresh context for the
+  next native profiling task. No platform switch is needed yet. Cold/manual
+  and compositor evidence remain in LNX-003. See
+  [Linux investigation](docs/Linux-Launch-Investigation.md).
 
 - DESK-002 requires MAC-003, WIN-003 and LNX-003 for unwaived release evidence
   and budget gaps. MAC-003A–D closed on Mac through PR #101. CORE-007 closed

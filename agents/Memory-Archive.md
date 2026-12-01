@@ -1272,3 +1272,44 @@ From HANDOFF.md after LNX-001C:
   not proof of compositor presentation. See [Linux investigation](../docs/Linux-Launch-Investigation.md).
   LNX-003B corrects target reporting, then LNX-003C and D independently address
   presentation attribution and long-line layout before LNX-003.
+
+## 2026-12-01 — LNX-003B posture superseded by LNX-003C
+
+- LNX-003B (PR #105) corrects D-016 reporting for all three Linux profiles.
+  Pipeline and frame-proxy output makes no presentation compliance claim;
+  native five-run reporting checks and debug/release/native/artifact/common
+  validation pass. Grok reviewed `e574d79` with 0 blockers, 0 concerns and
+  2 nits, both addressed at `789a3a7` under the minor-fix exemption.
+  Next on Linux: LNX-003C (5 MiB presentation attribution), independently
+  LNX-003D (long-line layout). LNX-003A's measured latency gaps remain;
+  cold/manual evidence stays in LNX-003. No platform switch is needed yet.
+  See [Linux investigation](../docs/Linux-Launch-Investigation.md).
+
+### Superseded Linux handoff
+
+## LNX-003B reporting closeout (PR #105)
+
+Updated: 2026-12-01 (America/Denver). LNX-003B is closed under D-029;
+[PR #105](https://github.com/awesomejt/markdown/pull/105) corrects D-016
+classification and distinguishes pipeline/frame proxies from presentation
+compliance. Grok [reviewed](https://github.com/awesomejt/markdown/pull/105#pullrequestreview-6138196408)
+`e574d79e6714028e1d77b580be577cafaa302fa6`: 0 blockers, 0 concerns, 2 nits.
+Both nits are addressed at `789a3a7`, with headless gate-order and common
+checks passing; step 7 requires no further review for those minor changes.
+[Validation](../docs/Linux-Launch-Investigation.md#lnx-003b-validation) includes
+all-profile five-run native output checks and debug/release/native/artifact
+checks. No live pass remains. Required closeout-head CI gates the merge into
+`develop`.
+
+Next on Linux: **LNX-003C**, instrument 5 MiB load/presentation and assess the
+frame proxy; **LNX-003D** is independently ready for long-line layout.
+A fresh context is recommended for the presentation investigation and its
+native profiling evidence. Keep one task active. No platform switch is
+needed until the ready Linux work and Linux aggregate evidence are exhausted
+or blocked. No performance target is waived; cold/manual checks remain open.
+
+On this Linux host, pinned Rust is available with `RUSTUP_HOME` set to
+`$PWD/build/lnx003a-rustup`, `CARGO_HOME` to `$PWD/build/lnx003a-cargo`, and
+`$PWD/build/lnx003a-cargo/bin` prepended to `PATH`. Do not copy these caches
+between hosts. Artifact verification leaves the release binary linked for the
+package layout; rebuild the development release before using `measure.py`.
