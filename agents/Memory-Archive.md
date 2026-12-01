@@ -1314,7 +1314,6 @@ On this Linux host, pinned Rust is available with `RUSTUP_HOME` set to
 between hosts. Artifact verification leaves the release binary linked for the
 package layout; rebuild the development release before using `measure.py`.
 
-
 ## LNX-003C posture superseded by LNX-003D (2026-12-01)
 
 - LNX-003C (PR #106) attributes the Linux 5 MiB native launch path and

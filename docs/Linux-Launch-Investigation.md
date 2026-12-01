@@ -466,7 +466,6 @@ incorrect long-paragraph fragment-size assumption, a Clippy type-complexity
 warning, and a smoke assertion that incorrectly required a short final fragment
 to wrap; final full checks pass.
 
-
 ### LNX-003D review disposition
 
 Grok [review 1](https://github.com/awesomejt/markdown/pull/107#pullrequestreview-6139542128)
