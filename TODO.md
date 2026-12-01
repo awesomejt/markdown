@@ -730,9 +730,11 @@ They stay open until fixed or explicitly accepted; none is waived.
   357.83 ms / max 368.30 ms <= 400 ms; `long-lines-1mib` median
   409.68 ms / max 412.50 ms, 1 MiB single-line Pango wrapping).
 - **Cold launches across all three hosts (D-012/D-016, 700 ms):** unmeasured on
-  macOS (`measure.py launch --cold`; MAC-003E + owner `sudo purge`), Windows,
-  and Linux (application-cold series in LNX-003G; optional owner
-  `drop_caches` series in LNX-003H).
+  macOS (`measure.py launch --cold`; MAC-003E + owner `sudo purge`) and
+  Windows. Linux application-cold (LNX-003G, file-set eviction without
+  root): prose 1 MiB max 511.26 ms and long lines max 547.23 ms are within
+  700 ms; prose 5 MiB 751.55 / 770.67 / 791.37 ms misses. An optional owner
+  `drop_caches` series remains in LNX-003H.
 - **Mixed-scale displays and display pacing (CAP-14):** unmeasured on macOS,
   Windows, and Linux.
 - **macOS first VoiceOver line query on 5 MiB:** `accessibilityLine(for:)`

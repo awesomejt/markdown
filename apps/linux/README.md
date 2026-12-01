@@ -837,6 +837,29 @@ then resolves anchors against a built index. Plain opens do not start the
 build. The load-time restoration save still builds it after the frame, as
 before.
 
+### LNX-003G application-cold launch
+
+```sh
+python3 apps/linux/tools/measure.py window-launch-trace --configuration release --runs 5
+python3 apps/linux/tools/measure.py window-launch-trace --configuration release --runs 5 --cold
+```
+
+`--cold` works with `window-launch` and `window-launch-trace` and needs no
+root. It first runs three warm launches and polls `/proc/<pid>/maps` and
+`/proc/<pid>/fd` every 2 ms to collect the regular files the app maps or holds
+open, plus the executable and fixture. Before each measured run it applies
+`posix_fadvise(POSIX_FADV_DONTNEED)` to that set; no warm-up precedes the
+series. Pages that other processes map, such as glibc or fonts the desktop
+uses, stay resident, so this is an application-cold launch, not a system-wide
+cold cache. Short-lived reads between polls can be missed.
+
+Every window launch row, warm or cold, reports the child's own
+`major_faults` and `block_input_ops` (512-byte units) from `wait4`, which show
+whether the treatment forced storage reads. Cold reports compare with the
+D-016 700 ms target and add `cache_treatment` with counts and bytes only, no
+paths. `meets_target` stays null. Results are in
+[Linux release evidence](../../docs/Linux-Release-Evidence.md#lnx-003g-results).
+
 ## Long-line layout and verified navigation (LNX-003D)
 
 The native reader keeps WordChar wrapping and 512-byte fragments, and disables

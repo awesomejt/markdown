@@ -19,8 +19,8 @@ work is split into focused delivery phases, mirroring the macOS split in
 | LNX-003D | Long-line layout and verified off-screen jump | Done (PR #107) |
 | LNX-003E | Restoration capture off the first frame | Done (PR #108) |
 | LNX-003F | Relaunch anchor index off the GTK thread | Done (PR #109) |
-| **LNX-003G** | **Cold launch measurement (D-016 700 ms), agent-run** | **Next** |
-| **CORE-008** | **Shared core 5 MiB session and anchor index cost** | **Next after G (agent-run)** |
+| LNX-003G | Application-cold launch measurement (D-016 700 ms) | Done (this PR) |
+| **CORE-008** | **Shared core 5 MiB session and anchor index cost** | **Next (agent-run)** |
 | **LNX-003H** | **Owner manual, screen-reader and display checklist** | Pending (owner) |
 | **LNX-003I** | **Residual D-016, presentation and display disposition** | Pending |
 | LNX-003 | Aggregate closeout when G–I clear or are owner-decided | Waiting on I |
@@ -42,10 +42,10 @@ Every launch value is a GTK `after-paint` proxy, not compositor presentation.
 | Warm launch, prose 1 MiB | D-016 ≤ 400 ms | 351.95 / 355.52 / 369.80 (LNX-003A); proxy within | LNX-003I (presentation only) |
 | Warm launch, prose 5 MiB | D-016 ≤ 400 ms | 632.31 / 637.72 / 643.69 (LNX-003F); misses | CORE-008, then LNX-003I |
 | Warm relaunch with saved position, prose 5 MiB | D-016 ≤ 400 ms | 715.68 / 729.45 / 757.18 (LNX-003F); misses | CORE-008, then LNX-003I |
-| Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | 392.72 / 393.62 / 402.54 traced (LNX-003D); one run over | LNX-003I |
+| Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | 385.07 / 389.90 / 426.48 traced (LNX-003G warm series); two runs over | LNX-003I |
 | Verified off-screen long-line jump | D-016 ≤ 150 ms | 143.26 / 146.22 / 150.62 (LNX-003D); one run over | LNX-003I |
 | Prose outline jumps | D-016 ≤ 150 ms | ≤ 28.16 ms (LNX-003A); target movement not verified for prose | LNX-003I |
-| Cold launch, all three profiles | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Unmeasured | LNX-003G |
+| Application-cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Prose 1 MiB 511.26 and long lines 547.23 max, within; prose 5 MiB 751.55 / 770.67 / 791.37, misses ([LNX-003G](#lnx-003g-results)) | CORE-008, then LNX-003I |
 | Compositor presentation boundary (D-012) | First presented frame of content | `after-paint` proxy with mapped-text checks only | LNX-003I |
 | Shared core session and anchor index | Largest measured contributors | `core_callback` ~295 ms; anchor index ~137 ms on relaunch | CORE-008 |
 | Physical keyboard, window controls, About appearance | Manual release check | Agent smokes only | LNX-003H |
@@ -82,6 +82,60 @@ This series is not a post-boot or system-wide cold result; the optional owner
 Report spawn to `after-paint` with mapped viewport text checks
 (`window-launch-trace`) for all three D-016 profiles against 700 ms. Keep every
 sample; leave `meets_target` null because the boundary is still a proxy.
+
+### LNX-003G results
+
+Measured 2026-12-01 on the named host: AMD Ryzen 9 5950X, 62 GiB RAM, NVIDIA
+GeForce RTX 4080 (open kernel module 620.73.04), Crucial MX500 SATA SSD (ext4),
+CachyOS kernel 7.3.6-3-cachyos, KDE Plasma 6.8.3 Wayland, GTK 4.24.2,
+GLib 2.90.2, Pango 1.58.2, Python 3.14.10, pinned Rust 1.99.1. The release
+build of `develop` at `12e3ec8` has executable SHA-256
+`072abcac033721ae8c37d425482b0d7eeea01939af0397e26a19d3b3a22def9a` (the
+LNX-003F candidate) and `libmarkdown_ffi.so`
+`95c95c95e835d2382d8355466ee3212f431d2446726356de7d567e5005303614`. Fixture
+hashes match [LNX-003A](Linux-Launch-Investigation.md#host-and-build).
+
+```sh
+python3 apps/linux/tools/measure.py window-launch-trace --configuration release --runs 5
+python3 apps/linux/tools/measure.py window-launch-trace --configuration release --runs 5 --cold
+```
+
+The warm series ran first, then the cold series, each across all three
+profiles. Every run showed mapped viewport text matching its plan fragments.
+Cells are min / median / max spawn to `after-paint` in ms; no sample was
+removed.
+
+| Profile | Warm (400 ms) | Application-cold (700 ms) | Cold proxy within 700 ms |
+| --- | --- | --- | --- |
+| Prose 1 MiB | 335.12 / 337.90 / 344.55 | 458.33 / 481.72 / 511.26 | yes |
+| Prose 5 MiB | 624.66 / 631.04 / 663.12 | 751.55 / 770.67 / 791.37 | no |
+| Long lines 1 MiB | 385.07 / 389.90 / 426.48 | 515.56 / 525.65 / 547.23 | yes |
+
+Cold samples in run order: prose 1 MiB 511.26, 458.33, 481.72, 469.65,
+497.62; prose 5 MiB 751.55, 791.37, 773.27, 770.67, 768.32; long lines
+515.56, 547.23, 525.65, 531.02, 520.09. Warm long-line samples were 389.90,
+426.48, 403.77, 385.07 and 385.42, so two of five exceed 400 ms in this series.
+
+The cache treatment took effect. The inventory held 167–168 files
+(467–472 MiB, mostly GPU driver libraries), and every eviction succeeded. Each
+cold run had 389–392 major faults and 88,000–98,672 block reads (about
+43–48 MiB); every warm run had none. Pages that other processes map stayed
+resident, and residency of unowned system files could not be read.
+
+Most of the cold penalty falls before the core starts. Cold minus warm
+medians for prose 5 MiB: `spawn_to_probe` +44.1 ms (dynamic loading),
+`activated` +30.2 ms, `open_requested` +43.6 ms (window construction),
+`read_finished` +11.9 ms (5 MiB fixture read) and `core_callback` +3.6 ms.
+Prose 5 MiB misses 700 ms mainly because of its warm cost: `core_callback`
+(~294–298 ms) and `plan_finished` (~65 ms), which CORE-008 and LNX-003I own.
+
+An exploratory prototype run before this series, on the same build, recorded
+one cold prose 1 MiB launch at 1,318.1 ms. It was the first eviction on this
+host and its cause was not isolated; it did not recur in the prototype's two
+later cold runs (463.4 and 459.0 ms) or in the recorded series. It is reported but not part of the five-run
+evidence. A system-wide cold cache or a launch just after boot can be slower
+than these results; the optional owner series in LNX-003H covers that case.
+No D-016 target is waived.
 
 ## LNX-003H — Owner manual release checklist
 
