@@ -678,6 +678,69 @@ async fn reader(window: &gtk::ApplicationWindow) -> Result<(), String> {
         )?;
     }
 
+    // Unbroken Unicode text exercises WordChar wrapping and fragment boundaries.
+    let long_text = "文xé".repeat(700);
+    let long_source = format!("# Long text\n\n{long_text}\n");
+    std::fs::write(&path, &long_source).map_err(|_| "long text fixture")?;
+    crate::files::open_for_smoke(window, &gio::File::for_path(&path));
+    wait_until("long text publishes", || {
+        crate::files::source(window).as_deref() == Some(long_source.as_bytes())
+    })
+    .await?;
+    let plan = reader.plan().ok_or("long text plan")?;
+    wait_until("long text native rows", || {
+        reader.observed().len() == plan.fragments.len()
+    })
+    .await?;
+    let mut labels = reader.observed();
+    labels.sort_by_key(|(index, _)| *index);
+    for (index, label) in &labels {
+        check(
+            label.text() == plan.fragments[*index as usize].text(),
+            "long Unicode native text matches fragment",
+        )?;
+        check(
+            label.accessible_role()
+                == if *index == 0 {
+                    gtk::AccessibleRole::Heading
+                } else {
+                    gtk::AccessibleRole::Paragraph
+                },
+            "long text native roles",
+        )?;
+        if *index > 0 {
+            if label.text().len() >= 400 {
+                check(label.layout().line_count() > 1, "long text actually wraps")?;
+            }
+            label.select_region(0, 4);
+            check(
+                label.selection_bounds() == Some((0, 4)),
+                "long text native selection",
+            )?;
+            label.select_region(0, 0);
+        }
+    }
+    reader.select_all();
+    check(
+        reader.selected_text().as_deref() == Some(format!("Long text\n\n{long_text}").as_str()),
+        "long text full selection preserves exact Unicode source text",
+    )?;
+    check(
+        reader.selected_markdown().as_deref() == Some(long_source.as_bytes()),
+        "long text Markdown selection matches exact source",
+    )?;
+    reader.set_selection(Some(markdown_linux::render::DocumentSelection::new(
+        markdown_linux::render::DocumentPosition::new(1, 2),
+        markdown_linux::render::DocumentPosition::new(2, 5),
+    )));
+    let expected = plan.fragments[1].text().chars().skip(2).collect::<String>()
+        + &plan.fragments[2].text().chars().take(5).collect::<String>();
+    check(
+        reader.selected_text().as_deref() == Some(expected.as_str()),
+        "long text cross-fragment selection preserves exact characters",
+    )?;
+    reader.clear_selection();
+
     let rich_path = directory.join("rich.md");
     let img_path = directory.join("local.png");
     std::fs::write(&img_path, minimal_png()).map_err(|_| "write smoke png")?;

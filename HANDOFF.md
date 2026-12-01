@@ -1,34 +1,44 @@
 # Agent Session and Platform Handoff
 
-## LNX-003C closeout (PR #106)
+## LNX-003D closeout (PR #107)
 
-Updated: 2026-12-01 (America/Denver). LNX-003C is closed under D-029;
-[PR #106](https://github.com/awesomejt/markdown/pull/106) adds native launch
-attribution, mapped text observation and rejection of incomplete/content-invalid
-traces. Grok [review 2](https://github.com/awesomejt/markdown/pull/106#pullrequestreview-6138857590)
-at `f0f94144603bbc7a0c8c977813dc47c069e98efe` is clean (0 blockers, concerns,
-nits). Both findings from review 1 are fixed at `81d7fa2`; only two actual Grok
-reviews were used. Empty review records created by our replies are not Grok
-reviews. [Reviewed-head CI](https://github.com/awesomejt/markdown/actions/runs/46730859221)
-passes, including Linux native and required `complete`. No live pass remains;
-closeout-head CI gates merge into `develop` under the delivery workflow.
+Updated: 2026-12-01 (America/Denver). LNX-003D is closed under D-029;
+[PR #107](https://github.com/awesomejt/markdown/pull/107) reduces long-line
+Pango shaping work and adds verified off-screen navigation measurements.
+Grok [review 1](https://github.com/awesomejt/markdown/pull/107#pullrequestreview-6139542128)
+at `37cd6ce6c394de2bf9c0ac9a053b51f087a954b5` has 0 blockers, 0 concerns and
+1 nit. The nit is fixed at `74f494c7be234c6752311256201d2a5f9c8dcb79`
+(diagnostic wording only), with the affected native smoke rerun and thread
+resolved. No further review was requested. Only one actual Grok review was
+used; the empty review record created by our reply is not another Grok review.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46738355282)
+passes, including Linux native, core and required `complete`. No live pass
+remains; closeout-head CI gates merge into `develop` under the delivery
+workflow.
 
-[Evidence and exact commands](docs/Linux-Launch-Investigation.md#lnx-003c-native-launch-attribution)
-cover native debug/release tests, formatting/Clippy/dependencies, GTK smoke,
-associations, restoration, relocated/prefix-installed artifact and common checks,
-five counterbalanced control/trace pairs, and final five-run trace verification.
-Validated code: `81d7fa2bdb8eb91ba42eb13cb196b793759e422c`; final executable
-SHA-256 `f1fa591eaddc61e1023fadb8e190decb91d0d6b16e5e7eaf5f0e6e2cca7860d3`.
-Final frame proxy 741.54 / 761.81 / 794.24 ms and restoration capture
-129.06 / 130.26 / 131.24 ms retain the D-016 miss. Every final trace has 17
-matching mapped viewport text rows. Geometry/text does not prove compositor
-presentation. Cold launch, manual release and screen-reader checks remain open.
+[Evidence and reproduction](docs/Linux-Launch-Investigation.md#lnx-003d-long-line-layout-and-navigation)
+cover native debug/release tests, format/Clippy/dependencies, GTK smoke,
+association/restoration, relocated/prefix-installed artifact, common checks,
+five counterbalanced control/candidate pairs, valid distant long-line jumps,
+negative/timeout probes and explicit limited AT-SPI control/candidate inspection.
+Measured implementation: `c5a0c55`; candidate executable SHA-256
+`ad843716ab4c9d1aaa2e9bf75edc73ec34f45bdc2cafcc0a74bb4c32b14ff6c2`.
+The later assertion-message change does not alter reader behavior; these
+measurements retain their original source and binary identity.
 
-Next on Linux: **LNX-003D** (long-line launch/navigation); **LNX-003E** is also
-ready to profile and reduce pre-frame restoration capture (C → E → LNX-003).
-Use a fresh context for the next independent native investigation. No platform
-switch is needed while these tasks remain valid. Do not infer release readiness
-or waive a budget from this attribution task.
+Controlled long-line launch: 389.04 / 394.50 / 409.12 ms (control median 408.70).
+Derived off-screen frame proxy: 143.15 / 143.98 / 147.12 ms (control median
+165.22); a separate candidate series includes 150.62 ms. Native Unicode text,
+wrapping, selection and roles pass. Both AT-SPI builds retain missing document
+role and rejected remote focus/selection under D-035; no new Orca evidence.
+No D-016 waiver, presentation compliance or cold-launch result is claimed.
+
+Next on Linux: **LNX-003E**, profiling and reducing synchronous pre-frame
+restoration position capture measured by LNX-003C (PR #106, merged at
+`d92a826`). Prefer a fresh context for that independent native investigation.
+No platform switch is needed while LNX-003E remains valid. Afterwards,
+reconcile LNX-003 release evidence and report any owner/host limitation rather
+than waiving budgets or inventing evidence.
 
 On this Linux host, use `RUSTUP_HOME=$PWD/build/lnx003a-rustup`,
 `CARGO_HOME=$PWD/build/lnx003a-cargo`, and prepend
@@ -38,20 +48,19 @@ rebuild the development release before running `measure.py`.
 
 ### Next-task prompt
 
-Review the repository instructions, MEMORY.md, HANDOFF.md, Git status and
-`python3 tools/project_state.py --file project.yaml inspect`. Confirm PR #106
-merged and `develop` is current and clean; recover any stale state. Execute
-LNX-003D on Linux (LNX-003E is independently ready), one task at a time. Follow
-the pass lifecycle and native validation; create a PR only when validated.
-Wait for Grok across reviews, inline and conversation comments, including
-reviews posted by the owner using the confirmed Grok heading. Address findings;
-request another review only for significant fixes, with at most three actual
-Grok reviews. Once approved and CI passes, record one closeout commit on the
-PR branch, wait for its required CI, merge into `develop`, delete the task
-branches and return to clean current `develop`. Evaluate context before another
-task; proceed when appropriate, otherwise provide a next-task prompt carrying
-these instructions. Report when no valid Linux tasks remain and which platform
-is needed. Do not merge `main` or waive unproven budgets.
+Read repository instructions, MEMORY.md, HANDOFF.md, Git status and authoritative
+`python3 tools/project_state.py --file project.yaml inspect`. Confirm PR #107
+merged and `develop` is current and clean; recover stale state first. Execute
+LNX-003E on Linux, one dependency-ready task at a time. Follow the pass lifecycle
+and native validation; validate before creating a PR. Wait for Grok across all
+review channels (reviews, inline and conversation comments), including reviews posted
+by the owner with the confirmed Grok heading. Address findings; request
+another review only for significant fixes, respecting the three-review cap.
+After approval and passing CI, record one closeout commit, wait for its CI,
+merge into `develop`, delete task branches and return to clean current
+`develop`. Evaluate context before continuing; otherwise provide a fresh-task
+prompt carrying these instructions. Report when no valid Linux tasks remain
+and a platform switch is needed. Do not merge `main` or waive unproven budgets.
 
 ## MAC-003 split closeout (PR #103)
 
@@ -87,6 +96,6 @@ pass finished **blocked** pending MAC-003E/F/G.
 python3 tools/project_state.py --file project.yaml inspect
 ```
 
-On Linux, select LNX-003D (or LNX-003E) after confirming PR #106 is merged,
+On Linux, select LNX-003E after confirming PR #107 is merged,
 `develop` is current and clean, and authoritative state has no recovery work.
 On Mac, MAC-003E/F still require the owner actions above.

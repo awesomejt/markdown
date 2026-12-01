@@ -800,3 +800,37 @@ identities for the executable and generated fixture. Warm once, then measure;
 caches are not evicted. Compare alternating traced/untraced launches on the
 same binary to assess trace sensitivity; do not subtract separately measured
 pipeline timings. See [Linux launch investigation](../../docs/Linux-Launch-Investigation.md).
+
+## Long-line layout and verified navigation (LNX-003D)
+
+The native reader keeps WordChar wrapping and 512-byte fragments, and disables
+Pango's generated hyphens at character fallback breaks. Source characters,
+markup styles, native roles and selection offsets are preserved. This reduces
+measured long-line label sizing work; it does not establish D-016 compliance.
+
+After rebuilding the development release, run:
+
+```sh
+python3 apps/linux/tools/measure.py window-launch --profile long-lines-1mib --runs 5
+python3 apps/linux/tools/measure.py jump-frame --profile long-lines-1mib --runs 5
+python3 apps/linux/tools/measure.py jump-verified --profile long-lines-1mib --runs 5
+python3 apps/linux/tools/probe_accessibility.py --long-lines
+```
+
+The original fixture and its outline-activation measurement are unchanged.
+`jump-verified` creates a temporary derived fixture by appending a distant
+heading and a 131,071-character unbroken paragraph. It waits for matching initial
+viewport text, requires the destination heading and first paragraph fragment to
+be off-screen, then measures outline activation through the GTK after-paint
+callback that observes both mapped inside the viewport with matching text.
+Unrealized destinations keep waiting; mismatches, invalid destinations and the
+15-second deadline fail the process. The harness rejects an invalid sample
+before reporting any spread and retains all five samples and binary/fixture
+hashes. This derived workload has no accepted D-016 profile identity, and
+compositor presentation remains unverified. `meets_target` stays null.
+
+The long-line accessibility option uses generated paragraphs with a
+400-character unbroken suffix. Inspect the actual result fields; a completed
+inspection does not imply all accessibility operations passed. See the
+[Linux investigation](../../docs/Linux-Launch-Investigation.md) for named-host
+results, selection checks and remaining release evidence.

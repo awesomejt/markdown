@@ -86,11 +86,58 @@ def target_report(mode: str, profile: str, values: list[float]) -> dict:
     }
 
 
+def verified_jump_sample(row: dict) -> None:
+    """Fail the whole series if any process lacks faithful off-screen movement."""
+    fields = ("initial_text_matches_plan", "target_after_visible", "long_line_after_visible",
+              "target_text_matches_plan", "long_line_text_matches_plan", "selection_preserved")
+    if not (all(row.get(key) is True for key in fields)
+            and row.get("target_before_visible") is False
+            and row.get("long_line_before_visible") is False
+            and row.get("initial_visible_text_rows", 0) > 0
+            and row.get("initial_bound_text_rows", 0) >= row["initial_visible_text_rows"]
+            and row.get("target_fragment", 0) > 0
+            and row.get("long_line_fragment") == row["target_fragment"] + 1
+            and isinstance(row.get("jump_verified_ms"), (float, int))
+            and 0 <= row["jump_verified_ms"] < 15_000):
+        raise SystemExit("jump-verified sample lacks verified off-screen long-line movement")
+
+
+def measure_verified_jump(binary: Path, doc: Path, configuration: str) -> dict:
+    original = doc.read_bytes()
+    with tempfile.TemporaryDirectory(prefix="markdown-jump-verified-") as directory:
+        derived = Path(directory) / "long-lines-derived-offscreen.md"
+        derived.write_bytes(original + b"\n\n## Distant target\n\n" + b"y" * 131071 + b"\n")
+        fixture_hash = hashlib.sha256(derived.read_bytes()).hexdigest()
+        rows = []
+        for _ in range(5):
+            row = run_measure(binary, "jump-verified", derived)
+            verified_jump_sample(row)
+            rows.append(row)
+    values = [row["jump_verified_ms"] for row in rows]
+    return {
+        "profile": "long-lines-derived-offscreen",
+        "source_profile": "long-lines-1mib",
+        "configuration": configuration,
+        "runs": 5,
+        "metric_kind": "verified_offscreen_long_line_frame_proxy",
+        "d016_profile": None,
+        "meets_target": None,
+        "reference_jump_target_ms": JUMP,
+        "proxy_within_reference": max(values) <= JUMP,
+        "jump_verified_ms": spread(values),
+        "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+        "source_fixture_sha256": hashlib.sha256(original).hexdigest(),
+        "fixture_sha256": fixture_hash,
+        "samples": rows,
+        "target_note": "Derived fixture; outline activation through GTK after-paint with mapped matching heading and long-line text. Compositor presentation unverified; no D-016 compliance verdict.",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "mode",
-        choices=["launch", "window-launch", "window-launch-trace", "jump-frame", "repeated", "interaction", "refresh"],
+        choices=["launch", "window-launch", "window-launch-trace", "jump-frame", "jump-verified", "repeated", "interaction", "refresh"],
     )
     parser.add_argument("--configuration", choices=["debug", "release", "Debug", "Release"], default="release")
     parser.add_argument("--profile", action="append", choices=PROFILES)
@@ -100,6 +147,14 @@ def main():
     if args.runs < 1 or args.count < 1:
         parser.error("--runs and --count must be positive")
 
+    if args.mode == "jump-verified":
+        if args.profile and args.profile != ["long-lines-1mib"]:
+            parser.error("jump-verified supports only --profile long-lines-1mib")
+        if args.runs != 5:
+            parser.error("jump-verified requires five fresh processes (--runs 5)")
+        binary = app_binary(args.configuration)
+        print(json.dumps(measure_verified_jump(binary, profile_path("long-lines-1mib"), args.configuration), indent=2))
+        return
     binary = app_binary(args.configuration)
     profiles = args.profile or PROFILES
 

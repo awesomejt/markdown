@@ -324,3 +324,160 @@ and 0 nits. Both earlier findings are addressed. [Reviewed-head CI](https://gith
 passed all selected checks, including Linux native and required `complete`.
 This is D-029 approval for the task closeout; no further review is requested
 for its state/documentation commit.
+
+## LNX-003D long-line layout and navigation
+
+Measured 2026-12-01 on the same Ryzen 9 5950X / CachyOS KDE Wayland host and
+versions listed above. Implementation source: `c5a0c55`. No shared core, model,
+fragment boundaries or D-016 target changed. The original long-line fixture
+hash remains `457e4d3a4cc3e1c5afb07d2bc36afae173bb19839a7047450536459318b6cf77`;
+the linked core remains `95c95c95e835d2382d8355466ee3212f431d2446726356de7d567e5005303614`.
+
+### Measured cause and bounded change
+
+The reader already limits fragments to 512 UTF-8 bytes and supplies 40-character
+width hints. An isolated native sizing experiment constructed 205 Gtk.Labels,
+each containing 512 `x` characters, with WordChar wrapping and those hints.
+Timing horizontal `measure(-1)` and vertical `measure(680)` for five fresh sets
+(excluding construction) gave 173.07 / 175.09 / 186.29 ms with default generated
+hyphens, and 160.59 / 161.36 / 162.59 ms with Pango `insert-hyphens=false`.
+This supports a sizing contributor, not an exact attribution of whole-app CPU
+time. A separate `natural-wrap-mode=None` experiment gave no useful application
+improvement and was reverted.
+
+The production change disables Pango-generated hyphens on reader text labels.
+WordChar wrapping, source characters, styles, source/selection offsets and
+native heading/paragraph roles remain. This avoids discretionary-hyphen work
+at character fallback breaks and removes generated hyphens from that visual
+presentation. It does not remove source text or replace GTK text rendering.
+
+### Five-run before/after comparison
+
+The initial rebuild of merged PR #106 (`d92a826`) produced executable
+`f1fa591eaddc61e1023fadb8e190decb91d0d6b16e5e7eaf5f0e6e2cca7860d3`.
+Its fresh five-run original long-line launch spread was 416.03 / 422.24 /
+431.06 ms; outline activation was 165.79 / 168.47 / 172.98 ms.
+
+For the controlled comparison, both builds include the new probe. The control
+explicitly enables Pango's default generated hyphens; the candidate disables
+them. No other code differs. Control executable SHA-256:
+`8707069034a753f1ee05e826f35bb9025b636194fc0c4bd2500f0ec3018195df`;
+candidate: `ad843716ab4c9d1aaa2e9bf75edc73ec34f45bdc2cafcc0a74bb4c32b14ff6c2`.
+Both use the same core and fixtures. Warm each build/mode once, then collect
+five pairs, reversing within-pair order on alternate pairs. Caches are warm,
+not evicted; no samples are removed. All spreads are min / median / max in ms.
+
+| Workload / boundary | Default hyphens | Disabled hyphens | Paired candidate minus control |
+| --- | --- | --- | --- |
+| Original long lines / launch frame | 407.73 / 408.70 / 435.45 | 389.04 / 394.50 / 409.12 | -33.35 / -14.08 / -1.06 |
+| Original long lines / outline activation frame | 167.81 / 169.18 / 172.47 | 148.08 / 148.89 / 150.83 | -24.39 / -20.32 / -16.98 |
+| Derived long lines / verified off-screen frame | 162.36 / 165.22 / 180.77 | 143.15 / 143.98 / 147.12 | -33.64 / -22.07 / -17.75 |
+| Prose 1 MiB / launch frame | 342.44 / 356.12 / 368.16 | 352.09 / 359.00 / 368.62 | -16.08 / 8.09 / 24.13 |
+| Prose 5 MiB / launch frame | 745.11 / 762.22 / 777.50 | 737.11 / 759.66 / 768.15 | -33.19 / -14.09 / 15.50 |
+
+Raw long-line samples, in pair order:
+
+| Boundary / build | Five samples (ms) |
+| --- | --- |
+| Launch / control | 408.70, 408.58, 407.73, 422.39, 435.45 |
+| Launch / candidate | 407.64, 394.50, 394.14, 389.04, 409.12 |
+| Outline / control | 167.81, 171.77, 172.47, 169.18, 169.13 |
+| Outline / candidate | 150.83, 148.89, 148.08, 148.86, 149.36 |
+| Verified jump / control | 180.77, 166.88, 164.87, 162.36, 165.22 |
+| Verified jump / candidate | 147.12, 143.98, 147.12, 143.79, 143.15 |
+
+All five paired long-line samples improve in these measurements. Prose controls
+show scheduling variability and do not support a general prose speedup claim.
+The original long-line launch still exceeds 400 ms in some runs; its old
+outline activation remains an invalid off-screen jump. No budget is waived.
+
+### Verified off-screen workload and remaining evidence
+
+`jump-verified` preserves the original fixture and appends two newlines,
+`## Distant target`, two newlines, 131,071 `y` characters and a final newline.
+The derived SHA-256 is
+`045b3cdbe002b12bce19c1051b52102188fdb541b63126b497e80ae90973836e`.
+It is a separate workload, not an accepted D-016 profile. Each process waits for
+an initial after-paint with matching viewport text. It then observes that the
+last heading (fragment 2049) and the first fragment of its long paragraph
+(2050) are off-screen before activating that outline entry. Completion requires
+both current-epoch labels mapped with positive-area viewport intersection and
+text equal to their plan fragments. There is no use of a requested-position
+hint as proof of visibility. The callback timestamp precedes inspection.
+Missing realizations keep waiting; text mismatches fail; an independent timer
+and callback check enforce a 15-second deadline. Selection must remain equal.
+
+All controlled jump samples verify initial viewport text and both destination
+labels. A separate five-run candidate harness report records 205 bound / 6
+visible matching initial rows and gave 143.26 / 146.22 / 150.62 ms, retaining
+the over-150 ms sample. The controlled
+series alone therefore does not establish a universal 150 ms result. A final
+five-run original `window-launch-trace` gave 392.72 / 393.62 / 402.54 ms with
+matching viewport text and complete reconciled stages. These geometry/text
+observations do not prove compositor presentation. Compliance verdicts remain
+null. Cold launch and manual release evidence remain in LNX-003; restoration
+capture optimization remains LNX-003E.
+
+### Reproduction and validation
+
+Use the pinned toolchain environment in HANDOFF.md. After artifact checks,
+rebuild the development release, then run the four commands in the
+[Linux README](../apps/linux/README.md#long-line-layout-and-verified-navigation-lnx-003d).
+For a control, build the same source with the reader's sole
+`AttrInt::new_insert_hyphens(false)` changed to `true`; copy that executable
+beside the development binary before restoring `false` and rebuilding.
+Keep both beside the same core package for the relative RUNPATH. For each mode,
+warm both once, then run five alternating-order pairs through
+`measure.run_measure(binary, mode, fixture)`. For launch, time external
+`CLOCK_MONOTONIC` before the call and subtract it from
+`after_paint_monotonic_s`; for the other modes use `jump_frame_ms` or
+`jump_verified_ms`. Derive the jump fixture exactly as described above and
+validate every row with `measure.verified_jump_sample`. Do not run compilation
+or other GUI tests concurrently with timings.
+
+Passed:
+
+- `python3 apps/linux/tools/test_measure.py`: eight tests, including exact
+  derivation/hash/sample retention, invalid final sample rejection and profile
+  restrictions. Four Rust reporting tests cover fragmented long paragraphs and
+  missing/off-screen/mismatched destination observations.
+- `python3 apps/linux/tools/check.py`: format, Clippy with warnings denied,
+  dependencies, debug/release suites (27 host, 4 reporting, 20 rendering,
+  20 core consumer tests each), native GTK smokes, associations, restoration,
+  relocated artifact and prefix install/uninstall. New native smoke verifies
+  wrapped unbroken Unicode text, exact plan/native text, heading/paragraph
+  roles, within-fragment and cross-fragment selection, full text/Markdown copy.
+- Native negative probes: original fixture exits 1 with no success output
+  (`requires two outline entries`); empty fixture exits 1 at 15.27 seconds
+  (`timed out waiting for verified destination`).
+- `python3 tools/check.py common`: fixture/schema/conformance, local links,
+  Markdown lint and whitespace checks.
+
+`python3 apps/linux/tools/probe_accessibility.py --long-lines` completed a private
+AT-SPI inspection on control and candidate. Both expose four headings and four
+paragraphs with exact text order and correct levels for the generated
+400-character unbroken suffixes. Both lack a document role; remote focus and
+selection operations are rejected; the distant heading is not exposed. These
+existing limitations are retained explicitly under D-035, not counted as
+passes or new screen-reader evidence. Native GTK selection checks above pass.
+Orca continuous reading remains deferred to ADV-001. GTK theme/accessibility-bus
+warnings remain in the native checks. Early validation caught and fixed an
+incorrect long-paragraph fragment-size assumption, a Clippy type-complexity
+warning, and a smoke assertion that incorrectly required a short final fragment
+to wrap; final full checks pass.
+
+### LNX-003D review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/107#pullrequestreview-6139542128)
+reviewed `37cd6ce6c394de2bf9c0ac9a053b51f087a954b5` with 0 blockers, 0 concerns
+and 1 nit. The selection-smoke diagnostic overstated coverage of visual
+hyphens: source-based selection cannot detect generated Pango hyphens. Commit
+`74f494c` rewords it to assert exact Unicode source text, with formatting,
+debug rebuild and isolated native GTK smoke passing. The thread is resolved.
+No additional review was requested for this wording-only fix; one actual Grok
+review was used. All findings are addressed, with no deferred finding.
+The performance samples above retain implementation `c5a0c55` and its measured
+binary identity. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46738355282)
+passes at `74f494c`, including Linux native, core and required `complete`.
+D-029 approves the task closeout. No further review is requested for its
+state/documentation commit; that commit still requires passing CI before merge.

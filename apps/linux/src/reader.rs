@@ -326,6 +326,12 @@ impl Reader {
                 label.set_attributes(Some(&attrs));
             }
 
+            // WordChar can break unspaced text at every character. Avoid shaping
+            // an extra discretionary hyphen at each candidate break. Wrapping,
+            // source characters and native selection stay intact.
+            let attrs = label.attributes().unwrap_or_default();
+            attrs.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
+            label.set_attributes(Some(&attrs));
             label.set_visible(true);
             row_state.binding.set(Some((state.epoch, index)));
 
@@ -803,6 +809,29 @@ impl Reader {
             }
         }
         (rows.len(), visible, visible > 0 && faithful)
+    }
+
+    /// Development probe: current-epoch binding, viewport intersection and fidelity.
+    /// None means the fragment has no currently bound text label.
+    pub fn fragment_observation(&self, index: u32) -> Option<(bool, bool)> {
+        let state = self.state.borrow();
+        let plan = state.plan.as_ref()?;
+        let scrolled = state.scrolled.upgrade()?;
+        let (_, label) = state.observed().into_iter().find(|(i, _)| *i == index)?;
+        let visible = label.is_mapped()
+            && label.compute_bounds(&scrolled).is_some_and(|b| {
+                b.width() > 0.0
+                    && b.height() > 0.0
+                    && b.x() < scrolled.width() as f32
+                    && b.y() < scrolled.height() as f32
+                    && b.x() + b.width() > 0.0
+                    && b.y() + b.height() > 0.0
+            });
+        let faithful = plan
+            .fragments
+            .get(index as usize)
+            .is_some_and(|fragment| label.text() == fragment.text());
+        Some((visible, faithful))
     }
 
     pub fn row_count(&self) -> usize {

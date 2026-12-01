@@ -99,7 +99,7 @@ fn parse_doc(bytes: Vec<u8>) -> Result<CoreDocument, String> {
 pub fn run(args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         return Err(
-            "Usage: markdown-linux --measure <launch|window-launch|window-launch-trace|jump-frame|interaction|repeated=N|refresh=N> [document-path]"
+            "Usage: markdown-linux --measure <launch|window-launch|window-launch-trace|jump-frame|jump-verified|interaction|repeated=N|refresh=N> [document-path]"
                 .to_string(),
         );
     }
@@ -125,6 +125,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         run_window_launch(doc_path, false)
     } else if mode == "window-launch-trace" {
         run_window_launch(doc_path, true)
+    } else if mode == "jump-verified" {
+        run_jump_verified(doc_path)
     } else if mode == "jump-frame" {
         run_jump_frame(doc_path)
     } else {
@@ -624,9 +626,183 @@ fn run_jump_frame(doc_path: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
+// None/off-screen observations must precede activation. A bound mismatched row
+// is a hard failure; an unbound or not-yet-visible destination needs more frames.
+fn jump_destination_ready(observation: Option<(bool, bool)>) -> Result<bool, String> {
+    match observation {
+        Some((_, false)) => Err("jump-verified target text mismatches plan".into()),
+        Some((true, true)) => Ok(true),
+        _ => Ok(false),
+    }
+}
+
+struct VerifiedJumpRow {
+    ms: f64,
+    bound: usize,
+    visible: usize,
+    target: u32,
+    paragraph: u32,
+}
+
+fn distant_long_line(plan: &RenderPlan, target: u32) -> bool {
+    let paragraph = target as usize + 1;
+    target > 0
+        && plan
+            .fragments
+            .get(paragraph)
+            .is_some_and(|first| first.starts_block)
+        && plan
+            .fragments
+            .iter()
+            .skip(paragraph)
+            .enumerate()
+            .take_while(|(offset, fragment)| *offset == 0 || !fragment.starts_block)
+            .map(|(_, fragment)| fragment.text().chars().count())
+            .sum::<usize>()
+            >= 100_000
+}
+
+fn run_jump_verified(doc_path: Option<&Path>) -> Result<(), String> {
+    use std::{cell::RefCell, rc::Rc};
+    let path = doc_path.ok_or("document path required for jump-verified")?;
+    let canonical = std::fs::canonicalize(path).map_err(|e| format!("canonicalize: {e}"))?;
+    let app = gtk::Application::builder()
+        .application_id(crate::APP_ID)
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let outcome = Rc::new(RefCell::new(None::<Result<VerifiedJumpRow, String>>));
+    let result = outcome.clone();
+    app.connect_startup(crate::install_commands);
+    app.connect_activate(move |app| {
+        let win = crate::new_window(app);
+        crate::files::open_for_smoke(&win, &gtk::gio::File::for_path(&canonical));
+        let started = Instant::now();
+        let hook = Rc::new(std::cell::Cell::new(false));
+        let app_w = app.downgrade();
+        let win_w = win.downgrade();
+        let outcome = outcome.clone();
+        // This timer remains live after connecting after-paint, so absent paints
+        // and never-realized targets cannot strand the process indefinitely.
+        glib::timeout_add_local(std::time::Duration::from_millis(5), move || {
+            let Some(app) = app_w.upgrade() else { return glib::ControlFlow::Break; };
+            if outcome.borrow().is_some() {
+                app.quit();
+                return glib::ControlFlow::Break;
+            }
+            if started.elapsed() >= std::time::Duration::from_secs(15) {
+                *outcome.borrow_mut() = Some(Err("jump-verified timed out waiting for verified destination".into()));
+                app.quit();
+                return glib::ControlFlow::Break;
+            }
+            let Some(win) = win_w.upgrade() else { return glib::ControlFlow::Break; };
+            if !hook.get() && crate::files::source(&win).is_some()
+                && let Some(clock) = win.frame_clock()
+            {
+                hook.set(true);
+                let win_w = win.downgrade();
+                let outcome = outcome.clone();
+                let handler = Rc::new(RefCell::new(None));
+                let handler_ref = handler.clone();
+                let phase = Rc::new(RefCell::new(None));
+                let id = clock.connect_after_paint(move |clock| {
+                    let painted_at = Instant::now();
+                    let Some(win) = win_w.upgrade() else { return; };
+                    if outcome.borrow().is_some() {
+                        if let Some(id) = handler_ref.borrow_mut().take() { clock.disconnect(id); }
+                        return;
+                    }
+                    let check = (|| -> Result<Option<VerifiedJumpRow>, String> {
+                        if painted_at.duration_since(started) >= std::time::Duration::from_secs(15) {
+                            return Err("jump-verified timed out waiting for verified destination".into());
+                        }
+                        let reader = crate::files::reader(&win).ok_or("jump-verified missing reader")?;
+                        if let Some((jump_start, bound, visible, target, paragraph, selection)) = *phase.borrow() {
+                            let heading_ready = jump_destination_ready(reader.fragment_observation(target))?;
+                            let paragraph_ready = jump_destination_ready(reader.fragment_observation(paragraph))?;
+                            if !heading_ready || !paragraph_ready { return Ok(None); }
+                            if reader.selection() != selection { return Err("jump-verified selection changed".into()); }
+                            return Ok(Some(VerifiedJumpRow { ms: painted_at.duration_since(jump_start).as_secs_f64() * 1000.0,
+                                            bound, visible, target, paragraph }));
+                        }
+                        let (bound, visible, faithful) = reader.content_observation();
+                        if visible == 0 { return Ok(None); }
+                        verified_content_observation(Some((bound, visible, faithful)))?;
+                        let plan = reader.plan().ok_or("jump-verified missing plan")?;
+                        if plan.outline.len() < 2 { return Err("jump-verified requires two outline entries".into()); }
+                        let target = plan.outline.last().unwrap().fragment;
+                        let paragraph = target + 1;
+                        if !distant_long_line(&plan, target) {
+                            return Err("jump-verified missing distant long-line destination".into());
+                        }
+                        for index in [target, paragraph] {
+                            if jump_destination_ready(reader.fragment_observation(index))? {
+                                return Err("jump-verified destination was already visible; no off-screen movement".into());
+                            }
+                        }
+                        let selection = reader.selection();
+                        let jump_start = Instant::now();
+                        *phase.borrow_mut() = Some((jump_start, bound, visible, target, paragraph, selection));
+                        crate::files::activate_outline_for_smoke(&win, (plan.outline.len() - 1) as u32);
+                        Ok(None)
+                    })();
+                    match check {
+                        Ok(None) => win.queue_draw(),
+                        Ok(Some(row)) => *outcome.borrow_mut() = Some(Ok(row)),
+                        Err(error) => *outcome.borrow_mut() = Some(Err(error)),
+                    }
+                    if outcome.borrow().is_some()
+                        && let Some(id) = handler_ref.borrow_mut().take() { clock.disconnect(id); }
+                });
+                *handler.borrow_mut() = Some(id);
+                win.queue_draw();
+            }
+            glib::ControlFlow::Continue
+        });
+    });
+    app.run_with_args(&["markdown-linux"]);
+    let VerifiedJumpRow {
+        ms,
+        bound,
+        visible,
+        target,
+        paragraph,
+    } = result
+        .borrow_mut()
+        .take()
+        .ok_or("jump-verified exited without verified destination")??;
+    println!(
+        "{{\"mode\":\"jump-verified\",\"metric_kind\":\"verified_offscreen_long_line_frame_proxy\",\"d016_profile\":null,\"meets_target\":null,\"reference_jump_target_ms\":150,\"jump_verified_ms\":{ms:.6},\"initial_bound_text_rows\":{bound},\"initial_visible_text_rows\":{visible},\"initial_text_matches_plan\":true,\"target_fragment\":{target},\"long_line_fragment\":{paragraph},\"target_before_visible\":false,\"long_line_before_visible\":false,\"target_after_visible\":true,\"long_line_after_visible\":true,\"target_text_matches_plan\":true,\"long_line_text_matches_plan\":true,\"selection_preserved\":true,\"target_note\":\"Outline activation through GTK after-paint with mapped matching destination text; compositor presentation unverified. Derived fixture is not a D-016 profile.\"}}"
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod reporting_tests {
     use super::*;
+
+    #[test]
+    fn jump_recognizes_long_paragraph_across_capped_fragments() {
+        let source = format!(
+            "# Initial\n\nfirst\n\n## Distant\n\n{}\n",
+            "y".repeat(131_071)
+        );
+        let document = parse_doc(source.into_bytes()).unwrap();
+        let plan = RenderPlan::build(&document, || false).unwrap();
+        let target = plan.outline.last().unwrap().fragment;
+        assert!(plan.fragments[target as usize + 1].text().len() < 100_000);
+        assert!(distant_long_line(&plan, target));
+        assert!(!distant_long_line(&plan, 0));
+        assert!(!distant_long_line(&plan, plan.fragments.len() as u32));
+    }
+
+    #[test]
+    fn jump_waits_for_mapped_faithful_target_and_rejects_mismatch() {
+        assert!(!jump_destination_ready(None).unwrap());
+        assert!(!jump_destination_ready(Some((false, true))).unwrap());
+        assert!(jump_destination_ready(Some((true, true))).unwrap());
+        assert!(jump_destination_ready(Some((true, false))).is_err());
+        assert!(jump_destination_ready(Some((false, false))).is_err());
+    }
 
     #[test]
     fn trace_rejects_missing_empty_or_mismatched_content() {
