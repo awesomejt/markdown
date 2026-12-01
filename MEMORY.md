@@ -21,9 +21,10 @@ read.
   anchor index), LNX-003H (owner manual, Orca, CAP-14 checklist) and
   LNX-003I (residual disposition) before LNX-003. LNX-003G adds
   `measure.py --cold` (no root, `posix_fadvise` eviction of the app's file
-  set, per-run major faults and block reads): prose 1 MiB and long lines are
-  within 700 ms; prose 5 MiB 770.67 ms median misses, mainly from warm core
-  and plan cost. See
+  set widened with siblings and GTK/GLib/GPU cache directories, per-run major
+  faults and block reads): prose 1 MiB and long lines are within 700 ms;
+  prose 5 MiB 791.77 ms median misses, mainly from warm core and plan cost.
+  One unexplained 1,318 ms first-eviction sample is kept for LNX-003I. See
   [Linux release evidence](docs/Linux-Release-Evidence.md) and the
   [Linux investigation](docs/Linux-Launch-Investigation.md).
 

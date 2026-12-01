@@ -27,6 +27,16 @@ PROFILES = ["prose-1mib", "prose-5mib", "long-lines-1mib"]
 # D-016 initial targets, in milliseconds.
 WARM_LAUNCH, COLD_LAUNCH, JUMP = 400, 700, 150
 
+# Places GTK, GLib, fontconfig and GPU drivers may read and close at startup,
+# too briefly for the /proc poll to see. --cold evicts them all.
+SHARED_DATA_DIRS = ("glib-2.0/schemas", "icons", "mime", "X11/xkb", "themes", "gtk-4.0", "fontconfig")
+USER_CACHE_DIRS = ("fontconfig", "gtk-4.0", "mesa_shader_cache", "mesa_shader_cache_db", "nvidia")
+SYSTEM_DIRS = ("/etc/fonts", "/var/cache/fontconfig", "/usr/lib/gio/modules", "/usr/lib/gtk-4.0",
+               "/usr/lib/gdk-pixbuf-2.0", "/usr/lib64/gio/modules", "/usr/lib64/gtk-4.0",
+               "/usr/lib64/gdk-pixbuf-2.0")
+MAX_EVICTION_FILES = 250_000
+INVENTORY_TIMEOUT_S = 120
+
 
 def app_binary(configuration: str) -> Path:
     path = REPO_ROOT / "build" / "linux" / "target" / configuration.lower() / "markdown-linux"
@@ -92,7 +102,12 @@ def inventory_files(binary: Path, mode: str, doc: Path, passes: int = 3) -> list
         process = subprocess.Popen([str(binary), "--measure", mode, str(doc)],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         proc = Path("/proc") / str(process.pid)
+        deadline = time.monotonic() + INVENTORY_TIMEOUT_S
         while process.poll() is None:
+            if time.monotonic() > deadline:
+                process.kill()
+                process.wait()
+                raise SystemExit(f"inventory launch did not exit within {INVENTORY_TIMEOUT_S} s")
             try:
                 for line in (proc / "maps").read_text().splitlines():
                     fields = line.split(None, 5)
@@ -107,6 +122,40 @@ def inventory_files(binary: Path, mode: str, doc: Path, passes: int = 3) -> list
         if process.returncode != 0:
             raise SystemExit(f"inventory launch failed with exit status {process.returncode}")
     return regular_files(seen | {str(binary.resolve()), str(doc.resolve())})
+
+
+def eviction_set(observed: list[Path]) -> list[Path]:
+    """Widen the observed files to cover reads the poll can miss.
+
+    Adds every regular file beside an observed file, and everything under the
+    data, cache and module directories GTK, GLib, fontconfig and GPU drivers
+    read at startup. Evicting more than the launch needs only makes the cold
+    result harsher.
+    """
+    names = {str(path) for path in observed}
+    for parent in {path.parent for path in observed}:
+        with contextlib.suppress(OSError):
+            names.update(entry.path for entry in os.scandir(parent))
+    home = Path.home()
+    data_dirs = [Path(d) for d in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if d]
+    data_dirs.append(Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share"))
+    cache_home = Path(os.environ.get("XDG_CACHE_HOME") or home / ".cache")
+    roots = [*(d / sub for d in data_dirs for sub in SHARED_DATA_DIRS),
+             *(cache_home / sub for sub in USER_CACHE_DIRS), *map(Path, SYSTEM_DIRS)]
+    for root in roots:
+        for directory, _, filenames in os.walk(root):
+            names.update(os.path.join(directory, name) for name in filenames)
+            if len(names) > MAX_EVICTION_FILES:
+                raise SystemExit(f"eviction set exceeds {MAX_EVICTION_FILES} files")
+    return regular_files(names)
+
+
+def total_bytes(files: list[Path]) -> int:
+    size = 0
+    for path in files:
+        with contextlib.suppress(OSError):
+            size += path.stat().st_size
+    return size
 
 
 def regular_files(paths) -> list[Path]:
@@ -310,7 +359,8 @@ def main():
                 prepare_relaunch(binary, doc)
             if args.cold:
                 # The inventory launches also warm everything; each run evicts first.
-                files = inventory_files(binary, args.mode, doc)
+                observed = inventory_files(binary, args.mode, doc)
+                files = eviction_set(observed)
             else:
                 _ = run_measure_usage(binary, args.mode, doc)
             rows, evictions = [], []
@@ -348,9 +398,13 @@ def main():
             }
             if args.cold:
                 out["cache_treatment"] = {
-                    "method": "posix_fadvise(POSIX_FADV_DONTNEED) on the inventoried file set before each run",
-                    "inventoried_files": len(files),
-                    "inventoried_bytes": sum(path.stat().st_size for path in files),
+                    "method": ("posix_fadvise(POSIX_FADV_DONTNEED) before each run on the files launches "
+                               "were seen to map or hold open, their sibling files, and GTK/GLib/"
+                               "fontconfig/GPU data, cache and module directories"),
+                    "observed_files": len(observed),
+                    "observed_bytes": total_bytes(observed),
+                    "evicted_set_files": len(files),
+                    "evicted_set_bytes": total_bytes(files),
                     "per_run": evictions,
                 }
             if relaunch:

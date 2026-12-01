@@ -277,7 +277,8 @@ class ColdLaunchTests(unittest.TestCase):
                                      "--runs", str(len(values))]),
                   patch.object(measure, "app_binary", return_value=files[0]),
                   patch.object(measure, "profile_path", return_value=files[1]),
-                  patch.object(measure, "inventory_files", return_value=files) as inventory,
+                  patch.object(measure, "inventory_files", return_value=files[:1]) as inventory,
+                  patch.object(measure, "eviction_set", return_value=files),
                   patch.object(measure, "evict_files", side_effect=evict),
                   patch.object(measure, "run_measure_usage", side_effect=run),
                   patch.object(measure, "run_measure") as plain,
@@ -301,7 +302,8 @@ class ColdLaunchTests(unittest.TestCase):
                 self.assertEqual(report["major_faults"], [300, 301, 302, 303, 304])
                 self.assertEqual(report["block_input_ops"], [0] * 5)
                 treatment = report["cache_treatment"]
-                self.assertEqual((treatment["inventoried_files"], treatment["inventoried_bytes"]), (2, 6))
+                self.assertEqual((treatment["observed_files"], treatment["observed_bytes"]), (1, 3))
+                self.assertEqual((treatment["evicted_set_files"], treatment["evicted_set_bytes"]), (2, 6))
                 self.assertEqual(len(treatment["per_run"]), 5)
                 self.assertIn("not a system-wide cold cache", report["target_note"])
                 self.assertNotIn("Warm", report["target_note"])
@@ -330,6 +332,35 @@ class ColdLaunchTests(unittest.TestCase):
             names = [str(regular), str(regular), directory, "/dev/null", "relative/lib.so",
                      f"{regular} (deleted)", str(measure.Path(directory) / "missing"), "anon_inode:[x]"]
             self.assertEqual(measure.regular_files(names), [regular])
+
+    def test_eviction_set_adds_siblings_and_startup_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = measure.Path(directory)
+            for name in ("lib/used.so", "lib/sibling.so", "lib/nested/skip.so",
+                         "share/icons/hicolor/index.theme", "share/glib-2.0/schemas/gschemas.compiled",
+                         "share/unrelated/file", "cache/nvidia/GLCache/x.bin", "cache/other/y"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(b"x")
+            environment = {"XDG_DATA_DIRS": str(root / "share"), "XDG_DATA_HOME": str(root / "home"),
+                           "XDG_CACHE_HOME": str(root / "cache")}
+            with (patch.dict(measure.os.environ, environment),
+                  patch.object(measure, "SYSTEM_DIRS", ())):
+                files = measure.eviction_set([root / "lib/used.so"])
+            self.assertEqual({str(path.relative_to(root)) for path in files},
+                             {"lib/used.so", "lib/sibling.so", "share/icons/hicolor/index.theme",
+                              "share/glib-2.0/schemas/gschemas.compiled", "cache/nvidia/GLCache/x.bin"})
+            self.assertEqual(measure.total_bytes([*files, root / "missing"]), 5)
+
+    def test_inventory_launch_that_hangs_is_killed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = measure.Path(directory) / "hanging-app"
+            script.write_text("#!/bin/sh\nexec sleep 30\n")
+            script.chmod(0o755)
+            started = measure.time.monotonic()
+            with (patch.object(measure, "INVENTORY_TIMEOUT_S", 0.2),
+                  self.assertRaisesRegex(SystemExit, "did not exit")):
+                measure.inventory_files(script, "window-launch", script, passes=1)
+            self.assertLess(measure.time.monotonic() - started, 10)
 
     def test_evict_files_counts_bytes_and_failures(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -847,11 +847,16 @@ python3 apps/linux/tools/measure.py window-launch-trace --configuration release 
 `--cold` works with `window-launch` and `window-launch-trace` and needs no
 root. It first runs three warm launches and polls `/proc/<pid>/maps` and
 `/proc/<pid>/fd` every 2 ms to collect the regular files the app maps or holds
-open, plus the executable and fixture. Before each measured run it applies
-`posix_fadvise(POSIX_FADV_DONTNEED)` to that set; no warm-up precedes the
-series. Pages that other processes map, such as glibc or fonts the desktop
-uses, stay resident, so this is an application-cold launch, not a system-wide
-cold cache. Short-lived reads between polls can be missed.
+open, plus the executable and fixture. Because the poll misses files a launch
+reads and closes quickly, it widens that set with every regular file beside
+an observed file and everything under the GTK, GLib, icon, MIME, XKB, theme
+and fontconfig data directories, the user's fontconfig, GTK, Mesa and NVIDIA
+caches, and the GIO, GTK and gdk-pixbuf module directories. Before each
+measured run it applies `posix_fadvise(POSIX_FADV_DONTNEED)` to the widened
+set; no warm-up precedes the series. Pages that other processes map, such as
+glibc or fonts the desktop uses, stay resident, so this is an
+application-cold launch, not a system-wide cold cache. An inventory launch
+that does not exit within 120 s is killed and fails the series.
 
 Every window launch row, warm or cold, reports the child's own
 `major_faults` and `block_input_ops` (512-byte units) from `wait4`, which show
