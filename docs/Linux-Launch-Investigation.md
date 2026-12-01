@@ -650,3 +650,112 @@ clear now retries on idle instead of skipping, and the save runs after it.
 `python3 apps/linux/tools/check.py` passed again in both configurations. Under
 D-029 this review approves the merge. No further review is requested for this
 nit-only fix; two of three reviews were used.
+
+## LNX-003F relaunch anchor index off the GTK thread
+
+Measured 2026-12-01 on the same Ryzen 9 5950X / CachyOS KDE Wayland host with
+kernel 7.3.6-3-cachyos, GTK 4.24.2 and pinned Rust 1.99.1. No shared core,
+model, plan or D-016 target changed. Both binaries link the same release core
+(`95c95c95e835d2382d8355466ee3212f431d2446726356de7d567e5005303614`), and the
+5 MiB prose fixture remains
+`43086da373aa098b0a03817236f52c82d7b5383d7564ee41098e75c58246c715`.
+The control is the probe-only commit `b53edf7` (executable
+`97b9d8c08e8c45b08a3dbc0c13b261632fab665c1eaddd1a7ca185a33188d89f`); the
+candidate adds the loader change (executable
+`072abcac033721ae8c37d425482b0d7eeea01939af0397e26a19d3b3a22def9a`).
+
+### Relaunch probe
+
+`--measure relaunch-prepare` saves a top line in the middle of the document
+(fragment 60681 of 121362) and a one-fragment selection. Then
+`window-relaunch[-trace]` restores them through `open_restored_state`, the
+real relaunch path. At the first after-paint, after its timestamp, the probe
+checks the top visible fragment and the exact selection against the saved
+anchors. `measure.py window-relaunch[-trace]` wraps both steps; see the
+[Linux README](../apps/linux/README.md#lnx-003f-relaunch-with-a-saved-position).
+
+The control confirms the LNX-003E inspection: the synchronous restore inside
+`load_ui_finished` takes about 150 ms on the GTK thread before the first
+frame, against 0.06 ms for a plain launch.
+
+### Bounded change
+
+When a load will restore a saved position, the loader builds the snapshot's
+anchor index on a scoped thread while the worker builds the render plan. It
+delivers the document only after both finish. These loads are an open with a
+restored position (relaunch) and a reload or external refresh of a shown
+document. The GTK thread then installs the document and restores the top line
+and selection, as before, before the first frame, so nothing jumps after the
+frame. Anchor resolution reuses the index. The index is a `OnceLock` on an
+immutable snapshot, so the concurrent build is safe. Plain opens do not start
+it, and the load-time restoration save still builds it after the frame
+(LNX-003E). Loader tests cover which loads request the index and that the plan
+and later anchors are unaffected.
+
+### Five-run before/after comparison
+
+Warm each binary and mode once, then run five pairs, alternating the order
+within each pair. Restoration goes to a scratch `MARKDOWN_RESTORATION_PATH`.
+No cache eviction or outlier removal. Cells are min / median / max in ms.
+
+| Spawn to after-paint | Control | Candidate |
+| --- | --- | --- |
+| `window-relaunch` | 775.13 / 777.34 / 791.62 | 715.68 / 729.45 / 757.18 |
+| `window-relaunch-trace` | 780.24 / 785.97 / 801.56 | 719.03 / 735.55 / 746.38 |
+| `window-launch` (no restore) | 628.00 / 637.36 / 648.13 | 632.31 / 637.72 / 643.69 |
+
+Untraced relaunch runs in pair order: control 785.71, 775.13, 777.34, 791.62,
+776.31 ms; candidate 729.45, 726.16, 757.18, 736.40, 715.68 ms. The plain
+launch row is a second series. The first gave medians of 628.26 and 641.99 ms,
+but traced plain launches in that series were level (627.83 / 626.16 ms). The
+plain-launch code path is unchanged, so the rerun treats the gap as noise.
+
+| Relaunch trace interval | Control | Candidate |
+| --- | --- | --- |
+| `core_callback` | 296.08 / 301.17 / 313.60 | 292.29 / 295.91 / 305.81 |
+| `plan_finished` | 65.41 / 65.87 / 67.93 | 135.72 / 136.73 / 142.32 |
+| `ui_polled` | 3.66 / 5.15 / 15.55 | 1.09 / 4.68 / 15.16 |
+| `reader_install_finished` | 17.90 / 18.95 / 20.09 | 18.99 / 19.79 / 20.70 |
+| `load_ui_finished` | 148.11 / 149.89 / 153.73 | 22.55 / 24.63 / 25.09 |
+| `after_paint` | 26.12 / 26.43 / 27.14 | 25.78 / 26.66 / 28.22 |
+
+Every run in both builds showed fragment 60681 at the top with the saved
+selection, and every traced run had 205 bound and 17 visible text rows
+matching their plan fragments. The GTK-thread restore fell by about 125 ms. The
+worker now waits for the index build, which takes longer than the plan, so the
+net relaunch gain is about 48 ms at the untraced median.
+
+### Remaining relaunch cost
+
+Temporary, uncommitted timers in `Reader::restore_position` over three
+candidate relaunches split the remaining ~24 ms. Resolving each warm anchor in
+the core took 2.3–3.5 ms (three anchors), and the host's
+`RenderPlan::position_at_source_offset` took 3.6–4.4 ms per call. That
+function scans every fragment and run, and it ran three times. Scrolling took
+about 2.2 ms and setting the selection 0.3 ms. Moving this work to the worker
+would not shorten the frame: it would run after the index build, still on the
+critical path. Possible follow-ups are an indexed position mapping on the
+host, and a cheaper or earlier anchor index, which is a shared core change and
+needs its own task. Relaunch at 5 MiB remains about 330 ms over the 400 ms
+D-016 target, and plain launch about 238 ms over. No target is waived;
+`meets_target` stays null. Cold, compositor and screen-reader evidence remain
+in LNX-003.
+
+The index build cannot be cancelled. A restoring load superseded while the
+index builds still occupies the shared core worker for at most one index build
+before its result is discarded. The worker is also busy about 70 ms longer for
+every restoring 5 MiB load, which can delay another window's parse by that
+much.
+
+### LNX-003F review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/109#pullrequestreview-6140812532)
+reviewed `2d6b3f836a9b354b70708825e9a2c5560e34358a` with 0 blockers,
+0 concerns and 1 nit. It found the concurrency sound (scoped join, spawn
+failure fallback, flag reset on both open paths). The nit is deferred to
+[TODO.md](../TODO.md#deferred-review-findings): reload and refresh treat a
+shown document as a pending restore, even when `save_position` saves nothing.
+That happens only for empty or near-empty documents. Under D-029 this review
+approves the merge; one of three reviews was used.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46753479424)
+passes, including Linux native and the required `complete` job.

@@ -809,6 +809,34 @@ caches are not evicted. Compare alternating traced/untraced launches on the
 same binary to assess trace sensitivity; do not subtract separately measured
 pipeline timings. See [Linux launch investigation](../../docs/Linux-Launch-Investigation.md).
 
+### LNX-003F relaunch with a saved position
+
+```sh
+python3 apps/linux/tools/measure.py window-relaunch --profile prose-5mib --runs 5
+python3 apps/linux/tools/measure.py window-relaunch-trace --profile prose-5mib --runs 5
+```
+
+`measure.py` first runs `--measure relaunch-prepare`, which saves a
+mid-document top line and a one-fragment selection. It writes them to
+`MARKDOWN_RESTORATION_PATH`, or to a temporary store when that is unset. Each
+`window-relaunch` process then restores that state through
+`open_restored_state`, the real relaunch path, and keeps later saves in memory,
+so every run restores the same place. At the first after-paint, after its
+timestamp, the probe resolves the saved anchors and checks that the top visible
+fragment is within two fragments of the saved top, as the relaunch check
+allows, and that the selection matches exactly. A sample that fails either
+check fails the series. The trace variant reports the same stages as
+`window-launch-trace`. The synchronous restore runs inside
+`load_ui_finished`.
+
+A load that will restore a saved position builds the snapshot's anchor index
+on a scoped worker thread while the render plan is built, and delivers the
+document only after both finish. That covers an open with a restored position
+and a reload or external refresh of a shown document. The GTK-thread restore
+then resolves anchors against a built index. Plain opens do not start the
+build. The load-time restoration save still builds it after the frame, as
+before.
+
 ## Long-line layout and verified navigation (LNX-003D)
 
 The native reader keeps WordChar wrapping and 512-byte fragments, and disables

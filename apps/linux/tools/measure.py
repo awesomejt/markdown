@@ -9,6 +9,7 @@ Build the app first (apps/linux/tools/check.py) and generate the performance fix
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import statistics
 import subprocess
@@ -66,16 +67,20 @@ def target_report(mode: str, profile: str, values: list[float]) -> dict:
     if profile not in PROFILES:
         raise ValueError(f"Unknown D-016 profile: {profile}")
     target = JUMP if mode == "jump-frame" else WARM_LAUNCH
+    relaunch = mode == "window-relaunch"
     notes = {
         "launch": "File read through core session and render-plan build; excludes process startup and presentation. No warm or cold launch verdict.",
         "window-launch": "Process spawn through GTK after-paint after source publication; content realization and compositor presentation unverified. Warm cache, not cold launch.",
         "jump-frame": "Last outline activation through GTK after-paint; target visibility and off-screen movement unverified.",
+        "window-relaunch": "Process spawn with a saved mid-document position through GTK after-paint; the restored top fragment and selection are checked at that paint. Compositor presentation unverified. Warm cache, not cold launch.",
     }
     if mode == "jump-frame" and profile == "long-lines-1mib":
         notes[mode] += " This fixture has one heading at byte zero; activation is not an off-screen jump."
-    comparable = mode == "window-launch" or (mode == "jump-frame" and profile != "long-lines-1mib")
+    comparable = mode in ("window-launch", "window-relaunch") or (mode == "jump-frame" and profile != "long-lines-1mib")
     return {
-        "metric_kind": {"launch": "in_process_pipeline", "window-launch": "warm_launch_frame_proxy", "jump-frame": "outline_activation_frame_proxy"}[mode],
+        "metric_kind": {"launch": "in_process_pipeline", "window-launch": "warm_launch_frame_proxy",
+                        "window-relaunch": "warm_relaunch_frame_proxy",
+                        "jump-frame": "outline_activation_frame_proxy"}[mode],
         "d016_profile": profile,
         "target_ms": target if mode != "launch" else None,
         "reference_warm_launch_target_ms": WARM_LAUNCH,
@@ -84,6 +89,19 @@ def target_report(mode: str, profile: str, values: list[float]) -> dict:
         "proxy_within_target": max(values) <= target if comparable else None,
         "target_note": notes[mode],
     }
+
+
+def prepare_relaunch(binary: Path, doc: Path) -> None:
+    """Save a mid-document position for window-relaunch runs.
+
+    Uses MARKDOWN_RESTORATION_PATH when set; otherwise a temporary store that
+    keeps the user's own restoration file untouched. The relaunch probe reads
+    it and keeps its own saves in memory, so every run restores the same place.
+    """
+    if "MARKDOWN_RESTORATION_PATH" not in os.environ:
+        store = Path(tempfile.mkdtemp(prefix="markdown-relaunch-")) / "restoration.json"
+        os.environ["MARKDOWN_RESTORATION_PATH"] = str(store)
+    run_measure(binary, "relaunch-prepare", doc)
 
 
 def verified_jump_sample(row: dict) -> None:
@@ -137,7 +155,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "mode",
-        choices=["launch", "window-launch", "window-launch-trace", "jump-frame", "jump-verified", "repeated", "interaction", "refresh"],
+        choices=["launch", "window-launch", "window-launch-trace", "window-relaunch",
+                 "window-relaunch-trace", "jump-frame", "jump-verified", "repeated", "interaction", "refresh"],
     )
     parser.add_argument("--configuration", choices=["debug", "release", "Debug", "Release"], default="release")
     parser.add_argument("--profile", action="append", choices=PROFILES)
@@ -178,14 +197,21 @@ def main():
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }
             print(json.dumps(out, indent=2))
-        elif args.mode in ("window-launch", "window-launch-trace"):
+        elif args.mode in ("window-launch", "window-launch-trace",
+                           "window-relaunch", "window-relaunch-trace"):
+            relaunch = args.mode.startswith("window-relaunch")
+            traced = args.mode.endswith("-trace")
+            if relaunch:
+                prepare_relaunch(binary, doc)
             _ = run_measure(binary, args.mode, doc)
             rows = []
             for _ in range(args.runs):
                 t0 = time.clock_gettime(time.CLOCK_MONOTONIC)
                 r = run_measure(binary, args.mode, doc)
                 r["spawn_to_after_paint_ms"] = (r["after_paint_monotonic_s"] - t0) * 1000.0
-                if args.mode == "window-launch-trace":
+                if relaunch and r.get("restored_selection_matches") is not True:
+                    raise SystemExit(f"{args.mode} first paint did not show the saved position")
+                if traced:
                     # Rust milestones start inside the probe, after runtime/ABI startup.
                     # Add the external prefix to partition the full spawn-to-callback interval.
                     if not (r.get("visible_text_matches_plan") is True
@@ -202,10 +228,14 @@ def main():
                 "configuration": args.configuration,
                 "runs": args.runs,
                 "spawn_to_after_paint_ms": spread(frame_times),
-                **target_report("window-launch", name, frame_times),
+                **target_report("window-relaunch" if relaunch else "window-launch", name, frame_times),
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }
-            if args.mode == "window-launch-trace":
+            if relaunch:
+                out["restored_positions"] = [{key: r[key] for key in (
+                    "restored_top_fragment", "saved_top_fragment", "restored_selection_matches")}
+                                             for r in rows]
+            if traced:
                 out["target_note"] = (
                     "Warm process spawn through GTK after-paint; mapped viewport text is checked "
                     "after the timestamp. See per-run observations. Compositor presentation "

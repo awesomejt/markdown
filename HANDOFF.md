@@ -1,5 +1,59 @@
 # Agent Session and Platform Handoff
 
+## LNX-003F closeout (PR #109)
+
+Updated: 2026-12-01 (America/Denver). LNX-003F is closed under D-029.
+[PR #109](https://github.com/awesomejt/markdown/pull/109) adds a relaunch
+probe (`relaunch-prepare`, `window-relaunch[-trace]`, `measure.py
+window-relaunch[-trace]`). It also builds the anchor index on a scoped worker
+thread, alongside the render plan, for loads that restore a saved position.
+Grok [review 1](https://github.com/awesomejt/markdown/pull/109#pullrequestreview-6140812532)
+at `2d6b3f8` has 0 blockers, 0 concerns and 1 nit, which is deferred to
+TODO.md. One of three reviews was used.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46753479424)
+passes. No live pass remains; closeout-head CI gates the merge.
+
+Five counterbalanced pairs at 5 MiB: relaunch median 777.34 → 729.45 ms. The
+GTK-thread restore went from 149.89 to 24.63 ms; `plan_finished` went from
+65.87 to 136.73 ms while it waits for the index. Plain launch is unchanged
+(637.36 / 637.72 ms). Every run restored the saved top fragment and selection
+at first paint. D-016 is not waived. See
+[evidence](docs/Linux-Launch-Investigation.md#lnx-003f-relaunch-anchor-index-off-the-gtk-thread).
+
+LNX-003B–F are complete, so the **LNX-003** aggregate is the only remaining
+Linux task. Its description requires splitting into focused phases before
+implementation, as MAC-003 was split (PR #103). The remaining gaps are:
+
+- cold launch evidence;
+- manual, compositor and screen-reader release checks;
+- residual D-016 disposition. The largest contributors are shared core work:
+  `core_callback` (~295 ms) and the lazy anchor index (~137 ms on relaunch).
+
+A docs/state split is valid Linux work; the cold and manual phases may need
+owner actions (cache eviction with `sudo`, manual checks).
+
+### Next-task prompt
+
+Read repository instructions, MEMORY.md, HANDOFF.md, Git status and authoritative
+`python3 tools/project_state.py --file project.yaml inspect`. Confirm the
+LNX-003F PR merged and `develop` is current and clean; recover stale state
+first. On Linux, split the LNX-003 aggregate into focused phases (cold launch,
+manual/compositor/accessibility checks, residual D-016 disposition, and any
+shared-core follow-up as a separate CORE task), mirroring the MAC-003 split.
+Then execute the first dependency-ready Linux phase that needs no owner
+action. Follow the pass lifecycle and native validation; validate before
+creating a PR. Wait for Grok across all review channels, including reviews
+posted by the owner with the confirmed Grok heading. Address findings, and
+request another review only for significant fixes, within the three-review
+cap. After approval and passing CI, record one closeout commit, wait for its
+CI, merge into `develop`, delete task branches and return to clean current
+`develop`. Report when no valid Linux tasks remain and a platform switch is
+needed. Do not merge `main` or waive unproven budgets.
+
+On this Linux host, use `RUSTUP_HOME=$PWD/build/lnx003a-rustup`,
+`CARGO_HOME=$PWD/build/lnx003a-cargo`, and prepend
+`$PWD/build/lnx003a-cargo/bin` to `PATH` for pinned Rust 1.99.1.
+
 ## LNX-003E closeout (PR #108)
 
 Updated: 2026-12-01 (America/Denver). LNX-003E is closed under D-029.

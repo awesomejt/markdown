@@ -10,6 +10,20 @@ Where a status line below conflicts with those files, they win.
 
 ## MEMORY.md phase status history
 
+- Superseded 2026-12-01 by LNX-003F: LNX-003E (PR #108, closed under D-029) removes the 5 MiB restoration capture from the Linux
+  pre-frame path. Profiling put ~97% of that 130 ms in the first `anchor_at`,
+  which lazily builds the shared core's block index. The load-time save now
+  waits for a blocking-pool thread to build the index, then saves on the GTK
+  thread only for the latest document (0.17–0.30 ms after the frame).
+  Per-window pending markers stop one window's save from building another
+  window's index on the GTK thread.
+  Counterbalanced untraced launch median: 763.64 → 636.21 ms; still ~236 ms
+  over D-016 400 ms, which is not waived. The shared core pipeline
+  (`core_callback`, ~295 ms) is the largest remaining interval. Next on Linux:
+  **LNX-003F**, the same index build during relaunch anchor resolution
+  (code-inspected, unmeasured). Cold, manual and compositor evidence remain in
+  LNX-003. See [Linux investigation](../docs/Linux-Launch-Investigation.md).
+
 From MEMORY.md "Current posture", newest first, as it stood before DOC-001.
 
 - Status 2026-10-28 (latest, PR #16): Codex and Grok reviewed the shared

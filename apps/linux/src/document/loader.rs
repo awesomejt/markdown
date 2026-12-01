@@ -131,6 +131,8 @@ struct Job {
     sender: mpsc::Sender<Completion>,
     copy_unchanged: bool,
     is_refresh: bool,
+    /// Build the snapshot's anchor index before delivery (LNX-003F).
+    warm_anchor_index: bool,
 }
 struct Dispatcher {
     queue: Mutex<VecDeque<Job>>,
@@ -214,6 +216,7 @@ fn process_with(
         let sender = job.sender.clone();
         let serial = job.serial;
         let is_refresh = job.is_refresh;
+        let warm_anchor_index = job.warm_anchor_index;
         let resources = job.capability.resources();
         // parse consumes its input even on Busy. Only this dispatcher clones a
         // bounded original for submission; no prepared-buffer queue exists.
@@ -234,13 +237,20 @@ fn process_with(
                     });
                     let loader = |path: &str, limit: usize| resources.read_image(path, limit);
                     let Some(prepared) = prepare_result(mapped, &cancel, |document| {
-                        RenderPlan::build_with_resources(
-                            document,
-                            || cancel.is_cancelled(),
-                            crate::render::PLAN_BUDGET,
-                            Some(&loader),
-                            resources.budget().clone(),
-                        )
+                        let build = || {
+                            RenderPlan::build_with_resources(
+                                document,
+                                || cancel.is_cancelled(),
+                                crate::render::PLAN_BUDGET,
+                                Some(&loader),
+                                resources.budget().clone(),
+                            )
+                        };
+                        if warm_anchor_index {
+                            with_anchor_index(document, build)
+                        } else {
+                            build()
+                        }
                     }) else {
                         return;
                     };
@@ -270,6 +280,29 @@ fn process_with(
     }
 }
 
+/// Run `build` while another thread builds the document's anchor index, and
+/// return once both finish. The first anchor request on a snapshot builds that
+/// index (about 125 ms for 5 MiB prose); restoring a saved position resolves
+/// anchors on the GTK thread right after install, before the first frame. The
+/// index is a `OnceLock` on an immutable snapshot, so a concurrent build is
+/// safe, and later anchor calls on any thread reuse it (LNX-003F).
+fn with_anchor_index<T>(document: &CoreDocument, build: impl FnOnce() -> T) -> T {
+    std::thread::scope(|scope| {
+        let index = std::thread::Builder::new()
+            .name("markdown-anchor-index".into())
+            .spawn_scoped(scope, || {
+                // Success or NoBlocks leaves the index built; other errors
+                // recur in the caller's own anchor request, which handles them.
+                let _ = document.anchor_at(0);
+            });
+        let built = build();
+        if let Ok(index) = index {
+            let _ = index.join();
+        }
+        built
+    })
+}
+
 /// Owned by one GTK window. Its serial covers reads, admission and callbacks,
 /// including results already queued before replacement. No GTK objects cross threads.
 pub struct DocumentLoader {
@@ -283,6 +316,10 @@ pub struct DocumentLoader {
     receiver: mpsc::Receiver<Completion>,
     pub document: Option<Arc<CoreDocument>>,
     pub plan: Option<Arc<RenderPlan>>,
+    /// Set only inside `open_restoring`; see `enqueue_mode`.
+    restoring: bool,
+    #[cfg(test)]
+    warmed_last: Option<bool>,
 }
 impl DocumentLoader {
     pub fn new() -> Self {
@@ -299,6 +336,9 @@ impl DocumentLoader {
             receiver,
             document: None,
             plan: None,
+            restoring: false,
+            #[cfg(test)]
+            warmed_last: None,
         }
     }
     pub fn has_file(&self) -> bool {
@@ -340,6 +380,18 @@ impl DocumentLoader {
     }
     pub fn open(&mut self, capability: DocumentCapability) -> Result<(), DocumentError> {
         self.open_with(capability, CoreSession::new)
+    }
+    /// Open a document whose caller will restore a saved reading position
+    /// once it installs, so the worker also prepares the anchor index.
+    pub fn open_restoring(
+        &mut self,
+        capability: DocumentCapability,
+        restoring: bool,
+    ) -> Result<(), DocumentError> {
+        self.restoring = restoring;
+        let opened = self.open(capability);
+        self.restoring = false;
+        opened
     }
     fn open_with(
         &mut self,
@@ -456,6 +508,14 @@ impl DocumentLoader {
         };
         let cancel = Arc::new(Cancellation::default());
         self.cancel = Some(cancel.clone());
+        // An open restores only when its caller says so. Reload and external
+        // refresh keep the shown document while they run, and the window saves
+        // its position from it to restore on the replacement.
+        let warm_anchor_index = self.restoring || self.document.is_some();
+        #[cfg(test)]
+        {
+            self.warmed_last = Some(warm_anchor_index);
+        }
         let worker = dispatcher();
         lock(&worker.queue).push_back(Job {
             owner: self.owner,
@@ -466,6 +526,7 @@ impl DocumentLoader {
             sender: self.sender.clone(),
             copy_unchanged,
             is_refresh,
+            warm_anchor_index,
         });
         worker.wake.notify_one();
     }
@@ -711,6 +772,50 @@ mod tests {
         loader.close();
     }
     #[test]
+    fn only_restoring_loads_prepare_the_anchor_index() {
+        let _guard = lock(&TEST_LOCK);
+        let fixture = Fixture::new();
+        let mut loader = DocumentLoader::new();
+        loader
+            .open(fixture.file("plain", b"# Plain\n\nText."))
+            .unwrap();
+        assert_eq!(loader.warmed_last.take(), Some(false));
+        loaded(&mut loader);
+        // A fresh open drops the shown document, so only the caller can ask.
+        loader
+            .open_restoring(fixture.file("restored", b"# Restored\n\nText."), true)
+            .unwrap();
+        assert_eq!(loader.warmed_last.take(), Some(true));
+        assert!(!loader.restoring);
+        loaded(&mut loader);
+        // Reload restores the position saved from the document still shown.
+        loader.reload();
+        assert_eq!(loader.warmed_last.take(), Some(true));
+        loaded(&mut loader);
+        loader
+            .open_restoring(fixture.file("unrestored", b"# Other"), false)
+            .unwrap();
+        assert_eq!(loader.warmed_last.take(), Some(false));
+        loaded(&mut loader);
+        loader.close();
+    }
+    #[test]
+    fn anchor_index_build_returns_the_plan_and_serves_later_anchors() {
+        let _guard = lock(&TEST_LOCK);
+        let session = CoreSession::new("anchor-index").unwrap();
+        let document = session
+            .parse_blocking(b"# One\n\nAlpha.\n\n# Two\n\nBeta.".to_vec(), None, true)
+            .unwrap()
+            .document
+            .unwrap();
+        let plan = with_anchor_index(&document, || RenderPlan::build(&document, || false));
+        assert!(!plan.unwrap().fragments.is_empty());
+        let anchor = document.anchor_at(16).unwrap();
+        let resolved = document.resolve_anchor(&anchor).unwrap().unwrap();
+        assert!(resolved.source_offset <= 16);
+        session.close().unwrap();
+    }
+    #[test]
     fn stale_errors_and_already_queued_results_are_silent() {
         let _guard = lock(&TEST_LOCK);
         let fixture = Fixture::new();
@@ -767,6 +872,7 @@ mod tests {
                 sender: loader.sender.clone(),
                 copy_unchanged: true,
                 is_refresh: false,
+                warm_anchor_index: false,
             };
             let (started, entered) = mpsc::channel();
             let (resume, barrier) = mpsc::channel();
