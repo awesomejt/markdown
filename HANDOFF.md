@@ -1,10 +1,16 @@
 # Agent Session and Platform Handoff
 
-## LNX-003E restoration capture (review in progress)
+## LNX-003E closeout (PR #108)
 
-Updated: 2026-12-01 (America/Denver). Branch
-`feat/lnx-003e-restoration-capture`; implementation `c443db6`. Pass
-`c1b49342-201d-4121-9f09-27b710ca5707` is active for LNX-003E.
+Updated: 2026-12-01 (America/Denver). LNX-003E is closed under D-029.
+[PR #108](https://github.com/awesomejt/markdown/pull/108) was measured at
+implementation `c443db6`. Grok [review 1](https://github.com/awesomejt/markdown/pull/108#pullrequestreview-6140337256)
+raised 2 concerns and 1 nit, all fixed at `83d2531`: multi-window index builds
+and timing-dependent trace validation. Grok [review 2](https://github.com/awesomejt/markdown/pull/108#pullrequestreview-6140407326)
+has 0 blockers and 0 concerns; its nit is fixed at `5cc8816`. Two of three
+reviews were used. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46748717649)
+passes, including Linux native and required `complete`. No live pass remains;
+closeout-head CI gates the merge into `develop`.
 
 Profiling attributes about 97% of the LNX-003C 130 ms pre-frame restoration
 capture to the first `anchor_at` on a fresh snapshot. That call lazily builds
