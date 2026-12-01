@@ -290,3 +290,30 @@ for pair in range(5):
             stages["spawn_to_probe"] = total - sum(stages.values())
         print(mode, total, stages)  # timings only
 ```
+
+### LNX-003C review fixes and revalidation
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/106#pullrequestreview-6138780197)
+at `a60836c` raised one concern and one nit. Both are fixed at
+`81d7fa2`: Rust rejects a missing/empty/mismatched viewport observation before
+successful output; Python also rejects the entire run before reporting any
+spread if a sample fails verification. No failed sample is silently discarded.
+The external `spawn_to_probe` prefix is now first in each sample and summary.
+These changes occur after the callback timestamp; the preceding attribution
+remains evidence at its stated source, rather than being relabeled as a new build.
+
+Revalidation on the same host passed `python3 apps/linux/tools/test_measure.py`
+(five tests, including bad-final-sample rejection and chronological stage order),
+`python3 apps/linux/tools/check.py` (27 host, 2 reporting, 20 rendering and
+20 consumer tests per configuration, plus native/artifact checks), and
+`python3 tools/check.py common`. After the development release rebuild,
+`python3 apps/linux/tools/measure.py window-launch-trace --profile prose-5mib --runs 5`
+passed complete-stage, content and stage-total assertions. Final source
+`81d7fa2` executable SHA-256:
+`f1fa591eaddc61e1023fadb8e190decb91d0d6b16e5e7eaf5f0e6e2cca7860d3`;
+the linked core and fixture hashes above are unchanged. Its frame spread is
+741.54 / 761.81 / 794.24 ms; position capture is 129.06 / 130.26 / 131.24 ms.
+All five runs retain 205 bound / 17 visible matching rows. These further
+samples illustrate host variability and do not establish a speed improvement
+or presentation compliance. Review 2 is requested for the significant failure
+behavior change; no review is requested for the stage-order nit alone.
