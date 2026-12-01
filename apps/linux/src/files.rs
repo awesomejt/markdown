@@ -549,7 +549,10 @@ impl WindowDocument {
         } else {
             DocumentCapability::from_local_file(path)
         };
-        match self.loader.open(cap) {
+        match self
+            .loader
+            .open_restoring(cap, self.saved_position.is_some())
+        {
             Ok(()) => {
                 if self.pending_folder_recovery.is_none() {
                     self.recovery_bar.hide();
@@ -618,7 +621,10 @@ impl WindowDocument {
                 return;
             }
         };
-        match self.loader.open(cap) {
+        match self
+            .loader
+            .open_restoring(cap, self.saved_position.is_some())
+        {
             Ok(()) => {
                 if self.pending_folder_recovery.is_none() {
                     self.recovery_bar.hide();
