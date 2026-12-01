@@ -507,11 +507,11 @@ debug` for debug, or `--prepare-only` for a persistent public owner-test fixture
   `apps/linux/tools/probe_accessibility.py`.
 - **Performance budgets**: Automated measurement tool `apps/linux/tools/measure.py` measuring
   `launch`, `interaction`, and `repeated` modes:
-  - **Launch pipeline (D-016 $\le 400\,\text{ms}$ warm)**:
+  - **In-process launch pipeline (not D-016 launch evidence)**:
     - Measures core read, parse, and render-plan build pipeline before window presentation.
-    - `prose-1mib`: median pipeline 89.86 ms (parse 78.13 ms, plan 11.76 ms, target $\le 400\,\text{ms}$: PASS).
-    - `long-lines-1mib`: median pipeline 9.20 ms (parse 5.94 ms, plan 2.79 ms, target $\le 400\,\text{ms}$: PASS).
-    - `prose-5mib`: median pipeline 578.36 ms (parse 521.88 ms, plan 54.66 ms, stress fixture).
+    - `prose-1mib`: median pipeline 89.86 ms (parse 78.13 ms, plan 11.76 ms).
+    - `long-lines-1mib`: median pipeline 9.20 ms (parse 5.94 ms, plan 2.79 ms).
+    - `prose-5mib`: median pipeline 578.36 ms (parse 521.88 ms, plan 54.66 ms; included in D-016).
   - **Outline target fragment resolution**:
     - 0.01 ms median across 1 MiB prose, 5 MiB prose, and 1 MiB long lines.
     - Note: This measures outline heading target fragment resolution and text extraction; end-to-end off-screen scroll jumps and GTK layout will be measured with GTK frame clock hooks in MVP profile checks.
@@ -722,16 +722,46 @@ debug` for debug, or `--prepare-only` for a persistent public owner-test fixture
   - `artifact.py` verifies both relocated extraction and full `install.sh` → `--version` /
     `desktop-file-validate` / `ldd` / `--smoke-test` / `--relaunch-check` → `uninstall.sh`.
 - **Named-host performance budgets (`apps/linux/src/measure.rs`, `apps/linux/tools/measure.py`)**:
-  - Added end-to-end GTK `window-launch` and `jump-frame` (`frame_clock` `after-paint`) modes.
+  - Added GTK frame proxies `window-launch` and `jump-frame` (`frame_clock` `after-paint`) modes.
   - Measured on AMD Ryzen 9 5950X, CachyOS KDE Plasma Wayland, GTK 4.24.1 (Release, 5 runs each):
     - `window-launch` (external `CLOCK_MONOTONIC` from `measure.py` spawn to GTK `after-paint`):
-      `prose-1mib` median `357.83 ms` (max `368.30 ms`, D-016 `<= 400 ms` met);
+      `prose-1mib` median `357.83 ms` (max `368.30 ms`, proxy within `400 ms`; presentation unverified);
       `long-lines-1mib` median `409.68 ms` (max `412.50 ms`, slightly above `400 ms` due to
-      1 MiB single-line Pango wrapping); `prose-5mib` (stress) median `914.19 ms`.
-    - `jump-frame`: `prose-1mib` median `30.26 ms` (max `33.45 ms`, D-016 `<= 150 ms` met);
-      `prose-5mib` median `30.74 ms` (max `30.83 ms`, D-016 `<= 150 ms` met);
-      `long-lines-1mib` median `181.63 ms` (max `183.16 ms`, exceeds `150 ms` due to Pango
-      wrapping of a 1 MiB single-line paragraph on first jump).
+      1 MiB single-line Pango wrapping); `prose-5mib` median `914.19 ms`.
+    - `jump-frame`: `prose-1mib` median `30.26 ms` (max `33.45 ms`, proxy within `150 ms`; destination visibility unverified);
+      `prose-5mib` median `30.74 ms` (max `30.83 ms`, proxy within `150 ms`; destination visibility unverified);
+      `long-lines-1mib` median `181.63 ms` (max `183.16 ms`; not an off-screen jump: its only heading is at byte zero).
     - In-process `launch` pipeline medians: `prose-1mib` `82.17 ms`, `prose-5mib` `534.90 ms`,
       `long-lines-1mib` `8.90 ms`. `refresh` (`kept_place: true` 5/5): `78.76 ms`, `644.60 ms`,
       `6.24 ms`.
+
+### LNX-003B measurement reporting
+
+D-016 includes `prose-1mib`, `prose-5mib`, and `long-lines-1mib`. The Python
+harness and Rust `launch` probe identify these profiles; the direct Rust probe
+uses fixture basename and expected byte length (a reporting label, not a content
+integrity check). Arbitrary files are not automatically D-016 profiles.
+
+`launch` reports read/session/plan `pipeline_ms` with `target_ms: null` and
+`meets_target: null`. The 400/700 ms reference fields document warm/cold launch
+targets; pipeline time cannot establish either result. Removed Rust
+`meets_warm_budget_400ms` / `meets_cold_budget_700ms` fields asserted an invalid
+boundary. `window-launch` now calls its Python timing
+`spawn_to_after_paint_ms` (formerly `presented_ms`), uses the 400 ms reference
+for every profile, and reports `proxy_within_target` using the worst run.
+It warms the cache once and does not measure cold launch. GTK after-paint
+proves neither content realization nor compositor presentation. The direct Rust
+probe uses `launch_frame_proxy` because it does not control cache treatment;
+only the Python harness warms once and labels `warm_launch_frame_proxy`.
+Its notes describe the same callback boundary, with cache/fixture facts added
+by the harness.
+`jump-frame` compares prose activation proxies against 150 ms; the long-line
+fixture has no off-screen heading and returns `proxy_within_target: null`.
+Every mode leaves `meets_target: null` until the required presentation and
+navigation evidence exists. Minimum/median/maximum retain outliers. None of
+these changes waive a target or fix the measured latency.
+
+Regression: `python3 apps/linux/tools/test_measure.py`, also run by the Linux
+native check entrypoint before its display requirement, and Rust
+`reporting_tests` in the app binary tests. The standalone Python command works
+without a graphical session; the full native check still needs a display.

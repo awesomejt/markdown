@@ -4,7 +4,23 @@ use markdown_linux::render::{DocumentPosition, RenderPlan};
 use markdown_linux_core::{CoreDocument, CoreSession};
 use std::{path::Path, time::Instant};
 
-const D016_TARGET_BYTES: usize = 1024 * 1024;
+// D-016 names profiles, not every arbitrary document below a byte ceiling.
+fn d016_profile(path: &Path, source_bytes: usize) -> Option<&'static str> {
+    match (path.file_name()?.to_str()?, source_bytes) {
+        ("prose-1mib.md", 1_048_576) => Some("prose-1mib"),
+        ("prose-5mib.md", 5_242_880) => Some("prose-5mib"),
+        ("long-lines-1mib.md", 1_048_576) => Some("long-lines-1mib"),
+        _ => None,
+    }
+}
+
+fn pipeline_target_report(path: &Path, source_bytes: usize) -> String {
+    let profile =
+        d016_profile(path, source_bytes).map_or("null".to_string(), |name| format!("\"{name}\""));
+    format!(
+        "\"metric_kind\": \"in_process_pipeline\", \"d016_profile\": {profile}, \"reference_warm_launch_target_ms\": 400, \"reference_cold_launch_target_ms\": 700, \"target_ms\": null, \"meets_target\": null, \"target_note\": \"File read through core session and render-plan build; excludes process startup and presentation. No warm or cold launch verdict.\""
+    )
+}
 
 unsafe extern "C" {
     fn malloc_trim(pad: usize) -> i32;
@@ -137,19 +153,10 @@ fn run_launch(doc_path: Option<&Path>) -> Result<(), String> {
         .map(|s| escape_json(&s.to_string_lossy()))
         .unwrap_or_default();
 
-    let meets_warm = if bytes.len() <= D016_TARGET_BYTES {
-        Some(pipeline_ms <= 400.0)
-    } else {
-        None
-    };
-    let meets_cold = if bytes.len() <= D016_TARGET_BYTES {
-        Some(pipeline_ms <= 700.0)
-    } else {
-        None
-    };
+    let target_report = pipeline_target_report(doc_path, bytes.len());
 
     println!(
-        "{{\n  \"mode\": \"launch\",\n  \"document\": \"{file_name}\",\n  \"source_bytes\": {},\n  \"nodes\": {},\n  \"fragments\": {},\n  \"read_ms\": {:.2},\n  \"parse_ms\": {:.2},\n  \"plan_ms\": {:.2},\n  \"pipeline_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib},\n  \"working_set_kib\": {working_set_kib},\n  \"meets_warm_budget_400ms\": {},\n  \"meets_cold_budget_700ms\": {}\n}}",
+        "{{\n  \"mode\": \"launch\",\n  \"document\": \"{file_name}\",\n  \"source_bytes\": {},\n  \"nodes\": {},\n  \"fragments\": {},\n  \"read_ms\": {:.2},\n  \"parse_ms\": {:.2},\n  \"plan_ms\": {:.2},\n  \"pipeline_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib},\n  \"working_set_kib\": {working_set_kib},\n  {target_report}\n}}",
         bytes.len(),
         doc.nodes.len(),
         plan.fragments.len(),
@@ -157,8 +164,6 @@ fn run_launch(doc_path: Option<&Path>) -> Result<(), String> {
         parse_ms,
         plan_ms,
         pipeline_ms,
-        meets_warm.map_or("null".to_string(), |b| b.to_string()),
-        meets_cold.map_or("null".to_string(), |b| b.to_string()),
     );
 
     Ok(())
@@ -485,7 +490,7 @@ fn run_window_launch(doc_path: Option<&Path>) -> Result<(), String> {
         .ok_or_else(|| "window-launch timed out waiting for frame paint".to_string())?;
     let (_, peak_rss_kib) = get_rss_kib();
     println!(
-        "{{\n  \"mode\": \"window-launch\",\n  \"document\": \"{file_name}\",\n  \"after_paint_monotonic_s\": {:.6},\n  \"in_process_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib}\n}}",
+        "{{\n  \"mode\": \"window-launch\",\n  \"metric_kind\": \"launch_frame_proxy\",\n  \"meets_target\": null,\n  \"target_note\": \"GTK after-paint after source publication; content realization and compositor presentation unverified; cache treatment is controlled by the caller.\",\n  \"document\": \"{file_name}\",\n  \"after_paint_monotonic_s\": {:.6},\n  \"in_process_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib}\n}}",
         after_paint_s,
         start.elapsed().as_secs_f64() * 1000.0,
     );
@@ -560,8 +565,32 @@ fn run_jump_frame(doc_path: Option<&Path>) -> Result<(), String> {
         .get()
         .ok_or_else(|| "jump-frame timed out waiting for frame paint".to_string())?;
     println!(
-        "{{\n  \"mode\": \"jump-frame\",\n  \"document\": \"{file_name}\",\n  \"jump_frame_ms\": {:.2}\n}}",
+        "{{\n  \"mode\": \"jump-frame\",\n  \"metric_kind\": \"outline_activation_frame_proxy\",\n  \"meets_target\": null,\n  \"target_note\": \"Last outline activation to GTK after-paint; off-screen destination and visibility unverified.\",\n  \"document\": \"{file_name}\",\n  \"jump_frame_ms\": {:.2}\n}}",
         ms
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod reporting_tests {
+    use super::*;
+
+    #[test]
+    fn accepted_profiles_include_five_mib_prose() {
+        for (name, bytes) in [
+            ("prose-1mib", 1_048_576),
+            ("prose-5mib", 5_242_880),
+            ("long-lines-1mib", 1_048_576),
+        ] {
+            let file = format!("{name}.md");
+            let path = Path::new(&file);
+            assert_eq!(d016_profile(path, bytes), Some(name));
+            assert_eq!(d016_profile(path, bytes - 1), None);
+            let report = pipeline_target_report(path, bytes);
+            assert!(report.contains("\"meets_target\": null"));
+            assert!(report.contains("\"target_ms\": null"));
+            assert!(report.contains("No warm or cold launch verdict"));
+        }
+        assert_eq!(d016_profile(Path::new("arbitrary.md"), 1024), None);
+    }
 }

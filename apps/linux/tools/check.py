@@ -103,6 +103,7 @@ def relaunch_check(binary: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
+    run(sys.executable, str(APP_ROOT / "tools" / "test_measure.py"))
     if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
         raise SystemExit("A graphical session is required: run under Wayland, X11 or xvfb-run")
     run(sys.executable, "tools/generate_performance_fixtures.py", cwd=REPO_ROOT)

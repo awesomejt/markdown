@@ -47,15 +47,12 @@ and max, and all runs count against the target.
 | Prose 5 MiB | 731.25 / 750.26 / 756.48 | 24.88 / 25.69 / 27.27 | Launch proxy exceeds 400 ms; jump proxy within 150 ms |
 | Long lines 1 MiB | 409.11 / 432.68 / 466.76 | 163.61 / 167.35 / 172.11 | Launch proxy exceeds 400 ms; jump is not off-screen |
 
-The Linux `measure.py` currently emits `target_ms: null` for 5 MiB prose and
-claims that fixture is outside the 400 ms target. That conflicts with the
-owner-accepted [D-016](../agents/Decisions.md#d-016--initial-desktop-performance-targets),
-which explicitly includes 5 MiB prose. The table applies D-016 directly; the
-harness's timing values are used, not its target classification. Correct the
-harness and its coverage in a focused follow-up before using its target flags
-as acceptance evidence. The Rust in-process probe also applies an incorrect
-1 MiB limit and labels pipeline timing against warm and cold budgets; it does
-not measure process-to-presentation or a cold launch.
+The LNX-003A baseline harness incorrectly excluded 5 MiB prose and compared
+in-process pipelines with launch budgets. LNX-003B corrects that reporting in
+Python and Rust (see [output contract](../apps/linux/README.md#lnx-003b-measurement-reporting)).
+All three D-016 profiles now appear in reporting; pipeline timing carries no
+launch verdict, and frame proxies never assert presentation compliance. The
+table above applies D-016 directly to the historical raw timing samples.
 
 ## Contributors and limits
 
@@ -124,3 +121,33 @@ Wayland session. For the exploratory stack samples, launch the same release
 binary under GDB with `--measure jump-frame` and the long-line fixture, interrupt
 at staggered times, and inspect `thread apply all bt`; debugger scheduling can
 change the sampled phase and cannot provide budget evidence.
+
+## LNX-003B validation
+
+Validated 2026-12-01 on the same named Wayland host and tool versions listed
+above, with the pinned Rust 1.99.1 toolchain. No launch target is waived.
+
+- `python3 apps/linux/tools/test_measure.py`: three tests pass, covering all
+  three profiles in pipeline, warm frame and outline-activation reporting,
+  retained outliers, inclusive target comparisons and invalid run counts.
+- `python3 apps/linux/tools/check.py`: passes formatting, Clippy, dependency
+  checks, debug/release tests (26 host, 1 reporting, 20 rendering, 20 core
+  consumer tests per configuration), native GTK smoke, associations,
+  restoration and relocated/prefix-installed artifact verification.
+- `python3 tools/check.py common`: passes fixture/schema/conformance checks,
+  local links, Markdown lint and whitespace checks.
+- After artifact verification, rebuild the development release with
+  `cargo build --manifest-path apps/linux/Cargo.toml --workspace --locked
+  --target-dir build/linux/target --release` (artifact verification leaves a
+  binary linked for its packaged directory layout). Then run each of
+  `launch`, `window-launch`, and `jump-frame` using the reproduction commands
+  above with `--runs 5`. All nine profile/mode reports were decoded and checked:
+  pipeline target/verdict null, frame target 400 ms for all profiles,
+  jump reference 150 ms, long-line jump comparison null, and no presentation
+  compliance verdict. Three direct Rust `--measure launch` reports also
+  identify the accepted profiles and leave launch compliance null.
+
+The native checks emit GTK theme/slider and unavailable accessibility-bus
+warnings in this session; this task claims no new screen-reader evidence.
+Cold launch, actual content presentation and valid off-screen long-line
+navigation remain unmeasured here. LNX-003C and LNX-003D retain that work.
