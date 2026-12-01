@@ -630,6 +630,15 @@ when it is resolved.
   the accepted design, avoiding cross-thread race complexity for capability
   revocation and revision tokens.
 
+- **LNX-003F (PR #109, Grok review 6140812532), nit:** reload and external
+  refresh request the off-thread anchor index whenever a document is shown,
+  but `Reader::save_position` can return `None` (no plan, no fragments, or a
+  failed anchor), so no position is restored. That happens only for empty or
+  near-empty documents, where the build is trivial. For an exact signal,
+  capture the position before `loader.reload()` / `refresh_external()` and
+  pass `saved_position.is_some()` as `open_restoring` does, if a later change
+  touches that ordering.
+
 - **LNX-001D (PR #52, Grok review 5729937327), nit:** Reload clears the
   current reader and returns to the top, including unchanged content. Preserve
   the shown revision and restore an anchor/selection in LNX-001H, alongside

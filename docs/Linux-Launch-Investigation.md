@@ -746,3 +746,16 @@ index builds still occupies the shared core worker for at most one index build
 before its result is discarded. The worker is also busy about 70 ms longer for
 every restoring 5 MiB load, which can delay another window's parse by that
 much.
+
+### LNX-003F review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/109#pullrequestreview-6140812532)
+reviewed `2d6b3f836a9b354b70708825e9a2c5560e34358a` with 0 blockers,
+0 concerns and 1 nit. It found the concurrency sound (scoped join, spawn
+failure fallback, flag reset on both open paths). The nit is deferred to
+[TODO.md](../TODO.md#deferred-review-findings): reload and refresh treat a
+shown document as a pending restore, even when `save_position` saves nothing.
+That happens only for empty or near-empty documents. Under D-029 this review
+approves the merge; one of three reviews was used.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46753479424)
+passes, including Linux native and the required `complete` job.

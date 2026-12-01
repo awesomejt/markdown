@@ -8,19 +8,18 @@ read.
 
 ## Current posture
 
-- LNX-003E (PR #108, closed under D-029) removes the 5 MiB restoration capture from the Linux
-  pre-frame path. Profiling put ~97% of that 130 ms in the first `anchor_at`,
-  which lazily builds the shared core's block index. The load-time save now
-  waits for a blocking-pool thread to build the index, then saves on the GTK
-  thread only for the latest document (0.17–0.30 ms after the frame).
-  Per-window pending markers stop one window's save from building another
-  window's index on the GTK thread.
-  Counterbalanced untraced launch median: 763.64 → 636.21 ms; still ~236 ms
-  over D-016 400 ms, which is not waived. The shared core pipeline
-  (`core_callback`, ~295 ms) is the largest remaining interval. Next on Linux:
-  **LNX-003F**, the same index build during relaunch anchor resolution
-  (code-inspected, unmeasured). Cold, manual and compositor evidence remain in
-  LNX-003. See [Linux investigation](docs/Linux-Launch-Investigation.md).
+- LNX-003F (PR #109, closed under D-029) builds the snapshot's anchor index
+  on a worker thread, alongside the render plan, for loads that restore a
+  saved position (relaunch, reload, external refresh). The pre-frame restore
+  stays on the GTK thread, so nothing jumps, and falls from ~150 to ~25 ms.
+  5 MiB relaunch median 777.34 → 729.45 ms; plain launch unchanged at
+  ~637 ms. Both remain over D-016 400 ms, which is not waived. The index build
+  (~137 ms) is now the relaunch critical path, and `core_callback` (~295 ms)
+  is the largest launch interval; both are shared-core work. LNX-003B–F are
+  complete; the LNX-003 aggregate (cold launch, manual, compositor and
+  screen-reader evidence, D-016 disposition) needs splitting into Linux
+  phases or owner input next. See
+  [Linux investigation](docs/Linux-Launch-Investigation.md).
 
 - DESK-002 requires MAC-003, WIN-003 and LNX-003 for unwaived release evidence
   and budget gaps. MAC-003A–D closed on Mac through PR #101. CORE-007 closed
