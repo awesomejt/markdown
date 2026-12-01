@@ -750,7 +750,11 @@ boundary. `window-launch` now calls its Python timing
 `spawn_to_after_paint_ms` (formerly `presented_ms`), uses the 400 ms reference
 for every profile, and reports `proxy_within_target` using the worst run.
 It warms the cache once and does not measure cold launch. GTK after-paint
-proves neither content realization nor compositor presentation.
+proves neither content realization nor compositor presentation. The direct Rust
+probe uses `launch_frame_proxy` because it does not control cache treatment;
+only the Python harness warms once and labels `warm_launch_frame_proxy`.
+Its notes describe the same callback boundary, with cache/fixture facts added
+by the harness.
 `jump-frame` compares prose activation proxies against 150 ms; the long-line
 fixture has no off-screen heading and returns `proxy_within_target: null`.
 Every mode leaves `meets_target: null` until the required presentation and
@@ -758,4 +762,6 @@ navigation evidence exists. Minimum/median/maximum retain outliers. None of
 these changes waive a target or fix the measured latency.
 
 Regression: `python3 apps/linux/tools/test_measure.py`, also run by the Linux
-native check entrypoint, and Rust `reporting_tests` in the app binary tests.
+native check entrypoint before its display requirement, and Rust
+`reporting_tests` in the app binary tests. The standalone Python command works
+without a graphical session; the full native check still needs a display.
