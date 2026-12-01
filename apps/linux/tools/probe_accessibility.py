@@ -21,12 +21,18 @@ import time
 
 ROOT = Path(__file__).resolve().parents[3]
 HEADINGS = 1000
+LONG_LINES = False
+
+
+def paragraph_text(index: int) -> str:
+    text = f"Gate paragraph {index:04d}. Read this paragraph in document order."
+    return text + (" " + "x" * 400 if LONG_LINES else "")
 
 
 def fixture() -> str:
     return "\n\n".join(
         f"# Gate heading {i:04d}\n\n"
-        f"Gate paragraph {i:04d}. Read this paragraph in document order."
+        + paragraph_text(i)
         for i in range(HEADINGS)) + "\n"
 
 
@@ -98,7 +104,7 @@ def inspect(binary: Path) -> dict:
                        (Atspi.Role.HEADING, Atspi.Role.PARAGRAPH)]
             expected = [text for i in range(HEADINGS) for text in (
                 f"Gate heading {i:04d}",
-                f"Gate paragraph {i:04d}. Read this paragraph in document order.")]
+                paragraph_text(i))]
             texts = [Atspi.Text.get_text(n, 0, -1) for n in content]
             first = expected.index(texts[0]) if texts and texts[0] in expected else -1
             ordered = first >= 0 and texts == expected[first:first + len(texts)]
@@ -128,6 +134,7 @@ def inspect(binary: Path) -> dict:
                 "inspection": "completed",
                 "session": "private D-Bus, temporary registry, current display",
                 "generated_headings": HEADINGS,
+                "long_unbroken_suffix_chars": 400 if LONG_LINES else 0,
                 "generated_paragraphs": HEADINGS,
                 "document_roles": [n.get_role_name() for n in documents],
                 "lists": [{"name": n.get_name(), "children": n.get_child_count()}
@@ -165,7 +172,11 @@ def main() -> int:
     parser.add_argument("--private-child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--prepare-only", action="store_true",
                         help="write the public owner-test document under build/linux/accessibility-gate")
+    parser.add_argument("--long-lines", action="store_true",
+                        help="inspect wrapping paragraphs with a 400-character unbroken suffix")
     args = parser.parse_args()
+    global LONG_LINES
+    LONG_LINES = args.long_lines
     if args.prepare_only:
         destination = ROOT / "build/linux/accessibility-gate/fixture.md"
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -179,7 +190,8 @@ def main() -> int:
         # and works even when the desktop's accessibility bus has gone stale.
         process = subprocess.Popen(
             ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()),
-             "--private-child", "--configuration", args.configuration],
+             "--private-child", "--configuration", args.configuration,
+             *(["--long-lines"] if args.long_lines else [])],
             stderr=subprocess.DEVNULL, start_new_session=True)
         try:
             return process.wait(timeout=40)

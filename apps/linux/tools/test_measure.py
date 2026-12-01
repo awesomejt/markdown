@@ -4,6 +4,7 @@ import contextlib
 import copy
 import io
 import json
+import hashlib
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -117,6 +118,74 @@ class ReportingTests(unittest.TestCase):
                   self.assertRaisesRegex(SystemExit, "no verified matching viewport text")):
                 measure.main()
             self.assertEqual(output.getvalue(), "")
+
+    def good_jump(self):
+        return {"initial_text_matches_plan": True, "target_after_visible": True,
+                "long_line_after_visible": True, "target_text_matches_plan": True,
+                "long_line_text_matches_plan": True, "selection_preserved": True,
+                "target_before_visible": False, "long_line_before_visible": False,
+                "initial_visible_text_rows": 2, "initial_bound_text_rows": 10,
+                "target_fragment": 8, "long_line_fragment": 9, "jump_verified_ms": 12}
+
+    def test_verified_jump_derivation_samples_and_identity(self):
+        original = b"# Original\n\n" + b"x" * 100
+        expected = original + b"\n\n## Distant target\n\n" + b"y" * 131071 + b"\n"
+        calls = []
+        def run(binary, mode, doc):
+            self.assertEqual(mode, "jump-verified")
+            self.assertEqual(doc.name, "long-lines-derived-offscreen.md")
+            self.assertEqual(doc.read_bytes(), expected)
+            calls.append(doc)
+            return {**self.good_jump(), "jump_verified_ms": len(calls) * 50}
+        with tempfile.TemporaryDirectory() as directory:
+            doc = measure.Path(directory) / "long-lines-1mib.md"
+            binary = measure.Path(directory) / "binary"
+            binary.write_bytes(b"binary identity")
+            doc.write_bytes(original)
+            with patch.object(measure, "run_measure", side_effect=run):
+                report = measure.measure_verified_jump(binary, doc, "release")
+            self.assertEqual(doc.read_bytes(), original)
+        self.assertEqual(len(calls), 5)
+        self.assertFalse(calls[0].exists())
+        self.assertEqual(report["fixture_sha256"], hashlib.sha256(expected).hexdigest())
+        self.assertEqual(report["source_fixture_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(report["binary_sha256"], hashlib.sha256(b"binary identity").hexdigest())
+        self.assertEqual(report["jump_verified_ms"], {"min": 50, "median": 150, "max": 250})
+        self.assertEqual(len(report["samples"]), 5)
+        self.assertIsNone(report["meets_target"])
+        self.assertIsNone(report["d016_profile"])
+        self.assertFalse(report["proxy_within_reference"])
+        self.assertEqual(report["reference_jump_target_ms"], 150)
+
+    def test_verified_jump_rejects_invalid_final_sample_without_output(self):
+        for changes in ({"target_before_visible": True}, {"target_after_visible": False},
+                        {"long_line_after_visible": False}, {"selection_preserved": False},
+                        {"initial_visible_text_rows": 0}, {"initial_text_matches_plan": False},
+                        {"target_fragment": 0}, {"long_line_text_matches_plan": False},
+                        {"target_text_matches_plan": False}, {"jump_verified_ms": 15000},
+                        {"jump_verified_ms": float("nan")}):
+            output = io.StringIO()
+            with tempfile.TemporaryDirectory() as directory:
+                doc = measure.Path(directory) / "fixture"
+                doc.write_bytes(b"original")
+                rows = [self.good_jump() for _ in range(4)] + [{**self.good_jump(), **changes}]
+                with (self.subTest(changes=changes),
+                      patch("sys.argv", ["measure.py", "jump-verified"]),
+                      patch.object(measure, "app_binary", return_value=doc),
+                      patch.object(measure, "profile_path", return_value=doc),
+                      patch.object(measure, "run_measure", side_effect=rows),
+                      contextlib.redirect_stdout(output),
+                      self.assertRaisesRegex(SystemExit, "lacks verified off-screen")):
+                    measure.main()
+            self.assertEqual(output.getvalue(), "")
+
+    def test_verified_jump_restricts_profile_and_run_count(self):
+        for args in (["--profile", "prose-1mib"], ["--runs", "4"]):
+            with (patch("sys.argv", ["measure.py", "jump-verified", *args]),
+                  patch.object(measure, "app_binary") as binary,
+                  contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit)):
+                measure.main()
+            binary.assert_not_called()
 
     def test_invalid_run_count_fails_before_running_binary(self):
         with (patch("sys.argv", ["measure.py", "launch", "--runs", "0"]),
