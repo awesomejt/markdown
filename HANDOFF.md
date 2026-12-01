@@ -1,5 +1,53 @@
 # Agent Session and Platform Handoff
 
+## LNX-003G closeout (PR #111)
+
+Updated: 2026-12-01 (America/Denver). LNX-003G is closed under D-029.
+[PR #111](https://github.com/awesomejt/markdown/pull/111) adds
+`measure.py --cold` for `window-launch` and `window-launch-trace`. It needs
+no root: it evicts the app's observed files and a widened set (siblings plus
+GTK/GLib/icon/MIME/XKB/theme/fontconfig data, GPU and font caches, module
+directories) with `posix_fadvise(DONTNEED)` before each run. Every window
+launch row reports the child's major faults and block reads.
+Grok [review 1](https://github.com/awesomejt/markdown/pull/111#pullrequestreview-6141126107)
+raised 1 concern (the poll misses read-and-close files) and 2 nits, all fixed
+at `391cdb3`. Grok [review 2](https://github.com/awesomejt/markdown/pull/111#pullrequestreview-6141198721)
+has 0 blockers and 0 concerns; its nit (PR description) is fixed. Two of
+three reviews were used. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46758546465)
+passes. No live pass remains; closeout-head CI gates the merge.
+
+Application-cold at executable `072abcac…` (min / median / max ms): prose
+1 MiB 476.00 / 497.20 / 505.21 and long lines 528.26 / 536.51 / 558.65 are
+within 700 ms; prose 5 MiB 775.02 / 791.77 / 820.86 misses, mainly because
+of warm `core_callback` (~295 ms) and plan (~67 ms) cost. One exploratory
+1,318.1 ms first-eviction sample is unexplained and kept for LNX-003I. See
+[evidence](docs/Linux-Release-Evidence.md#lnx-003g-results). D-016 is not
+waived.
+
+### Next-task prompt
+
+Read repository instructions, MEMORY.md, HANDOFF.md, Git status and
+authoritative `python3 tools/project_state.py --file project.yaml inspect`.
+Confirm PR #111 merged and `develop` is current and clean; recover stale
+state first. On Linux, execute **CORE-008**: profile the shared core 5 MiB
+session (`core-probe single`, app `core_callback` ~295 ms) and the lazy
+snapshot anchor index (~137 ms on relaunch) on x86-64, reduce the measured
+dominant contributor without changing model output, goldens, anchor format
+or the C ABI, and record five-run before/after spreads. CORE-007 enabled the
+sha2 `asm` feature only on Apple targets; measure before assuming the Linux
+SHA-256 path matters. Validate (core tests, goldens, conformance, Linux
+native checks) before the PR; all-host CI must pass. Follow the Grok review
+loop within three reviews, then closeout commit, closeout CI, merge, delete
+branches, return to clean `develop`. LNX-003H needs the owner at the
+desktop; LNX-003I waits on G, H and CORE-008. Report when no valid Linux
+task remains. Do not merge `main` or waive unproven budgets.
+
+On this Linux host, use `RUSTUP_HOME=$PWD/build/lnx003a-rustup`,
+`CARGO_HOME=$PWD/build/lnx003a-cargo`, and prepend
+`$PWD/build/lnx003a-cargo/bin` to `PATH` for pinned Rust 1.99.1. After
+`apps/linux/tools/check.py`, rebuild release without
+`MARKDOWN_PACKAGED_RUNPATH` before running `measure.py`.
+
 ## LNX-003 release evidence split
 
 Updated: 2026-12-01 (America/Denver). The LNX-003 aggregate is split into

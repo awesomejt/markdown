@@ -16,7 +16,7 @@ read.
   ~637 ms. Both remain over D-016 400 ms, which is not waived. The index build
   (~137 ms) is now the relaunch critical path, and `core_callback` (~295 ms)
   is the largest launch interval; both are shared-core work. LNX-003B–F are
-  complete. The LNX-003 aggregate is split (patch PR) into LNX-003G
+  complete. The LNX-003 aggregate is split (PR #110) into LNX-003G
   (agent-run application-cold launch), CORE-008 (shared core session and
   anchor index), LNX-003H (owner manual, Orca, CAP-14 checklist) and
   LNX-003I (residual disposition) before LNX-003. LNX-003G adds

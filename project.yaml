@@ -1,11 +1,11 @@
 contract_version: project-state/v1
-revision: 1018
+revision: 1019
 project: &id003
   concurrency_limit: 1
   created_at: '2026-10-24T23:34:09.871478+00:00'
   project_ref: markdown-native
-  status: working
-  updated_at: '2026-12-01T22:10:26.964451+00:00'
+  status: active
+  updated_at: '2026-12-01T22:24:03.507256+00:00'
   workflow_id: native-app-development
   workflow_version: '2'
 phases: &id005
@@ -2704,12 +2704,12 @@ tasks:
       text checks, per-run major faults and block reads showing the cache treatment took effect, explicit
       limits (shared mappings, residency not readable for unowned files), measure tool unit tests, native
       Linux checks and common checks. meets_target stays null.
-    status: working
-    active_pass_ref: abce7c35-20ad-45d5-9e17-8b49c29bb34b
+    status: completed
+    active_pass_ref: null
     blockers: []
     created_at: '2026-12-01T22:08:13.993988+00:00'
-    updated_at: '2026-12-01T22:10:26.964451+00:00'
-    completed_at: null
+    updated_at: '2026-12-01T22:24:03.507256+00:00'
+    completed_at: '2026-12-01T22:24:03.507256+00:00'
   - &id055
     id: aa20ce00-34bc-45c9-8b11-1a36e3a7fe67
     task_key: CORE-008
@@ -10995,64 +10995,46 @@ passes:
     task_ref: 82a115d1-02d3-437a-80fe-25a2deacf62d
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
     actor: claude
-    status: active
-    outcome: null
+    status: completed
+    outcome: completed
     objective: Add an application-cold mode to apps/linux/tools/measure.py (inventory the app's mapped/opened
       files, posix_fadvise DONTNEED before each run, per-run major faults and block reads for warm and
       cold), then record five-run warm and application-cold window-launch-trace spreads for all three
       D-016 profiles against 700 ms in docs/Linux-Release-Evidence.md without waiving D-016.
-    summary: null
+    summary: 'Added measure.py --cold for window-launch(-trace): observes files warm launches map or hold
+      open, widens the set with siblings and GTK/GLib/icon/MIME/XKB/theme/fontconfig data, GPU/font caches
+      and module directories (~79k files), evicts it with posix_fadvise(DONTNEED) before each run without
+      root, and reports per-child major faults and block reads for warm and cold rows. Application-cold
+      at 072abcac: prose 1 MiB 476.00/497.20/505.21 and long lines 528.26/536.51/558.65 ms are within
+      700 ms; prose 5 MiB 775.02/791.77/820.86 ms misses, mainly from warm core and plan cost. One unexplained
+      1,318.1 ms first-eviction prototype sample kept for LNX-003I. D-016 not waived.'
     handoff: null
-    validation_result: null
-    evidence: {}
+    validation_result: Linux native check.py (debug/release 30 host, 4 reporting, 20 render, 20 core consumer
+      tests; fmt, Clippy, dependencies, GTK smokes, association, relaunch, relocated/prefix-installed
+      artifact); 18 measure tests; common checks. Five-run warm and widened cold window-launch-trace series
+      per D-016 profile with matching viewport text, plus an observed-only comparison series. Grok review
+      2 (0 blockers/concerns, 1 nit fixed in PR description) and approved-head CI passed including required
+      complete.
+    evidence:
+      pr: https://github.com/awesomejt/markdown/pull/111
+      review: https://github.com/awesomejt/markdown/pull/111#pullrequestreview-6141198721
+      approval: 'D-029: Grok review 2 at 391cdb3 has 0 blockers, 0 concerns, 1 nit (PR description, fixed);
+        two of three reviews used.'
+      approved_head: 391cdb36dc7c8de0b16efc6e6132ee1eb79d66d7
+      ci: https://github.com/awesomejt/markdown/actions/runs/46758546465
+      binary_sha256: 072abcac033721ae8c37d425482b0d7eeea01939af0397e26a19d3b3a22def9a
+      report: docs/Linux-Release-Evidence.md#lnx-003g-results
+      next: CORE-008 (shared core 5 MiB session and anchor index) is next on Linux; LNX-003H needs the
+        owner.
     participants: []
     blocker: null
     execution_record: {}
     started_at: '2026-12-01T22:10:26.964451+00:00'
     last_heartbeat_at: null
-    completed_at: null
-    lease_expires_at: '2026-12-02T00:10:26.964451+00:00'
+    completed_at: '2026-12-01T22:24:03.507256+00:00'
+    lease_expires_at: null
     lease_version: 1
 idempotency:
-  9a43d8e4-81f7-4ff1-8470-94195d93cbd8:
-    fingerprint: faec4ea1b8d06f73ecc3f65ff20729e9fe6fafa3788d1f12c60b7b28f284d668
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 919
-      data:
-        pass: *id001
-        task: *id002
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-18T05:36:23.712566+00:00'
-        revision: 919
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id002
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id001
-        stale_passes: []
-        blocked_tasks: []
-        eligible_tasks:
-          - *id006
-          - *id007
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 101
-            pending: 16
-            working: 1
-          total: 118
-          active_passes: 1
-          stale_passes: 0
-          eligible: 2
-          blocked: 0
-        warnings: []
-        recommended_action: resume_active
   1b5f1cc6-71dc-4a41-a1e9-332863b5465f:
     fingerprint: 4ae07a976684436ac9733a2bbaf502f7c8c99a7129fa058a54a2e96d79669c98
     response:
@@ -15117,3 +15099,44 @@ idempotency:
           blocked: 2
         warnings: []
         recommended_action: resume_active
+  lnx003g-closeout-20261201:
+    fingerprint: 5e8ef40d8678684ef37a37280a8d6e44a735ff66645a02210a03329be8f633e6
+    response:
+      contract_version: project-state/v1
+      operation: finish_pass
+      revision: 1019
+      data:
+        pass: *id062
+        task: *id054
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-01T22:24:03.507282+00:00'
+        revision: 1019
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks: []
+        working_tasks_without_active_lease: []
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id023
+          - *id006
+        eligible_tasks:
+          - *id025
+          - *id026
+          - *id056
+          - *id055
+        latest_pass: *id062
+        queue_counts:
+          by_status:
+            completed: 113
+            pending: 17
+            blocked: 2
+          total: 132
+          active_passes: 0
+          stale_passes: 0
+          eligible: 4
+          blocked: 2
+        warnings: []
+        recommended_action: select_new_task

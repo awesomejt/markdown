@@ -19,7 +19,7 @@ work is split into focused delivery phases, mirroring the macOS split in
 | LNX-003D | Long-line layout and verified off-screen jump | Done (PR #107) |
 | LNX-003E | Restoration capture off the first frame | Done (PR #108) |
 | LNX-003F | Relaunch anchor index off the GTK thread | Done (PR #109) |
-| LNX-003G | Application-cold launch measurement (D-016 700 ms) | Done (this PR) |
+| LNX-003G | Application-cold launch measurement (D-016 700 ms) | Done (PR #111) |
 | **CORE-008** | **Shared core 5 MiB session and anchor index cost** | **Next (agent-run)** |
 | **LNX-003H** | **Owner manual, screen-reader and display checklist** | Pending (owner) |
 | **LNX-003I** | **Residual D-016, presentation and display disposition** | Pending |
