@@ -888,3 +888,13 @@ python3 apps/linux/tools/measure.py window-launch-trace --configuration release 
 For a paired control, copy a control build's `target/release/markdown-linux`
 and `core-package/release/` into a scratch tree with the same relative layout,
 so its development RUNPATH loads the control core.
+
+### CORE-008 review disposition
+
+Grok [review 1](https://github.com/awesomejt/markdown/pull/112#pullrequestreview-6141965491)
+reviewed `67bb1cf54a49d431fb96497c0cca676ac1ec8365` with 0 blockers,
+0 concerns and 0 nits. It checked that every validated constructor derives
+the dense flag from validation, that neither `Document` deserializes around
+it, and that the dense path bounds-checks and rejects leading zeros. Under
+D-029 this review approves the merge; one of three reviews was used.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46768122736) passes.

@@ -1,5 +1,44 @@
 # Agent Session and Platform Handoff
 
+## CORE-008 closeout (PR #112)
+
+Updated: 2026-12-01 (America/Denver). CORE-008 is closed under D-029.
+[PR #112](https://github.com/awesomejt/markdown/pull/112) profiles the shared
+core 5 MiB session and anchor index on x86-64 Linux with Callgrind (no
+`perf` on this host). Model validation's dense-ID result is kept, private and
+never serialized, on both validated `Document` types. The anchor index
+resolves dense `n{i}` IDs arithmetically instead of building a 461k-entry
+`HashMap<String, usize>`, and `Builder::add` writes IDs without `format!`.
+Model output, goldens, anchor format, fingerprints and the C ABI are unchanged.
+Grok [review 1](https://github.com/awesomejt/markdown/pull/112#pullrequestreview-6141965491)
+at `67bb1cf` has 0 blockers, 0 concerns and 0 nits; one of three reviews was
+used. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46768122736) passes. No live pass remains; closeout-head
+CI gates the merge.
+
+Paired five-run medians, prose 5 MiB: first index build 138.00 → 29.81 ms,
+`core-probe` parse 262.75 → 251.50 ms, `window-relaunch` 729.79 → 646.82 ms,
+`window-launch` 636.54 → 626.63 ms (within noise). D-016 400 ms is still
+missed and not waived; `core_callback` (~287–290 ms) remains the largest
+interval with no single bounded contributor. Native SHA-256 is SHA-NI
+(~2.7 ms). See the
+[CORE-008 evidence](docs/Linux-Launch-Investigation.md#core-008-shared-core-anchor-index-and-node-ids).
+
+### Next-task prompt
+
+No agent-executable Linux task remains. LNX-003H (owner manual checklist:
+keyboard, window controls, About, live portal pickers, real Orca, CAP-14
+mixed-scale displays, optional `drop_caches` series) needs the owner at the
+KDE Plasma Wayland desktop. LNX-003I and LNX-003 wait on it. Either the owner
+runs LNX-003H on Linux, or switch to macOS for MAC-003E (owner `sudo purge`
+cold launch) or MAC-003F (owner manual checks). WIN-003A needs Windows.
+
+On this Linux host, use `RUSTUP_HOME=$PWD/build/lnx003a-rustup`,
+`CARGO_HOME=$PWD/build/lnx003a-cargo`, and prepend
+`$PWD/build/lnx003a-cargo/bin` to `PATH` for pinned Rust 1.99.1. After
+`apps/linux/tools/check.py`, rebuild with `cargo build -p markdown-linux
+--release` (no `MARKDOWN_PACKAGED_RUNPATH`) before `measure.py`: the artifact
+build leaves its packaged binary at the output path.
+
 ## LNX-003G closeout (PR #111)
 
 Updated: 2026-12-01 (America/Denver). LNX-003G is closed under D-029.
