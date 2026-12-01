@@ -1,5 +1,18 @@
 # Agent Session and Platform Handoff
 
+## LNX-003A investigation — review pending
+
+Updated: 2026-12-01 (America/Denver). On `docs/lnx-003a-performance-investigation`,
+LNX-003A is partial pending its PR review and CI. Native Wayland measurements,
+proxy limitations, and follow-up scopes are in
+[Linux-Launch-Investigation.md](docs/Linux-Launch-Investigation.md).
+LNX-003B corrects measurement reporting, LNX-003C investigates presentation,
+and LNX-003D addresses long-line layout. No budget is waived.
+
+Resume by inspecting `project.yaml` and the branch PR; address Grok findings,
+then follow the approved-PR closeout in `docs/Delivery-Workflow.md`. The named
+Linux host is needed for subsequent work. macOS owner actions below remain open.
+
 ## MAC-003 split closeout (PR #103)
 
 Updated: 2026-11-26 (America/Denver). PR #103 merged under D-029; MAC-003
