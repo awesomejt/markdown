@@ -119,6 +119,47 @@ class ReportingTests(unittest.TestCase):
                 measure.main()
             self.assertEqual(output.getvalue(), "")
 
+    def test_relaunch_prepares_isolated_store_and_requires_restored_position(self):
+        restored = {"restored_top_fragment": 60681, "saved_top_fragment": 60681,
+                    "restored_selection_matches": True}
+        rows = [{"after_paint_monotonic_s": v / 1000, "peak_rss_kib": 100, **restored}
+                for v in (10, 11, 12, 13, 14)]
+        for final, error in ((rows[-1], None),
+                             ({**rows[-1], "restored_selection_matches": False}, "saved position")):
+            output = io.StringIO()
+            calls = []
+
+            def run(binary, mode, doc, final=final):
+                calls.append((mode, measure.os.environ.get("MARKDOWN_RESTORATION_PATH")))
+                if mode == "relaunch-prepare":
+                    return {}
+                return copy.deepcopy([rows[0], *rows[:-1], final][len(calls) - 2])
+
+            with (self.subTest(error=error),
+                  patch.dict(measure.os.environ, {}, clear=False),
+                  patch("sys.argv", ["measure.py", "window-relaunch", "--profile", "prose-5mib"]),
+                  patch.object(measure, "app_binary", return_value=measure.Path("binary")),
+                  patch.object(measure, "profile_path", return_value=measure.Path("profile")),
+                  patch.object(measure, "run_measure", side_effect=run),
+                  patch.object(measure.time, "clock_gettime", return_value=0),
+                  contextlib.redirect_stdout(output)):
+                measure.os.environ.pop("MARKDOWN_RESTORATION_PATH", None)
+                if error:
+                    with self.assertRaisesRegex(SystemExit, error):
+                        measure.main()
+                    self.assertEqual(output.getvalue(), "")
+                    continue
+                measure.main()
+            # Prepare runs first, into a scratch store every later run shares.
+            self.assertEqual(calls[0][0], "relaunch-prepare")
+            self.assertTrue(calls[0][1].endswith("restoration.json"))
+            self.assertEqual({store for _, store in calls}, {calls[0][1]})
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["metric_kind"], "warm_relaunch_frame_proxy")
+            self.assertEqual(report["restored_positions"], [restored] * 5)
+            self.assertIs(report["proxy_within_target"], True)
+            self.assertIsNone(report["meets_target"])
+
     def good_jump(self):
         return {"initial_text_matches_plan": True, "target_after_visible": True,
                 "long_line_after_visible": True, "target_text_matches_plan": True,

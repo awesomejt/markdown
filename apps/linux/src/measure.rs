@@ -99,7 +99,7 @@ fn parse_doc(bytes: Vec<u8>) -> Result<CoreDocument, String> {
 pub fn run(args: &[String]) -> Result<(), String> {
     if args.is_empty() {
         return Err(
-            "Usage: markdown-linux --measure <launch|window-launch|window-launch-trace|jump-frame|jump-verified|interaction|repeated=N|refresh=N> [document-path]"
+            "Usage: markdown-linux --measure <launch|window-launch|window-launch-trace|relaunch-prepare|window-relaunch|window-relaunch-trace|jump-frame|jump-verified|interaction|repeated=N|refresh=N> [document-path]"
                 .to_string(),
         );
     }
@@ -122,9 +122,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
     } else if mode == "interaction" {
         run_interaction(doc_path)
     } else if mode == "window-launch" {
-        run_window_launch(doc_path, false)
+        run_window_launch(doc_path, false, false)
     } else if mode == "window-launch-trace" {
-        run_window_launch(doc_path, true)
+        run_window_launch(doc_path, true, false)
+    } else if mode == "relaunch-prepare" {
+        run_relaunch_prepare(doc_path)
+    } else if mode == "window-relaunch" {
+        run_window_launch(doc_path, false, true)
+    } else if mode == "window-relaunch-trace" {
+        run_window_launch(doc_path, true, true)
     } else if mode == "jump-verified" {
         run_jump_verified(doc_path)
     } else if mode == "jump-frame" {
@@ -443,7 +449,94 @@ fn verified_content_observation(
     }
 }
 
-fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String> {
+/// Write a restoration store whose saved position sits mid-document with a
+/// one-fragment selection, for `window-relaunch` (LNX-003F). Untimed; the
+/// store goes to `MARKDOWN_RESTORATION_PATH` when set.
+fn run_relaunch_prepare(doc_path: Option<&Path>) -> Result<(), String> {
+    let doc_path = doc_path.ok_or("document path required for relaunch-prepare")?;
+    let canonical = std::fs::canonicalize(doc_path).map_err(|e| format!("canonicalize: {e}"))?;
+    let bytes = std::fs::read(&canonical).map_err(|e| format!("read: {e}"))?;
+    let document = parse_doc(bytes)?;
+    let plan = RenderPlan::build(&document, || false).map_err(|e| format!("plan: {e:?}"))?;
+    if plan.fragments.len() < 2 {
+        return Err("relaunch-prepare needs at least two fragments".into());
+    }
+    let fragment = plan.fragments.len() / 2;
+    let anchor = |pos: DocumentPosition| {
+        document
+            .anchor_at(plan.source_offset_at(pos, &document))
+            .map_err(|e| format!("anchor: {e}"))
+    };
+    let top = anchor(DocumentPosition::new(fragment, 0))?;
+    let end = anchor(DocumentPosition::new(fragment + 1, 0))?;
+    let saved = markdown_linux::restoration::SavedPosition {
+        top: top.clone(),
+        selection_start: top,
+        selection_end: Some(end),
+    };
+    let state = markdown_linux::restoration::WindowRestorationState::from_saved_position(
+        canonical.to_string_lossy().to_string(),
+        Some(&saved),
+        1.0,
+        true,
+    );
+    markdown_linux::restoration::save(&[state]);
+    let file_name = doc_path
+        .file_name()
+        .map(|s| escape_json(&s.to_string_lossy()))
+        .unwrap_or_default();
+    println!(
+        "{{\n  \"mode\": \"relaunch-prepare\",\n  \"document\": \"{file_name}\",\n  \"saved_top_fragment\": {fragment},\n  \"fragments\": {}\n}}",
+        plan.fragments.len()
+    );
+    Ok(())
+}
+
+thread_local! {
+    static RESTORE_OBSERVATION: std::cell::RefCell<Option<Result<(usize, usize), String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// At the first after-paint, compare the reader's top fragment and selection
+/// with the saved anchors resolved against the shown document. Runs after the
+/// timed milestone, so its own anchor resolution is not measured.
+fn observe_restored_position(
+    win: &gtk::ApplicationWindow,
+    saved: &markdown_linux::restoration::SavedPosition,
+) -> Result<(usize, usize), String> {
+    let reader = crate::files::reader(win).ok_or("reader missing")?;
+    let document = reader.document().ok_or("document missing")?;
+    let plan = reader.plan().ok_or("plan missing")?;
+    let position = |anchor: &[u8]| {
+        document
+            .resolve_anchor(anchor)
+            .ok()
+            .flatten()
+            .map(|res| plan.position_at_source_offset(res.source_offset, &document))
+            .ok_or_else(|| "saved anchor did not resolve".to_string())
+    };
+    let expected = position(&saved.top)?.fragment_index;
+    let shown = reader
+        .first_visible_fragment()
+        .ok_or("no visible fragment at first paint")? as usize;
+    // Same tolerance as the relaunch check: the top row may be partly scrolled.
+    if shown.abs_diff(expected) > 2 {
+        return Err(format!(
+            "first paint shows fragment {shown}, saved top is {expected}"
+        ));
+    }
+    let end = saved
+        .selection_end
+        .as_deref()
+        .ok_or("saved selection missing")?;
+    let selection = reader.selection().ok_or("no selection at first paint")?;
+    if selection.start() != position(&saved.selection_start)? || selection.end() != position(end)? {
+        return Err("first paint selection differs from the saved selection".into());
+    }
+    Ok((shown, expected))
+}
+
+fn run_window_launch(doc_path: Option<&Path>, trace: bool, relaunch: bool) -> Result<(), String> {
     use markdown_linux::launch_trace;
     if trace {
         launch_trace::enable();
@@ -454,6 +547,22 @@ fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String>
         .file_name()
         .map(|s| escape_json(&s.to_string_lossy()))
         .unwrap_or_default();
+    // Read the prepared store before timing, then keep later saves in memory
+    // so repeated runs restore the same position.
+    let restored = if relaunch {
+        let state = markdown_linux::restoration::load()
+            .into_iter()
+            .find(|state| std::fs::canonicalize(&state.file_path).ok() == Some(canonical.clone()))
+            .ok_or("no prepared restoration state for this document; run relaunch-prepare")?;
+        let saved = state
+            .to_saved_position()
+            .filter(|saved| saved.selection_end.is_some())
+            .ok_or("prepared restoration state has no saved selection")?;
+        unsafe { std::env::set_var("MARKDOWN_RESTORATION_IN_MEMORY", "1") };
+        Some((state, saved))
+    } else {
+        None
+    };
     let start = Instant::now();
     let app = gtk::Application::builder()
         .application_id(crate::APP_ID)
@@ -466,7 +575,11 @@ fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String>
         launch_trace::mark("activated");
         let win = crate::new_window(app);
         launch_trace::mark("open_requested");
-        crate::files::open_for_smoke(&win, &gtk::gio::File::for_path(&canonical));
+        match &restored {
+            Some((state, _)) => crate::files::open_restored_state(&win, state),
+            None => crate::files::open_for_smoke(&win, &gtk::gio::File::for_path(&canonical)),
+        }
+        let saved = restored.as_ref().map(|(_, saved)| saved.clone());
         let app_weak = app.downgrade();
         let win_weak = win.downgrade();
         let presented = presented_ms.clone();
@@ -486,10 +599,15 @@ fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String>
                 let handler = std::rc::Rc::new(std::cell::RefCell::new(None));
                 let handler_ref = handler.clone();
                 let observed_win = win.downgrade();
+                let saved = saved.clone();
                 let id = clock.connect_after_paint(move |c| {
                     if p.get().is_none() {
                         p.set(Some(monotonic_seconds()));
                         launch_trace::mark("after_paint");
+                        if let (Some(saved), Some(win)) = (&saved, observed_win.upgrade()) {
+                            let observation = observe_restored_position(&win, saved);
+                            RESTORE_OBSERVATION.with(|slot| *slot.borrow_mut() = Some(observation));
+                        }
                         if trace && let Some(win) = observed_win.upgrade() {
                             CONTENT_OBSERVATION.with(|slot| {
                                 slot.set(
@@ -539,13 +657,29 @@ fn run_window_launch(doc_path: Option<&Path>, trace: bool) -> Result<(), String>
     } else {
         String::new()
     };
-    let mode = if trace {
-        "window-launch-trace"
+    let restore_fields = if relaunch {
+        let (shown, expected) = RESTORE_OBSERVATION
+            .with(|slot| slot.borrow_mut().take())
+            .unwrap_or_else(|| Err("restored position was not observed".into()))?;
+        format!(
+            ",\n  \"restored_top_fragment\": {shown},\n  \"saved_top_fragment\": {expected},\n  \"restored_selection_matches\": true"
+        )
     } else {
-        "window-launch"
+        String::new()
+    };
+    let mode = match (relaunch, trace) {
+        (false, false) => "window-launch",
+        (false, true) => "window-launch-trace",
+        (true, false) => "window-relaunch",
+        (true, true) => "window-relaunch-trace",
+    };
+    let metric_kind = if relaunch {
+        "relaunch_frame_proxy"
+    } else {
+        "launch_frame_proxy"
     };
     println!(
-        "{{\n  \"mode\": \"{mode}\",\n  \"metric_kind\": \"launch_frame_proxy\",\n  \"meets_target\": null,\n  \"target_note\": \"GTK after-paint after source publication; content realization and compositor presentation unverified; cache treatment is controlled by the caller.\",\n  \"document\": \"{file_name}\",\n  \"after_paint_monotonic_s\": {:.6},\n  \"in_process_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib}{trace_fields}\n}}",
+        "{{\n  \"mode\": \"{mode}\",\n  \"metric_kind\": \"{metric_kind}\",\n  \"meets_target\": null,\n  \"target_note\": \"GTK after-paint after source publication; content realization and compositor presentation unverified; cache treatment is controlled by the caller.\",\n  \"document\": \"{file_name}\",\n  \"after_paint_monotonic_s\": {:.6},\n  \"in_process_ms\": {:.2},\n  \"peak_rss_kib\": {peak_rss_kib}{trace_fields}{restore_fields}\n}}",
         after_paint_s,
         start.elapsed().as_secs_f64() * 1000.0,
     );
