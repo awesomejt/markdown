@@ -530,6 +530,24 @@ CORE-006 no longer carry. The three host chains are independent.
 - **WIN-003A / LNX-003A — Investigate native performance gaps.** On each
   named host reproduce and profile the recorded misses and materialize focused
   follow-up phases before the respective platform aggregate.
+- **WIN-003B — Verify Windows launch and off-screen jump evidence.** Assert
+  matching realized viewport text and distant end/start/middle jump targets on
+  all three profiles, including long lines; add wrong-target and timeout
+  rejection checks. Correct reporting that confuses pipeline/frame proxies
+  with presentation acceptance, and record five-run native spreads. See the
+  [Windows investigation](docs/Windows-Launch-Investigation.md). No D-016
+  target is waived.
+- **WIN-003C — Profile and reduce Windows render-plan construction cost.**
+  After WIN-003B, profile the measured 5 MiB plan interval
+  (201.93 / 208.54 / 218.28 ms), reduce a bounded contributor, and retain
+  semantic/source, selection, image, cancellation and publication contracts.
+  Record paired five-run plan and real-window spreads; shared-core changes
+  need a separate task.
+- **WIN-003D — Investigate Windows startup delay before file loading.** After
+  WIN-003C, attribute the root Loaded delay (~235 ms from process spawn,
+  including ~135 ms after activation), assess safe load overlap or a bounded
+  construction fix, and verify external-input, association and restoration
+  behavior. Elapsed delay is not assumed to be removable CPU work.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -573,7 +591,8 @@ CORE-006 no longer carry. The three host chains are independent.
   [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Linux is
   split into LNX-003G, LNX-003H and CORE-008, then LNX-003I and LNX-003; see
   [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md). Windows still
-  needs a host-local investigation (WIN-003A).
+  has a [host-local investigation](docs/Windows-Launch-Investigation.md)
+  (WIN-003A), with probe, plan and startup follow-ups in WIN-003B–D.
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -725,6 +744,11 @@ They stay open until fixed or explicitly accepted; none is waived.
   and long lines 1 MiB 301.78 ms (299.82-314.21). The two prose profiles
   exceed 400 ms; these open targets are not waived. Jumps take at most
   35.12 ms against 150 ms. See [Windows MVP acceptance](docs/Windows-MVP-Acceptance.md).
+  WIN-003A rebaselines warm launch after CORE-007/008: prose 1 MiB
+  396.27 / 401.22 / 417.86 ms, prose 5 MiB 875.12 / 886.27 / 915.10 ms,
+  long lines 297.64 / 300.34 / 315.41 ms. Both prose profiles still miss.
+  The existing jump probe does not verify target visibility; WIN-003B must
+  establish valid off-screen evidence before accepting its fast timings.
   Linux `window-launch` is now measured end-to-end
   from process spawn to GTK `after-paint` (LNX-002F: `prose-1mib` median
   357.83 ms / max 368.30 ms <= 400 ms; `long-lines-1mib` median
@@ -795,7 +819,8 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003; LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003
+LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
