@@ -33,6 +33,7 @@ internal static class DocumentTests
                 ("busy_admission_retry_recovers_when_slot_releases", TestBusyAdmissionRetryRecoversWhenSlotReleases),
                 ("document_watcher_modification_deletion_and_reappearance", TestDocumentWatcherModificationDeletionAndReappearance),
                 ("external_refresh_dispositions_and_stale_retention", TestExternalRefreshDispositionsAndStaleRetention),
+                ("startup_open_loads_before_window_and_latches_early_changes", TestStartupOpenLoadsBeforeWindowAndLatchesEarlyChanges),
                 ("folder_capability_containment_grant_revocation_and_rejection", TestFolderCapabilityContainmentGrantRevocationAndRejection),
                 ("folder_acl_denial_revocation_and_move_recovery", TestFolderAclDenialRevocationAndMoveRecovery),
                 ("recents_store_caps_dedup_untrusted_json_and_future_version", TestRecentsStoreCapsDedupUntrustedJsonAndFutureVersion),
@@ -817,6 +818,56 @@ internal static class DocumentTests
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
+    }
+
+    private static void TestStartupOpenLoadsBeforeWindowAndLatchesEarlyChanges()
+    {
+        Assert(StartupOpen.TryStart("") is null, "blank startup input is not prefetched");
+        Assert(StartupOpen.TryStart("https://example.invalid/doc.md") is null, "non-local startup input is not prefetched");
+
+        using var temp = new TempDir();
+        var path = temp.WriteFile("startup.md", "# Startup\n\nFirst text.\n");
+
+        // A report before a window connects is latched, then later reports go straight to the window.
+        Action? report = null;
+        var watchedPath = "";
+        var latched = StartupOpen.TryStart(path, (fullPath, changed) =>
+        {
+            watchedPath = fullPath;
+            report = changed;
+            return null;
+        });
+        Assert(latched is not null && report is not null, "local startup input starts a load and a watch");
+        Assert(string.Equals(watchedPath, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase), "watch targets the opened file");
+        Assert(latched!.Loader.Capability is not null && latched.Loader.HasFile, "loader holds the startup capability");
+        report!();
+        var connected = 0;
+        Assert(latched.Connect(() => connected++), "a change before connection is reported to the window");
+        Assert(connected == 0, "connection does not replay the change itself");
+        report();
+        Assert(connected == 1, "changes after connection go to the window");
+        WaitForIdle(latched.Loader);
+        Assert(latched.Loader.Error is null && latched.Loader.Document?.OutlineTitle(0) == "Startup", "startup load publishes the document");
+        latched.Loader.Dispose();
+
+        // The real watcher is armed before the read; an untouched file connects without a pending change.
+        var quiet = StartupOpen.TryStart(path);
+        Assert(quiet is not null && quiet.Watcher is { IsArmed: true }, "startup watcher is armed");
+        WaitForIdle(quiet!.Loader);
+        Assert(!quiet.Connect(() => { }), "no change is reported for an untouched file");
+        quiet.Watcher!.Dispose();
+        quiet.Loader.Dispose();
+
+        // An edit during the startup load is latched by the real watcher.
+        var edited = StartupOpen.TryStart(path);
+        Assert(edited is not null, "startup input restarts");
+        File.WriteAllText(path, "# Edited\n", new UTF8Encoding(false));
+        // Well past the watcher's debounce, as in the watcher test.
+        Thread.Sleep(DocumentWatcher.DelayMilliseconds * 15);
+        Assert(edited!.Connect(() => { }), "an edit before connection is latched for the window");
+        edited.Watcher!.Dispose();
+        WaitForIdle(edited.Loader);
+        edited.Loader.Dispose();
     }
 
     private static void TestExternalRefreshDispositionsAndStaleRetention()

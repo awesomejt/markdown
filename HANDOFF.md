@@ -1,5 +1,53 @@
 # Agent Session and Platform Handoff
 
+## WIN-003D closeout (PR #116)
+
+Updated: 2026-12-02 (America/Denver). WIN-003D is closed under D-029.
+[PR #116](https://github.com/awesomejt/markdown/pull/116) attributes Windows
+startup before file loading and starts the launch document's load before
+WinUI starts. Grok
+[review 1](https://github.com/awesomejt/markdown/pull/116#pullrequestreview-6145661917)
+at `2d295ed` had 0 blockers, 0 concerns and 1 nit: an activation after
+`OnLaunched` could still cancel the startup load. It was fixed at `60f8142`
+(the guard stays until the load settles), and the native check re-passed.
+This was a nit, so no second review was requested; one of three reviews was
+used. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46823734766)
+passes. The reviewed-head `windows-native` run failed in Release smoke with
+the same external-edit top-line drift seen at WIN-003C (224 versus 222,
+stable through the settle loop). Smoke doesn't use the new path. It is now
+**WIN-003F** (after WIN-003E, before WIN-003).
+
+Attribution: trace marks now carry UI-thread and process TSC cycles. Window
+construction (~54 ms) is UI-thread CPU. Activation to root `Loaded`
+(~141 ms) is WinUI first-window bring-up: the UI thread uses ~22 ms CPU,
+the process ~185 ms, and an empty-`Grid` window keeps the gap. Production
+external input already loaded during that wait; the `window-launch` proxy
+(open on `Loaded`) charged it to every load. The new `external-launch`
+probes measure the production path. Paired five-run medians (ms), baseline
+→ candidate: prose 1 MiB 352.41 → 321.75, 5 MiB 715.81 → 611.87, long
+lines 302.78 → 288.02. The `window-launch` proxy is unchanged. Prose 5 MiB
+still misses D-016 400 ms (not waived). Which probe is the warm-launch
+release evidence is for WIN-003 with the owner. See the
+[evidence](docs/Windows-Launch-Investigation.md#win-003d-startup-before-file-loading).
+
+Validation: `python apps/windows/tools/check.py` passed at `bdb0deb` and
+`60f8142` (Debug/Release 22 core, 23 document, 24 render tests, window
+probes including `external-launch`, installed artifact), 22 reporter tests,
+`python tools/check.py common` (Node from `~/.nvm/versions/node/v24.11.0/bin`
+must be on the Git Bash `PATH`) and `dotnet format`.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+authoritative `python tools/project_state.py --file project.yaml inspect`.
+Confirm PR #116 merged and `develop` is current and clean. On Windows,
+execute **WIN-003E**: capture thread stacks for the Debug Native AOT window
+stall (≥ ~512 KiB load, or the probe exception at 256 KiB). This needs
+cdb/WinDbg or dotnet-dump on the host. If no debugger can be installed, ask
+the owner before starting. Then WIN-003F (hosted smoke top-line drift) and
+WIN-003. Do not waive D-016 or merge `main`. **Valid Windows work remains;
+no platform switch is needed.**
+
 ## WIN-003C closeout (PR #115)
 
 Updated: 2026-12-02 (America/Denver). WIN-003C is closed under D-029.

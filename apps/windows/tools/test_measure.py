@@ -9,21 +9,77 @@ from pathlib import Path
 from unittest.mock import patch
 
 import measure
-from measure import TRACE_MARKS, trace_offsets, validate_window_row
+from measure import LOAD_MARKS, STARTUP_MARKS, TRACE_MARKS, trace_offsets, ui_cpu_ms, validate_window_row
+
+# Root Loaded, then open (WIN-003A proxy).
+WINDOW_ORDER = STARTUP_MARKS + ("on_launched_returned", "root_size_changed", "root_loaded") + LOAD_MARKS + ("first_rendering",)
+
+
+def trace_row(marks: dict[str, int]) -> dict:
+    return {
+        "trace": {"marks_qpc": marks,
+                  "mark_hits": {name: 1 for name in TRACE_MARKS},
+                  "durations_ms": {"core_parse": 1, "core_encode": 2, "host_copy": 3}},
+        "qpc_frequency": 1000, "presented_qpc": 150,
+    }
+
+
+def external_marks() -> dict[str, int]:
+    """Production path: loading starts after core validation, before the window exists."""
+    marks = {name: 100 + i for i, name in enumerate(STARTUP_MARKS)}  # window_activated = 108
+    marks.update({name: 103 + i for i, name in enumerate(LOAD_MARKS[:7])})  # plan_finished = 109
+    marks.update(install_started=115, install_finished=116, on_launched_returned=110,
+                 root_size_changed=111, root_loaded=112, first_rendering=113)
+    return marks
 
 
 class TraceTests(unittest.TestCase):
     def setUp(self):
-        self.row = {
-            "trace": {"marks_qpc": {name: 100 + i for i, name in enumerate(TRACE_MARKS)},
-                      "mark_hits": {name: 1 for name in TRACE_MARKS},
-                      "durations_ms": {"core_parse": 1, "core_encode": 2, "host_copy": 3}},
-            "qpc_frequency": 1000, "presented_qpc": 150,
-        }
+        self.row = trace_row({name: 100 + i for i, name in enumerate(WINDOW_ORDER)})
 
     def test_offsets_use_parent_spawn_clock(self):
         self.assertEqual(trace_offsets(self.row, 90)["main"], 10)
-        self.assertEqual(trace_offsets(self.row, 90)["install_finished"], 27)
+        self.assertEqual(trace_offsets(self.row, 90)["install_finished"], 30)
+
+    def test_external_path_may_load_alongside_window_startup(self):
+        row = trace_row(external_marks())
+        self.assertEqual(trace_offsets(row, 90, "external-launch-trace")["read_started"], 14)
+        # The Loaded-first proxy order does not accept an open before root Loaded.
+        with self.assertRaisesRegex(ValueError, "causal order"):
+            trace_offsets(row, 90)
+
+    def test_external_load_cannot_precede_validation_or_install_before_window(self):
+        for name, value in (("open_requested", 101), ("install_started", 107)):
+            marks = external_marks()
+            marks[name] = value
+            with self.assertRaisesRegex(ValueError, "causal order"):
+                trace_offsets(trace_row(marks), 90, "external-launch-trace")
+
+    def test_first_frame_marks_must_follow_activation_and_return(self):
+        for name, value in (("first_rendering", 107), ("root_size_changed", 151)):
+            marks = external_marks()
+            marks[name] = value
+            with self.assertRaisesRegex(ValueError, "first-frame marks"):
+                trace_offsets(trace_row(marks), 90, "external-launch-trace")
+        marks = external_marks()
+        marks["on_launched_returned"] = 114
+        with self.assertRaisesRegex(ValueError, "preceded the return"):
+            trace_offsets(trace_row(marks), 90, "external-launch-trace")
+
+    def test_ui_cpu_uses_marking_thread_cycles_and_calibration(self):
+        self.row["trace"]["thread_cycles"] = {name: 1000 * i for i, name in enumerate(WINDOW_ORDER)}
+        self.row["trace"]["cycles_per_ms"] = 500
+        cpu = ui_cpu_ms(self.row)
+        self.assertEqual(len(cpu), len(measure.UI_CPU_INTERVALS))
+        self.assertEqual(cpu["main->com_initialized"], 6)
+        self.assertEqual(cpu["window_activated->on_launched_returned"], 2)
+        self.row["trace"]["cycles_per_ms"] = 0
+        with self.assertRaisesRegex(ValueError, "calibration"):
+            ui_cpu_ms(self.row)
+        self.row["trace"]["cycles_per_ms"] = 500
+        del self.row["trace"]["thread_cycles"]["root_loaded"]
+        with self.assertRaisesRegex(ValueError, "invalid UI cycles"):
+            ui_cpu_ms(self.row)
 
     def test_incomplete_trace_is_rejected(self):
         del self.row["trace"]["marks_qpc"]["core_callback"]

@@ -8,21 +8,28 @@ read.
 
 ## Current posture
 
-- WIN-003C (PR #115) is closed under D-029 (Grok review 1 clean: 0/0/0).
-  `RenderPlan.Build` GC work was the bounded contributor: baseline 5 MiB
-  allocated 106.5 MiB, with 80–90 ms of ~186 ms in GC pauses. The builder now
-  reads child slices in place, keeps unsplit runs, shares an empty image list,
-  reuses a leaf run list and stores exact-size `RenderRun[]` per fragment
-  (public `Runs` type change). The exact arrays matter: without them the
-  survivors' gen2 promotion moved into UI-thread `InstallPlan` (2.3 → ~53 ms).
-  Plan digests match the baseline on 43 documents and accounted bytes are unchanged.
-  Paired medians: 5 MiB window plan stage 214.27 → 141.09 ms, warm window
-  launch 906.44 → 821.25 ms; 1 MiB 414.79 → 406.39 ms; long lines unchanged
-  (~317 ms). Both prose profiles still miss D-016 400 ms (not waived).
-  `measure.py plan` and `--binary` support paired runs. Next Windows chain:
-  WIN-003D (startup before load, root Loaded ~240 ms), WIN-003E (Debug window
-  stall, needs a native debugger), WIN-003. Cold/manual/memory/display and
-  clean-machine release gaps remain unwaived.
+- WIN-003D (PR #116) is closed under D-029 (Grok review 1: 0/0/1; the nit
+  was fixed at `60f8142`). Activation to root `Loaded`
+  (~141 ms) is WinUI first-window bring-up: the UI thread uses ~22 ms CPU
+  while the process uses ~185 ms, an empty-`Grid` window keeps the gap, and
+  the dispatcher does not run queued work meanwhile. Window construction
+  (~54 ms) is UI-thread CPU (our control initializers ~16 ms, `Window` base
+  ~20 ms). Production external input already loaded during that wait; the
+  `window-launch` proxy (open on `Loaded`) charged it to every load. The
+  primary instance now starts loading its first local document input right
+  after core validation (`StartupOpen`: loader plus watcher armed before the
+  read); the first window adopts it, skips activation refreshes (which would
+  cancel it) until it settles, and replays an early change. New `external-launch(-trace)`
+  probes and per-mark UI/process CPU. Paired production-path medians: prose
+  1 MiB 352.41 → 321.75 ms, 5 MiB 715.81 → 611.87, long lines 302.78 →
+  288.02; the `window-launch` proxy is unchanged (~407 / 821 / 319). 5 MiB
+  still misses D-016 400 ms, and which probe is the warm-launch release
+  evidence is for WIN-003 with the owner (not waived). Restored sessions
+  are not prefetched. WIN-003C cut render-plan GC (5 MiB plan stage 214 →
+  141 ms). Next Windows chain: WIN-003E (Debug window stall, needs a native
+  debugger), WIN-003F (hosted smoke external-edit top-line drift, 224 vs 222,
+  seen on PRs #115 and #116), WIN-003. Cold/manual/memory/display and clean-machine release
+  gaps remain unwaived.
 
 - Linux release evidence (LNX-003) is split into LNX-003A–G (done),
   CORE-008 (done), LNX-003H (owner manual, Orca, CAP-14 checklist) and

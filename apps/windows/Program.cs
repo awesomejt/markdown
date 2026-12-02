@@ -38,16 +38,17 @@ internal static class Program
     internal static string? RelaunchCheckPhase;
     internal static string? RelaunchCheckPath;
     internal static List<string> StartupInputs = [];
+    internal static StartupOpen? StartupOpen;
     internal static int Result = 1;
     private static Mutex? s_associationPrimaryMutex;
 
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length == 3 && args[0] == "--measure" && args[1] is "window-launch" or "window-launch-trace" or "jump-frame" or "jump-wrong-target" or "viewport-timeout")
+        if (args.Length == 3 && args[0] == "--measure" && args[1] is "window-launch" or "window-launch-trace" or "external-launch" or "external-launch-trace" or "jump-frame" or "jump-wrong-target" or "viewport-timeout")
         {
             WindowMeasureMode = args[1];
-            LaunchTrace.Enabled = args[1] == "window-launch-trace";
+            LaunchTrace.Enabled = args[1] is "window-launch-trace" or "external-launch-trace";
             LaunchTrace.Mark("main");
             args = [args[2]];
         }
@@ -137,6 +138,11 @@ internal static class Program
             LaunchTrace.Mark("core_validation_started");
             CoreRuntime.Validate();
             LaunchTrace.Mark("core_validated");
+            if (ShouldPrefetchStartupInput(StartupInputs, Smoke, AssociationSmoke, RelaunchCheckPhase, WindowMeasureMode))
+            {
+                LaunchTrace.Mark("open_requested");
+                StartupOpen = StartupOpen.TryStart(StartupInputs[0]);
+            }
             WinRT.ComWrappersSupport.InitializeComWrappers();
             LaunchTrace.Mark("com_initialized");
             Application.Start(initialization =>
@@ -185,6 +191,23 @@ internal static class Program
             }
         }
     }
+
+    /// <summary>
+    /// Whether the primary instance starts loading its first external input before WinUI
+    /// starts (WIN-003D). Test and proxy modes keep their own open paths.
+    /// </summary>
+    internal static bool ShouldPrefetchStartupInput(
+        IReadOnlyList<string> startupInputs,
+        bool isSmoke,
+        bool isAssociationSmoke,
+        string? relaunchCheckPhase,
+        string? windowMeasureMode) =>
+        startupInputs.Count > 0 &&
+        !string.Equals(startupInputs[0], NewWindowCommand, StringComparison.Ordinal) &&
+        !isSmoke &&
+        !isAssociationSmoke &&
+        relaunchCheckPhase is null &&
+        windowMeasureMode is null or "external-launch" or "external-launch-trace";
 
     private static string DefaultInstancePipeName()
     {
@@ -439,22 +462,37 @@ public sealed partial class ReaderApp : Application
         LaunchTrace.Mark("on_launched");
         _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         LaunchTrace.Mark("window_construction_started");
-        var window = NewWindow();
+        var startup = Program.StartupOpen;
+        Program.StartupOpen = null;
+        var window = NewWindow(startup?.Loader);
         LaunchTrace.Mark("window_activated");
-        if (Program.WindowMeasureMode is { } mode)
+        if (LaunchTrace.Enabled) TraceFirstFrame(window);
+        var externalMeasure = Program.WindowMeasureMode is "external-launch" or "external-launch-trace";
+        if (Program.WindowMeasureMode is { } mode && !externalMeasure)
         {
+            // Fresh-document proxy: open only after the root is loaded (WIN-003A).
             ((FrameworkElement)window.Content).Loaded += async (_, _) =>
             {
                 LaunchTrace.Mark("root_loaded");
+                LaunchTrace.Mark("open_requested");
                 window.OpenCapability(DocumentCapability.FromPickerPath(Program.StartupInputs[0]));
                 await Measurement.RunWindowAsync(window, mode, CloseAll);
             };
+            LaunchTrace.Mark("on_launched_returned");
             return;
         }
 
-        foreach (var rawInput in Program.StartupInputs)
+        for (var i = 0; i < Program.StartupInputs.Count; i++)
         {
-            _ = OpenExternalInput(rawInput);
+            if (i == 0 && startup is not null)
+            {
+                window.AdoptStartupOpen(startup);
+            }
+            else
+            {
+                LaunchTrace.Mark("open_requested");
+                _ = OpenExternalInput(Program.StartupInputs[i]);
+            }
             _externalDeliveries++;
         }
 
@@ -495,6 +533,18 @@ public sealed partial class ReaderApp : Application
             StartAssociationPipeServer(Program.AssociationPipeName);
         }
 
+        if (Program.WindowMeasureMode is { } externalMode)
+        {
+            // Production external-input path: the load started in Main overlaps window startup.
+            ((FrameworkElement)window.Content).Loaded += async (_, _) =>
+            {
+                LaunchTrace.Mark("root_loaded");
+                await Measurement.RunWindowAsync(window, externalMode, CloseAll);
+            };
+            LaunchTrace.Mark("on_launched_returned");
+            return;
+        }
+
         if (Program.RelaunchCheckPhase is not null && Program.RelaunchCheckPath is not null)
         {
             ((FrameworkElement)window.Content).Loaded += async (_, _) =>
@@ -515,9 +565,28 @@ public sealed partial class ReaderApp : Application
         }
     }
 
-    internal ReaderWindow NewWindow()
+    private static void TraceFirstFrame(ReaderWindow window)
     {
-        var window = new ReaderWindow(this, Preferences);
+        var root = (FrameworkElement)window.Content;
+        SizeChangedEventHandler? sized = null;
+        sized = (_, _) =>
+        {
+            root.SizeChanged -= sized;
+            LaunchTrace.Mark("root_size_changed");
+        };
+        root.SizeChanged += sized;
+        EventHandler<object>? rendering = null;
+        rendering = (_, _) =>
+        {
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= rendering;
+            LaunchTrace.Mark("first_rendering");
+        };
+        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += rendering;
+    }
+
+    internal ReaderWindow NewWindow(DocumentLoader? startupLoader = null)
+    {
+        var window = new ReaderWindow(this, Preferences, startupLoader);
         windows.Add(window);
         window.Closed += (_, _) =>
         {
@@ -1792,12 +1861,14 @@ public sealed partial class ReaderApp : Application
 internal sealed class ReaderWindow : Window
 {
     private readonly ReaderApp _app;
-    internal DocumentLoader Loader { get; } = new();
+    internal DocumentLoader Loader { get; }
     internal ReaderPreferences Preferences { get; }
     internal FolderCapability? ActiveFolder { get; private set; }
     private DocumentWatcher? _watcher;
     private WorkspaceWatcher? _workspaceWatcher;
     private bool _isClosing;
+    // Set until a launch load started before this window existed first settles.
+    private bool _startupLoadPending;
     private CoreDocument? _displayedDoc;
     private DocumentCapability? _recordedRecentCap;
     private string? _pendingRecentFilePath;
@@ -1864,9 +1935,11 @@ internal sealed class ReaderWindow : Window
     private long _workspaceSearchSerial;
     private WorkspaceSearchContentHit? _pendingSearchHit;
 
-    internal ReaderWindow(ReaderApp app, ReaderPreferences preferences)
+    internal ReaderWindow(ReaderApp app, ReaderPreferences preferences, DocumentLoader? startupLoader = null)
     {
         _app = app;
+        Loader = startupLoader ?? new DocumentLoader();
+        _startupLoadPending = startupLoader is not null;
         Preferences = preferences;
         Title = "Markdown";
         AppWindow.Resize(new global::Windows.Graphics.SizeInt32(960, 700));
@@ -1910,7 +1983,10 @@ internal sealed class ReaderWindow : Window
         };
         Activated += (_, args) =>
         {
-            if (!_isClosing && !app.IsShuttingDown && args.WindowActivationState != WindowActivationState.Deactivated && Loader.HasFile)
+            // A refresh would cancel and restart the startup load, which already reads the current
+            // file; its armed watcher reports later edits. Activation inside NewWindow and any
+            // activation before the load settles therefore skip it.
+            if (!_isClosing && !_startupLoadPending && !app.IsShuttingDown && args.WindowActivationState != WindowActivationState.Deactivated && Loader.HasFile)
             {
                 Loader.RefreshExternal();
                 SyncFromLoader();
@@ -2297,25 +2373,48 @@ internal sealed class ReaderWindow : Window
 
     internal void OpenCapability(DocumentCapability capability, string? recentSourcePath = null)
     {
+        BeginOpen(recentSourcePath);
+        if (!string.IsNullOrEmpty(capability.FullPath))
+        {
+            _watcher = new DocumentWatcher(capability.FullPath, ExternalChangeHandler());
+        }
+        Loader.Open(capability);
+        SyncFromLoader();
+    }
+
+    /// <summary>Shows the launch document whose load started before this window existed (WIN-003D).</summary>
+    internal void AdoptStartupOpen(StartupOpen startup)
+    {
+        BeginOpen(recentSourcePath: null);
+        _watcher = startup.Watcher;
+        var changed = ExternalChangeHandler();
+        if (startup.Connect(changed))
+        {
+            changed();
+        }
+        SyncFromLoader();
+    }
+
+    private void BeginOpen(string? recentSourcePath)
+    {
         _pendingLinkAnchor = null;
         _activeFolderError = null;
         _pendingRecentFilePath = recentSourcePath;
         _watcher?.Dispose();
         _watcher = null;
-        if (!string.IsNullOrEmpty(capability.FullPath))
+    }
+
+    private Action ExternalChangeHandler()
+    {
+        var dispatcherQueue = DispatcherQueue;
+        return () =>
         {
-            var dispatcherQueue = DispatcherQueue;
-            _watcher = new DocumentWatcher(capability.FullPath, () =>
+            _ = dispatcherQueue?.TryEnqueue(() =>
             {
-                _ = dispatcherQueue?.TryEnqueue(() =>
-                {
-                    Loader.RefreshExternal();
-                    SyncFromLoader();
-                });
+                Loader.RefreshExternal();
+                SyncFromLoader();
             });
-        }
-        Loader.Open(capability);
-        SyncFromLoader();
+        };
     }
 
     internal void OpenFolderCapability(FolderCapability folder, bool isFromRecents = false, bool sidebarVisible = true)
@@ -2791,6 +2890,10 @@ internal sealed class ReaderWindow : Window
         }
 
         _ = Loader.Poll();
+        if (!Loader.IsLoading)
+        {
+            _startupLoadPending = false;
+        }
         Title = ActiveFolder is not null && !Loader.HasFile
             ? $"Markdown — {ActiveFolder.DisplayName}"
             : Loader.WindowTitle;

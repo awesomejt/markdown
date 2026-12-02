@@ -10,6 +10,21 @@ Where a status line below conflicts with those files, they win.
 
 ## MEMORY.md phase status history
 
+- Superseded 2026-12-02 by WIN-003D: WIN-003C (PR #115) is closed under D-029 (Grok review 1 clean: 0/0/0).
+  `RenderPlan.Build` GC work was the bounded contributor: baseline 5 MiB
+  allocated 106.5 MiB, with 80–90 ms of ~186 ms in GC pauses. The builder now
+  reads child slices in place, keeps unsplit runs, shares an empty image list,
+  reuses a leaf run list and stores exact-size `RenderRun[]` per fragment
+  (public `Runs` type change). The exact arrays matter: without them the
+  survivors' gen2 promotion moved into UI-thread `InstallPlan` (2.3 → ~53 ms).
+  Plan digests match the baseline on 43 documents and accounted bytes are unchanged.
+  Paired medians: 5 MiB window plan stage 214.27 → 141.09 ms, warm window
+  launch 906.44 → 821.25 ms; 1 MiB 414.79 → 406.39 ms; long lines unchanged
+  (~317 ms). Both prose profiles still miss D-016 400 ms (not waived).
+  `measure.py plan` and `--binary` support paired runs. Next Windows chain:
+  WIN-003D (startup before load, root Loaded ~240 ms), WIN-003E (Debug window
+  stall, needs a native debugger), WIN-003. Cold/manual/memory/display and
+  clean-machine release gaps remain unwaived.
 - Superseded 2026-12-02 by WIN-003C: WIN-003B (PR #114) is closed under D-029: window probes now count a launch
   or jump only when the target's native text is realized, matches the plan
   and intersects the viewport, inside an independently computed visible

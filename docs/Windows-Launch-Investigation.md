@@ -1,4 +1,4 @@
-# Windows release performance investigation (WIN-003A–C)
+# Windows release performance investigation (WIN-003A–D)
 
 ## Host and measurement boundary
 
@@ -110,6 +110,8 @@ python apps/windows/tools/check.py
 python tools/check.py all
 python apps/windows/tools/measure.py window-launch --runs 5
 python apps/windows/tools/measure.py window-launch-trace --runs 5
+python apps/windows/tools/measure.py external-launch --runs 5
+python apps/windows/tools/measure.py external-launch-trace --runs 5
 python apps/windows/tools/measure.py jump-frame --runs 5
 python apps/windows/tools/measure.py launch --runs 5
 python apps/windows/tools/measure.py plan --runs 5
@@ -128,9 +130,9 @@ not verify viewport text. WIN-003B (above) adds those checks and records
 valid spreads. No D-016 target is waived by this investigation.
 WIN-003C (below) profiles and reduces platform render-plan construction; WIN-003D
 investigates startup before file loading, including the production
-external-input path and safe overlap; WIN-003E resolves the Debug window
+external-input path and safe overlap (below); WIN-003E resolves the Debug window
 stall. The state chain is
-`WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003E → WIN-003`.
+`WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003E → WIN-003F → WIN-003`. WIN-003F fixes a hosted-runner smoke top-line drift.
 
 Cold launch, whole-window retained memory, real Narrator properties reading,
 mixed-DPI moves, pacing and clean second-machine/SmartScreen installation
@@ -309,7 +311,145 @@ fragments). Reducing that further means changing the run representation the
 reader, find and selection consume, which is a larger change than this
 phase. The rest is text decoding and fragment splitting.
 
+## WIN-003D: startup before file loading
+
+Measured on 2026-12-02 (America/Denver) on the same host and toolchain as
+above. Candidate source `bdb0deb`, clean tree: executable SHA-256
+`ddabc678dc4d5ea7d5186f713e1a827ef0e99de23de573fd9e8da58865b3fc7c`. The
+paired baseline is the same source with the new launch prefetch gate forced
+off, so both binaries carry the same probes: executable
+`42ed733cf05d0b4b60e8eb363d4618069016f82dc830685fd4a2c2164e4c6947`. Both
+use core DLL `22cee020042c97d8727e448813dd20173268274453c2e3d0ae7deab240b48e3e`.
+Fixture hashes are unchanged.
+
+**New evidence.** Trace marks now also record the marking thread's and the
+process's CPU cycle counters (`QueryThreadCycleTime`,
+`QueryProcessCycleTime`). They advance at the invariant TSC rate, which the
+probe calibrates against QPC after the measured interval (3.24–3.40 million
+cycles per ms here, so CPU values carry about ±5%). New marks record the
+return from `OnLaunched`, the root's first `SizeChanged` and the first
+`CompositionTarget.Rendering` callback. The new `external-launch` and
+`external-launch-trace` probes open the document through the production
+external-input path, as a file association or command-line launch does,
+instead of from root `Loaded` as `window-launch` does. Session restoration
+is not exercised; with a document argument the app does not restore.
+
+**Attribution.** Medians from the baseline `window-launch-trace` rows below,
+in milliseconds of elapsed time and of UI-thread CPU:
+
+| Interval | Elapsed | UI-thread CPU |
+| --- | --- | --- |
+| `Main` through COM wrappers | 2.3 | 2.2 |
+| WinUI `Application.Start` to app callback | ~17 | ~16 |
+| Window construction through `Activate` | 54.1 | 40.6 |
+| `OnLaunched` return to root `Loaded` | 141.4 | 22.2 |
+
+Construction is CPU-bound on the UI thread. A temporary build with finer marks
+split it as our control field initializers 16 ms (reader, sidebar, find bar,
+banner), the WinUI `Window` base constructor 19.5 ms, menu and layout tree
+4.4 ms and `Activate` 13 ms. The interval before `Loaded` is not: the UI
+thread uses about 22 ms of CPU while the process uses about 185 ms, so other
+threads (WinUI and the in-process compositor) do the work and the UI thread
+waits. Its dispatcher does not run queued work during the wait: a plan
+finished at 215 ms waited until after `Loaded` at 250 ms to install.
+Replacing the whole window content with an empty `Grid` in a temporary build
+left this interval unchanged (123.5 versus 119.9 ms); removing the menu, the
+reader, the sidebar or the banners each changed it by less than 8 ms. It is
+first-window framework bring-up, not something our window content causes, and
+this task does not change it.
+
+**The proxy and production paths differ.** Production already opened the
+input in `OnLaunched`, right after the window was constructed, so reading and
+parsing overlapped the wait for `Loaded`. The `window-launch` proxy opens
+only after `Loaded` and therefore charges that wait to every load. On the
+baseline, the production path presents 1 MiB prose about 65 ms sooner and
+5 MiB about 110 ms sooner than the proxy (table below).
+
+**Change.** A primary instance whose first startup input is a local
+document now starts loading it right after core validation, before WinUI
+starts (about 24 ms after spawn instead of about 105 ms). `StartupOpen`
+creates the document's loader and arms its file watcher before the read, in
+the same order as a normal open. The first window is constructed with that
+loader. Its activation handler would otherwise call `RefreshExternal`, which
+cancels an in-flight load, and activation runs inside `NewWindow` before the
+window adopts the load. The handler therefore skips the refresh until the
+startup load first settles, so a later activation (for example, focus
+returning from Explorer) cannot restart it either (Grok review 1 nit). On
+adoption the window takes the watcher; a change it reported
+before then is replayed as a normal external-change refresh. Inputs that
+are not local documents, further inputs, the new-window command, session
+restoration, smoke, association-smoke and relaunch checks, and the
+`window-launch` proxy keep their existing paths. Secondary instances still
+forward to the primary before any of this runs.
+
+Starting the two worker threads before WinUI was also tried and rejected.
+`Thread.Start` inside the file dispatcher's lock let the STA UI thread pump
+pending window messages (about 14 ms of XAML work) while the file worker
+waited on the lock. Pre-starting moved the read about 12 ms earlier but left
+`OnLaunched`'s return unchanged and did not change 5 MiB presentation. The
+same pumped work appears as the 2–21 ms UI-thread CPU in the external rows
+between activation and the return from `OnLaunched`.
+
+**Paired five-run spreads.** One warmup per binary and mode, then five fresh
+processes each, alternating order every iteration. Minimum / median /
+maximum in milliseconds, with verified fragment-0 viewport text as in
+WIN-003B.
+
+| Fixture | Probe | Baseline | Candidate |
+| --- | --- | --- | --- |
+| Prose 1 MiB | `window-launch` | 405.58 / 417.11 / 422.32 | 404.79 / 407.15 / 433.65 |
+| Prose 1 MiB | `external-launch` | 340.16 / 352.41 / 357.76 | 303.04 / 321.75 / 324.97 |
+| Prose 5 MiB | `window-launch` | 819.06 / 826.66 / 837.39 | 816.38 / 821.33 / 833.47 |
+| Prose 5 MiB | `external-launch` | 702.58 / 715.81 / 729.82 | 603.79 / 611.87 / 622.58 |
+| Long lines 1 MiB | `window-launch` | 318.05 / 318.16 / 319.75 | 312.25 / 318.90 / 330.36 |
+| Long lines 1 MiB | `external-launch` | 300.97 / 302.78 / 320.81 | 284.58 / 288.02 / 296.76 |
+
+Traced external medians in milliseconds from spawn, baseline → candidate:
+
+| Fixture | Read started | Core callback | Plan finished | Install started | Root `Loaded` | Traced launch |
+| --- | --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | 105.61 → 24.12 | 195.13 → 104.05 | 215.14 → 123.66 | 255.73 → 133.25 | 250.22 → 279.70 | 340.54 → 312.00 |
+| Prose 5 MiB | 108.83 → 25.92 | 489.15 → 403.19 | 636.71 → 543.38 | 638.21 → 549.53 | 250.54 → 259.26 | 718.95 → 623.14 |
+| Long lines 1 MiB | 122.34 → 23.96 | 131.60 → 34.16 | 138.55 → 41.55 | 252.29 → 109.63 | 246.15 → 258.84 | 306.35 → 288.60 |
+
+For 1 MiB documents the plan is now ready before the window is activated and
+installs right after it. Root `Loaded` arrives 10–30 ms later than on the
+baseline, because the installed rows join the first layout (UI-thread CPU
+before `Loaded` rises from about 23 to 36–50 ms), so presentation gains less
+than the load moved. The 5 MiB load remains the critical path: about 358 ms
+of core work and 143 ms of plan construction after a read that now starts
+before WinUI. Its presentation moved by about 104 ms, in line with the
+83 ms earlier read plus the overlapped window startup. Parse submission to
+callback rose by about 7 ms on 5 MiB (350.99 → 357.92) while it runs beside
+window construction, and construction's UI-thread CPU rose by about 4 ms.
+Peak working set is unchanged (prose 1 MiB 167.2 → 165.2 MiB, 5 MiB 390.8
+→ 391.1 MiB, long lines 120.1 → 118.5 MiB).
+
+**Against D-016.** On the production external-input path, prose 1 MiB and
+long lines are within the warm 400 ms proxy target in every run, on the
+baseline and the candidate. Prose 5 MiB still misses it (maximum 622.58 ms).
+The `window-launch` proxy still misses for both prose profiles. Which probe
+is the release evidence for warm launch, and the 5 MiB miss, are for WIN-003
+to dispose with the owner; no target is waived or redefined here. These remain
+in-process frame/compositor proxies, not physical display latency, cold launch
+or restored-session evidence. A session restored without a document argument
+still opens after window construction; prefetching it would need restoration
+state read before WinUI starts, which is not part of this change. Raw rows are
+in ignored `build/windows/win003d/`.
+
 ## Validation
+
+WIN-003D: `python apps/windows/tools/check.py` passed at the implementation
+source. Debug and Release each passed 22 core, 23 document and 24 render
+tests (new: the startup load publishes its document, latches a watcher
+report before a window connects and replays it after, and an untouched file
+connects with nothing pending; the prefetch gate covers each excluded mode),
+smoke, associations, restoration and positive plus negative window probes,
+now including `external-launch` and `external-launch-trace` (Debug on 64 KiB
+slices). The installed artifact passed the full-profile probes and suites.
+The measurement reporter's 22 unit tests passed, including separate causal
+chains for the two open paths, first-frame mark bounds and UI-thread CPU
+calibration.
 
 WIN-003C: `python apps/windows/tools/check.py` passed after each of the two
 implementation commits. Debug and Release each passed 22 core, 22 document
