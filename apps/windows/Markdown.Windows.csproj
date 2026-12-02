@@ -25,6 +25,10 @@
   </PropertyGroup>
   <ItemGroup>
     <LinkerArg Include="/PDBALTPATH:Markdown.Windows.pdb" />
+    <!-- -O implies this. Without it, the first GC that walks WinUI reference trackers
+         runs a lazy CoreLib class constructor that allocates inside that GC and
+         deadlocks the process (WIN-003E). -->
+    <IlcArg Condition="'$(Optimize)' != 'true'" Include="--preinitstatics" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />

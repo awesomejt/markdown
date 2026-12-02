@@ -146,9 +146,7 @@ def main() -> None:
                 if result.returncode != 0 or marker not in result.stdout:
                     print(result.stderr, end="", flush=True)
                     raise SystemExit(f"{profile}: relaunch check {phase} failed")
-        # Debug probes a 64 KiB slice per profile: larger Debug window loads stall (WIN-003E).
-        check_window_probes(output / "Markdown.Windows.exe",
-                            64 * 1024 if profile == "Debug" else None)
+        check_window_probes(output / "Markdown.Windows.exe")
         print(f"{profile}: relaunch restoration and window frame probe passed", flush=True)
 
         print(
