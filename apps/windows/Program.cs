@@ -44,7 +44,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length == 3 && args[0] == "--measure" && args[1] is "window-launch" or "window-launch-trace" or "jump-frame")
+        if (args.Length == 3 && args[0] == "--measure" && args[1] is "window-launch" or "window-launch-trace" or "jump-frame" or "jump-wrong-target" or "viewport-timeout")
         {
             WindowMeasureMode = args[1];
             LaunchTrace.Enabled = args[1] == "window-launch-trace";

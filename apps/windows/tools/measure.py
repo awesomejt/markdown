@@ -10,6 +10,7 @@ import argparse
 import ctypes
 import uuid
 import json
+import math
 import os
 from pathlib import Path
 import statistics
@@ -57,6 +58,40 @@ def trace_offsets(row: dict, before: int) -> dict[str, float]:
     return {name: (marks[name] - before) * 1000 / row["qpc_frequency"] for name in TRACE_MARKS}
 
 
+def validate_window_row(row: dict, mode: str) -> None:
+    """Require observed viewport/target evidence before aggregating frame proxies."""
+    count = row.get("fragments")
+    if type(count) is not int or count < 1:
+        raise ValueError("window probe has no fragments")
+
+    def viewport(evidence: dict, expected: int, index_field: str = "expected_index") -> None:
+        expected_chars = evidence.get("expected_text_characters")
+        observed_chars = evidence.get("observed_text_characters")
+        if (type(evidence.get(index_field)) is not int or evidence[index_field] != expected or
+                type(evidence.get("observed_index")) is not int or evidence["observed_index"] != expected or
+                type(expected_chars) is not int or expected_chars < 1 or
+                type(observed_chars) is not int or observed_chars != expected_chars or
+                evidence.get("row_bound") is not True or
+                evidence.get("correct") is not True or
+                evidence.get("visible") is not True or
+                evidence.get("text_matches") is not True):
+            raise ValueError(f"window probe did not verify visible text for fragment {expected}")
+
+    viewport(row.get("launch_viewport", {}), 0)
+    if mode == "jump-frame":
+        jumps = row.get("jumps", [])
+        targets = (("end", count - 1), ("start", 0), ("middle", count // 2))
+        if len(jumps) != len(targets):
+            raise ValueError("jump probe must report end/start/middle targets")
+        for jump, (name, index) in zip(jumps, targets):
+            if jump.get("name") != name or jump.get("offscreen_before") is not True:
+                raise ValueError(f"jump probe did not start off-screen for {name}")
+            viewport(jump, index, "target_index")
+            value = jump.get("elapsed_ms")
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"jump probe has invalid elapsed_ms for {name}")
+
+
 def app_binary(configuration: str) -> Path:
     path = REPO_ROOT / "build" / "windows" / configuration / "Markdown.Windows.exe"
     if not path.exists():
@@ -86,6 +121,8 @@ def run_measure(binary: Path, mode: str, doc_path: Path) -> dict:
         raise SystemExit(f"No output from: {' '.join(cmd)}")
     text = "\n".join(lines)
     row = json.loads(text)
+    if mode in ("window-launch", "window-launch-trace", "jump-frame"):
+        validate_window_row(row, mode)
     if "presented_qpc" in row:
         row["launch_to_frame_ms"] = (row["presented_qpc"] - before.value) * 1000 / row["qpc_frequency"]
     if mode == "window-launch-trace":
@@ -99,6 +136,26 @@ def spread(values: list[float]) -> dict:
         "median": round(statistics.median(values), 2),
         "max": round(max(values), 2),
     }
+
+
+def check_window_probes(binary: Path) -> None:
+    """Exercise real-window success and failure paths in each development package."""
+    for profile in PROFILES:
+        doc = profile_path(profile)
+        for mode in ("window-launch", "window-launch-trace", "jump-frame"):
+            run_measure(binary, mode, doc)
+        for mode, marker in (("jump-wrong-target", "wrong target"),
+                             ("viewport-timeout", "viewport timeout")):
+            try:
+                run_measure(binary, mode, doc)
+            except subprocess.CalledProcessError as error:
+                if error.returncode != 1 or marker not in error.stderr.lower():
+                    raise RuntimeError(f"{profile}: {mode} failed for an unexpected reason: {error.stderr}") from error
+                if error.stdout.strip():
+                    raise RuntimeError(f"{profile}: {mode} published a success row") from error
+            else:
+                raise RuntimeError(f"{profile}: {mode} incorrectly succeeded")
+        print(f"{binary.parent.name}: {profile} launch/trace/distant jumps and negative probes passed", flush=True)
 
 
 def main():
@@ -125,12 +182,24 @@ def main():
                    "peak_rss_mib": spread([r["peak_rss_mib"] for r in rows]),
                    "realized_rows": [r["realized_rows"] for r in rows], "proxy": rows[0]["proxy"],
                    "cache": "one warmup; warm filesystem caches; no cold-cache claim"}
+            out["launch_viewport_verified"] = True
+            out["warm_launch_target_ms"] = WARM_LAUNCH
+            out["frame_proxy_within_warm_target"] = max(r["launch_to_frame_ms"] for r in rows) <= WARM_LAUNCH
+            out["target_note"] = "Validated viewport text plus frame/compositor proxy; physical presentation remains unverified"
             if args.mode == "window-launch-trace":
                 out["stages_ms"] = {name: spread([r["stages_ms"][name] for r in rows]) for name in TRACE_MARKS}
                 out["core_timings_ms"] = {name: spread([r["trace"]["durations_ms"][name] for r in rows])
                                           for name in ("core_parse", "core_encode", "host_copy")}
             if args.mode == "jump-frame":
-                out["jump_ms"] = spread([v for r in rows for v in r["jump_ms"]])
+                out["jump_target_ms"] = JUMP
+                out["jumps"] = {
+                    target: {
+                        "elapsed_ms": spread([r["jumps"][i]["elapsed_ms"] for r in rows]),
+                        "fragment_indices": [r["jumps"][i]["target_index"] for r in rows],
+                        "offscreen_and_viewport_verified": True,
+                        "frame_proxy_within_target": max(r["jumps"][i]["elapsed_ms"] for r in rows) <= JUMP,
+                    } for i, target in enumerate(("end", "start", "middle"))
+                }
             print(json.dumps(out, indent=2))
         elif args.mode == "launch":
             # Warm up cache once
@@ -140,7 +209,6 @@ def main():
             parse = [r["parse_ms"] for r in rows]
             plan = [r["plan_ms"] for r in rows]
             target = WARM_LAUNCH
-            meets_target = (max(pipeline) <= WARM_LAUNCH) if target is not None else None
             target_note = "In-process pipeline comparison only; not process launch or presented content"
             out = {
                 "profile": name,
@@ -150,7 +218,8 @@ def main():
                 "parse_ms": spread(parse),
                 "plan_ms": spread(plan),
                 "target_ms": target,
-                "meets_target": meets_target,
+                "pipeline_within_warm_target": max(pipeline) <= WARM_LAUNCH,
+                "presentation_measured": False,
                 "target_note": target_note,
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
             }

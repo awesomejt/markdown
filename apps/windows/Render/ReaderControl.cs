@@ -531,6 +531,55 @@ public sealed partial class ReaderControl : UserControl
         }
     }
 
+    /// <summary>
+    /// Returns measurement-only evidence that a fragment's actual row is both bound
+    /// with its expected text and intersects the ListView's scrolling viewport.
+    /// This deliberately does not use FirstVisibleFragmentIndex because that method
+    /// retains a recent-navigation fallback for position restoration.
+    /// </summary>
+    public MeasurementViewportEvidence MeasurementViewportEvidence(int fragmentIndex)
+    {
+        if (_plan is null || fragmentIndex < 0 || fragmentIndex >= _plan.Fragments.Count)
+        {
+            return new MeasurementViewportEvidence(fragmentIndex, 0, 0, false, false, false);
+        }
+
+        var expected = _plan.Fragments[fragmentIndex].Text;
+        var row = _boundRows.FirstOrDefault(candidate => candidate.ItemIndex == fragmentIndex);
+        if (row is null)
+        {
+            return new MeasurementViewportEvidence(fragmentIndex, expected.Length, 0, false, false, false);
+        }
+
+        var textMatches = string.Equals(row.ShownText, expected, StringComparison.Ordinal) && row.RenderedTextMatches(expected);
+        var intersectsViewport = false;
+        if (_scrollViewer is not null && _scrollViewer.ViewportWidth > 0 && _scrollViewer.ViewportHeight > 0 &&
+            row.ActualWidth > 0 && row.ActualHeight > 0 && row.TextBlock.Visibility == Visibility.Visible &&
+            row.TextBlock.ActualWidth > 0 && row.TextBlock.ActualHeight > 0)
+        {
+            try
+            {
+                var topLeft = row.TextBlock.TransformToVisual(_scrollViewer).TransformPoint(default);
+                var rowBounds = new Rect(topLeft.X, topLeft.Y, row.TextBlock.ActualWidth, row.TextBlock.ActualHeight);
+                var viewport = new Rect(0, 0, _scrollViewer.ViewportWidth, _scrollViewer.ViewportHeight);
+                rowBounds.Intersect(viewport);
+                intersectsViewport = !rowBounds.IsEmpty && rowBounds.Width > 0 && rowBounds.Height > 0;
+            }
+            catch (Exception)
+            {
+                // A changing visual tree is not valid viewport evidence.
+            }
+        }
+
+        return new MeasurementViewportEvidence(
+            fragmentIndex,
+            expected.Length,
+            row.ShownText.Length,
+            textMatches,
+            intersectsViewport,
+            true);
+    }
+
     private void OnOutlineSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressOutlineSelection || _outlineList.SelectedIndex < 0 || _plan is null)
@@ -980,4 +1029,16 @@ public sealed partial class ReaderControl : UserControl
         }
         return null;
     }
+}
+
+/// <summary>Stable, content-free state emitted by a measurement probe.</summary>
+public readonly record struct MeasurementViewportEvidence(
+    int TargetIndex,
+    int ExpectedTextCharacters,
+    int ObservedTextCharacters,
+    bool TextMatches,
+    bool IntersectsViewport,
+    bool RowBound)
+{
+    public bool IsCorrectlyVisible => RowBound && TextMatches && IntersectsViewport;
 }

@@ -45,6 +45,47 @@ public sealed partial class RowItem : ListViewItem
     public int ItemIndex { get; private set; } = -1;
     public string ShownText { get; private set; } = string.Empty;
 
+    /// <summary>Checks the actual RichTextBlock inline tree used for presentation.</summary>
+    public bool RenderedTextMatches(string expected)
+    {
+        if (TextBlock.Parent is null || TextBlock.Visibility != Visibility.Visible || TextBlock.ActualWidth <= 0 || TextBlock.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var actual = new System.Text.StringBuilder();
+        foreach (var block in TextBlock.Blocks)
+        {
+            if (block is not Paragraph paragraph || !AppendInlines(paragraph.Inlines, actual))
+            {
+                return false;
+            }
+        }
+        return string.Equals(actual.ToString(), expected, StringComparison.Ordinal);
+    }
+
+    private static bool AppendInlines(InlineCollection inlines, System.Text.StringBuilder result)
+    {
+        foreach (var inline in inlines)
+        {
+            switch (inline)
+            {
+                case Run run:
+                    result.Append(run.Text);
+                    break;
+                case Span span:
+                    if (!AppendInlines(span.Inlines, result)) return false;
+                    break;
+                case LineBreak:
+                    result.Append('\n');
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return true;
+    }
+
     public RowItem()
     {
         MinHeight = 0;

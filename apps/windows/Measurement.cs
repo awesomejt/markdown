@@ -114,20 +114,46 @@ public static partial class Measurement
                 await Task.Delay(25);
             }
             Console.Error.WriteLine("window-measure: frame");
-            await PresentedFrameAsync();
+            var launchViewport = await WaitForCorrectViewportAsync(window.Reader, 0, "launch viewport", TimeSpan.FromSeconds(5));
             Console.Error.WriteLine("window-measure: presented");
             var presented = Qpc();
             var jumps = new JsonArray();
+            var jumpTimes = new JsonArray();
             if (mode == "jump-frame")
             {
                 var plan = window.Reader.CurrentPlan!;
-                foreach (var index in new[] { plan.Fragments.Count - 1, 0, plan.Fragments.Count / 2 })
+                foreach (var (name, index) in new[]
                 {
+                    ("end", plan.Fragments.Count - 1),
+                    ("start", 0),
+                    ("middle", plan.Fragments.Count / 2),
+                })
+                {
+                    var beforeViewport = window.Reader.MeasurementViewportEvidence(index);
+                    if (beforeViewport.IntersectsViewport)
+                    {
+                        throw new InvalidOperationException($"jump {name}: target {index} was already visible before the jump");
+                    }
                     var before = Qpc();
                     window.Reader.ScrollToFragment(index);
-                    await PresentedFrameAsync();
-                    jumps.Add((JsonNode)JsonValue.Create(QpcToMs(before, Qpc())));
+                    var afterViewport = await WaitForCorrectViewportAsync(window.Reader, index, $"jump {name}", TimeSpan.FromSeconds(5));
+                    var elapsedMs = QpcToMs(before, Qpc());
+                    jumps.Add((JsonNode)ViewportReport(name, beforeViewport, afterViewport, offscreenBefore: true, elapsedMs));
+                    jumpTimes.Add((JsonNode)JsonValue.Create(elapsedMs));
                 }
+            }
+            else if (mode == "jump-wrong-target")
+            {
+                var plan = window.Reader.CurrentPlan!;
+                var expected = plan.Fragments.Count - 1;
+                window.Reader.ScrollToFragment(0);
+                await PresentedFrameAsync();
+                ThrowIfNotCorrectlyVisible(window.Reader.MeasurementViewportEvidence(expected), $"jump wrong-target: expected {expected}");
+            }
+            else if (mode == "viewport-timeout")
+            {
+                var target = window.Reader.CurrentPlan!.Fragments.Count - 1;
+                _ = await WaitForCorrectViewportAsync(window.Reader, target, "viewport timeout probe", TimeSpan.FromMilliseconds(100));
             }
             var report = new JsonObject
             {
@@ -136,8 +162,10 @@ public static partial class Measurement
                 ["qpc_frequency"] = s_frequency,
                 ["fragments"] = window.Reader.CurrentPlan!.Fragments.Count,
                 ["realized_rows"] = window.Reader.BoundRows.Count,
+                ["launch_viewport"] = ViewportReport("launch", launchViewport, launchViewport, offscreenBefore: null, elapsedMs: null),
                 ["peak_rss_mib"] = Process.GetCurrentProcess().PeakWorkingSet64 / (1024.0 * 1024.0),
-                ["jump_ms"] = jumps,
+                ["jumps"] = jumps,
+                ["jump_ms"] = jumpTimes,
                 ["proxy"] = "WinUI layout + two CompositionTarget.Rendering callbacks + DwmFlush; not physical display latency",
             };
             if (LaunchTrace.Enabled) report["trace"] = LaunchTrace.Report();
@@ -174,7 +202,59 @@ public static partial class Measurement
             try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
             finally { Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= handler; }
         }
-        _ = DwmFlush();
+        var flushResult = DwmFlush();
+        if (flushResult != 0)
+        {
+            throw new InvalidOperationException($"DwmFlush failed with HRESULT 0x{flushResult:X8}");
+        }
+    }
+
+    private static async Task<MeasurementViewportEvidence> WaitForCorrectViewportAsync(
+        ReaderControl reader, int target, string label, TimeSpan timeout)
+    {
+        var wait = Stopwatch.StartNew();
+        MeasurementViewportEvidence last = default;
+        while (wait.Elapsed < timeout)
+        {
+            last = reader.MeasurementViewportEvidence(target);
+            if (last.IsCorrectlyVisible)
+            {
+                await PresentedFrameAsync();
+                last = reader.MeasurementViewportEvidence(target);
+                if (last.IsCorrectlyVisible) return last;
+            }
+            await Task.Delay(16);
+        }
+        throw new TimeoutException($"{label}: timed out waiting for target {target} (bound={last.RowBound}, textMatches={last.TextMatches}, visible={last.IntersectsViewport})");
+    }
+
+    private static void ThrowIfNotCorrectlyVisible(MeasurementViewportEvidence viewport, string label)
+    {
+        if (!viewport.IsCorrectlyVisible)
+        {
+            throw new InvalidOperationException($"{label}: wrong target (bound={viewport.RowBound}, textMatches={viewport.TextMatches}, visible={viewport.IntersectsViewport})");
+        }
+    }
+
+    private static JsonObject ViewportReport(string name, MeasurementViewportEvidence before,
+        MeasurementViewportEvidence after, bool? offscreenBefore, double? elapsedMs)
+    {
+        var report = new JsonObject
+        {
+            ["name"] = name,
+            ["expected_index"] = after.TargetIndex,
+            ["target_index"] = after.TargetIndex,
+            ["observed_index"] = after.RowBound ? JsonValue.Create(after.TargetIndex) : null,
+            ["expected_text_characters"] = after.ExpectedTextCharacters,
+            ["observed_text_characters"] = after.ObservedTextCharacters,
+            ["row_bound"] = after.RowBound,
+            ["text_matches"] = after.TextMatches,
+            ["visible"] = after.IntersectsViewport,
+            ["correct"] = after.IsCorrectlyVisible,
+        };
+        if (offscreenBefore.HasValue) report["offscreen_before"] = offscreenBefore.Value && !before.IntersectsViewport;
+        if (elapsedMs.HasValue) report["elapsed_ms"] = elapsedMs.Value;
+        return report;
     }
 
     private static int RunLaunch(string? docPath)
@@ -201,7 +281,11 @@ public static partial class Measurement
 
         // Presentation flush
         var flushSw = Stopwatch.StartNew();
-        _ = DwmFlush();
+        var flushResult = DwmFlush();
+        if (flushResult != 0)
+        {
+            throw new InvalidOperationException($"DwmFlush failed with HRESULT 0x{flushResult:X8}");
+        }
         var flushMs = flushSw.Elapsed.TotalMilliseconds;
         var pipelineMs = sw.Elapsed.TotalMilliseconds;
 
@@ -406,7 +490,11 @@ public static partial class Measurement
                 var parseRes = session.ParseBlocking(readBytes, null, copyUnchanged: false);
                 using var newDoc = parseRes.Document ?? throw new InvalidOperationException("refresh parse failed");
                 var newPlan = RenderPlan.Build(newDoc, () => false);
-                _ = DwmFlush();
+                var flushResult = DwmFlush();
+                if (flushResult != 0)
+                {
+                    throw new InvalidOperationException($"DwmFlush failed with HRESULT 0x{flushResult:X8}");
+                }
                 var refreshMs = sw.Elapsed.TotalMilliseconds;
 
                 var topRes = newDoc.ResolveAnchor(savedPosition.Top);
