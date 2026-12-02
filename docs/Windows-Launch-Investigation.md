@@ -36,8 +36,8 @@ loop can add up to approximately 25 ms before starting the frame wait.
 
 `window-launch-trace` uses that same path with opt-in QPC stage marks and
 existing core parse/encode/copy durations. Fixed event names and numbers are
-the only recorded values. Python rejects missing, out-of-order or
-out-of-interval marks. Startup before the first child mark remains part of
+the only recorded values. Python rejects missing, repeated, out-of-order or
+out-of-interval marks and names missing mark/duration fields. Startup before the first child mark remains part of
 the parent total. Stage intervals measure elapsed wall time, including
 dispatch and scheduling; they are not CPU sampling attribution.
 
@@ -145,7 +145,13 @@ consumer, 22 document and 23 render tests each; ordered trace probes;
 WinUI smoke, associations and two-phase restoration. Installed Release
 passed document/render suites, smoke, association, restoration, zero-handle
 core probe and install/uninstall safety checks, with 43 Rust and 19 NuGet
-license entries. The trace reporter's four rejection/offset tests passed.
+license entries. The trace reporter's six rejection/offset tests passed
+after the two minor Grok review fixes (duplicate hit counts and explicit
+missing-field errors); original timing rows retain their original source
+and binary identity.
+Fifteen additional Release trace probes (five per profile) passed the new
+exactly-once count check; these are structural validation, not a replacement
+performance series.
 `python tools/check.py all` passed common checks, formatting, Clippy,
 default/all-feature/model-v2 and Release core tests, goldens, conformance,
 dependency/advisory checks and C ABI/header smoke. An independent read-only

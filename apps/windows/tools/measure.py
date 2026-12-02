@@ -34,13 +34,24 @@ TRACE_MARKS = (
 
 def trace_offsets(row: dict, before: int) -> dict[str, float]:
     """Reject incomplete/out-of-order probes instead of publishing partial timings."""
-    marks = row["trace"]["marks_qpc"]
+    trace = row.get("trace", {})
+    marks = trace.get("marks_qpc", {})
+    missing = [name for name in TRACE_MARKS if name not in marks]
+    if missing:
+        raise ValueError(f"launch trace missing marks: {missing}")
+    hits = trace.get("mark_hits", {})
+    invalid_hits = [name for name in TRACE_MARKS if hits.get(name) != 1]
+    if invalid_hits:
+        raise ValueError(f"launch trace marks must fire exactly once: {invalid_hits}")
     ticks = [marks[name] for name in TRACE_MARKS]
     if row["qpc_frequency"] <= 0 or not before <= ticks[0] or ticks[-1] > row["presented_qpc"]:
         raise ValueError("launch trace falls outside the process/frame interval")
     if any(a > b for a, b in zip(ticks, ticks[1:])):
         raise ValueError("launch trace is out of causal order")
-    durations = row["trace"]["durations_ms"]
+    durations = trace.get("durations_ms", {})
+    missing = [name for name in ("core_parse", "core_encode", "host_copy") if name not in durations]
+    if missing:
+        raise ValueError(f"launch trace missing durations: {missing}")
     if any(durations[name] < 0 for name in ("core_parse", "core_encode", "host_copy")):
         raise ValueError("negative core timing")
     return {name: (marks[name] - before) * 1000 / row["qpc_frequency"] for name in TRACE_MARKS}

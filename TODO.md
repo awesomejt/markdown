@@ -634,6 +634,8 @@ CORE-006 no longer carry. The three host chains are independent.
   response snapshots may alias live project data, changing replayed responses
   and causing YAML anchor churn. Reproduce and fix in a separate reviewed tool
   task; do not assume that suppressing aliases alone fixes replay semantics.
+  PR #113's Grok review again noted anchor-renumbering noise; its state changes
+  use the required helper and leave this existing tool follow-up open.
 
 - **WIN-001A / PR #53 clock nit:** before the next cross-machine pass handoff,
   the owner should check Windows time synchronization. `w32tm /query /status`

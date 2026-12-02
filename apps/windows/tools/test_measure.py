@@ -9,6 +9,7 @@ class TraceTests(unittest.TestCase):
     def setUp(self):
         self.row = {
             "trace": {"marks_qpc": {name: 100 + i for i, name in enumerate(TRACE_MARKS)},
+                      "mark_hits": {name: 1 for name in TRACE_MARKS},
                       "durations_ms": {"core_parse": 1, "core_encode": 2, "host_copy": 3}},
             "qpc_frequency": 1000, "presented_qpc": 150,
         }
@@ -19,7 +20,20 @@ class TraceTests(unittest.TestCase):
 
     def test_incomplete_trace_is_rejected(self):
         del self.row["trace"]["marks_qpc"]["core_callback"]
-        with self.assertRaises(KeyError):
+        with self.assertRaisesRegex(ValueError, "missing marks.*core_callback"):
+            trace_offsets(self.row, 90)
+
+    def test_missing_duration_has_an_actionable_error(self):
+        del self.row["trace"]["durations_ms"]["core_encode"]
+        with self.assertRaisesRegex(ValueError, "missing durations.*core_encode"):
+            trace_offsets(self.row, 90)
+
+    def test_duplicate_or_missing_hit_counts_are_rejected(self):
+        self.row["trace"]["mark_hits"]["core_callback"] = 2
+        with self.assertRaisesRegex(ValueError, "exactly once.*core_callback"):
+            trace_offsets(self.row, 90)
+        del self.row["trace"]["mark_hits"]["core_callback"]
+        with self.assertRaisesRegex(ValueError, "exactly once.*core_callback"):
             trace_offsets(self.row, 90)
 
     def test_invalid_clock_order_is_rejected(self):
