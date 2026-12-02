@@ -1,4 +1,4 @@
-# Windows release performance investigation (WIN-003A)
+# Windows release performance investigation (WIN-003A, WIN-003B)
 
 ## Host and measurement boundary
 
@@ -120,17 +120,15 @@ durations and must not be added to the encompassing callback interval.
 
 ## Evidence limits and remaining release work
 
-The existing `jump-frame` probe requests end/start/middle fragments and waits
-for the frame proxy, but does not assert that the requested target is
-realized and visible. Its fast values cannot establish valid off-screen
-jump acceptance. Correctness checks and reporting need a focused follow-up.
-The launch probe also needs explicit viewport text verification before
-stronger presentation claims. No D-016 target is waived by this investigation.
-WIN-003B owns these probe and reporting corrections and precedes WIN-003.
+WIN-003A's `jump-frame` probe requested end/start/middle fragments without
+asserting that the target was realized and visible, and its launch probe did
+not verify viewport text. WIN-003B (above) adds those checks and records
+valid spreads. No D-016 target is waived by this investigation.
 WIN-003C then profiles/reduces platform render-plan construction; WIN-003D
 investigates startup before file loading, including the production
-external-input path and safe overlap. The state chain is
-`WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003`.
+external-input path and safe overlap; WIN-003E resolves the Debug window
+stall. The state chain is
+`WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003E → WIN-003`.
 
 Cold launch, whole-window retained memory, real Narrator properties reading,
 mixed-DPI moves, pacing and clean second-machine/SmartScreen installation
@@ -138,9 +136,81 @@ remain open for WIN-003 and DESK-002. The existing
 [Windows MVP acceptance](Windows-MVP-Acceptance.md) retains functional evidence
 and its original measurements.
 
+## WIN-003B: verified viewport and off-screen jump evidence
+
+Measured on 2026-12-01 (America/Denver) on the same host and toolchain as
+above. Source `3c0536f`, clean tree. Release executable SHA-256
+`f3b618ba87b20272b11b5574f8566bf66b74b2e72c78a428bbc0d5593bb331e3`,
+bundled core DLL SHA-256
+`22cdb6503809352d81b76c2979592e9b40e722deee5a83c188ef760d1af0785e`.
+The executable was built by the native check from a working tree whose
+content is that commit. Fixture hashes are unchanged from the WIN-003A table.
+
+**What the probes now prove.** `window-launch`, `window-launch-trace` and
+`jump-frame` report success only when the target fragment's row is realized,
+its `RichTextBlock` inline text equals the plan fragment exactly, and the text
+block intersects the ListView scroll viewport. That condition must hold both
+before and after a frame proxy wait. The launch target is fragment 0. Jumps
+go to the end, start and middle fragments in that order. Each jump target
+must be outside the viewport before the jump, so start is measured after
+end. Output carries indices, character counts and booleans, never document
+text. `measure.py` rejects a row that lacks any of this evidence, and
+compares each target's maximum, not only its median, with D-016.
+
+`jump-wrong-target` and `viewport-timeout` are negative probes. The first
+jumps to the start but asserts the end fragment; the second waits 100 ms
+for the end fragment without scrolling. The native check requires each to
+fail with its own error and no success row.
+
+Each cell is minimum / median / maximum in milliseconds over five fresh
+processes after one warmup, with mode order alternating as in WIN-003A.
+
+| Fixture | Fragments | Warm window launch | Traced launch | End jump | Start jump | Middle jump |
+| --- | --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | 24,272 | 420.76 / 422.14 / 434.13 | 421.16 / 422.21 / 436.09 | 33.04 / 33.35 / 33.68 | 32.86 / 32.97 / 33.33 | 32.95 / 33.21 / 33.61 |
+| Prose 5 MiB | 121,362 | 890.66 / 912.31 / 934.85 | 887.45 / 910.98 / 920.04 | 32.71 / 33.22 / 33.62 | 32.96 / 33.18 / 33.82 | 32.84 / 33.03 / 33.46 |
+| Long lines 1 MiB | 2,049 | 320.34 / 328.78 / 332.49 | 316.01 / 323.54 / 333.28 | 32.73 / 33.26 / 33.43 | 32.27 / 32.71 / 33.17 | 32.69 / 33.10 / 33.34 |
+
+Every run reported the expected target indices (end = fragments − 1,
+start 0, middle = fragments / 2). Untraced peak working-set medians are
+177.0 / 405.1 / 120.9 MiB.
+
+Launch values sit about 20 ms above WIN-003A because success now also
+requires verified viewport text, polled every 16 ms and confirmed across a
+second frame wait. Both prose profiles still miss the D-016 warm 400 ms
+target; long lines stays within it. Distant jumps are now valid off-screen
+evidence within the 150 ms proxy target. They cluster near two 60 Hz frames,
+the floor set by the probe's two `CompositionTarget.Rendering` turns. All
+values remain in-process frame/compositor proxies, not physical display
+latency, cold launch or restored-session evidence. No target is waived.
+Raw rows are in ignored `build/windows/win003b/`.
+
+**Debug-only stall (WIN-003E).** The Debug Native AOT package stops making
+progress while loading a document of about 512 KiB or more in a real
+window. It also stalls while throwing the negative probes' exception on a
+256 KiB document. A 64 KiB document passes. CPU stays idle, and the probe's
+independent 40 s watchdog thread also stops. The stall precedes any WIN-003B
+code: WIN-003A's checker loaded only a small document in Debug.
+`DOTNET_GCgen0size` and `DOTNET_gcConcurrent=0` do not change it. The same
+sources built as Release pass every full profile repeatedly, and the
+windowless Debug `launch` pipeline handles 1 MiB in about 500 ms. No native
+debugger was available on this host to capture thread stacks. Until WIN-003E
+resolves it, the Debug check probes a 64 KiB slice of each profile (cut at a
+line break, or inside a long line on a UTF-8 boundary). Release and the
+installed artifact probe the full profiles.
+
 ## Validation
 
-`python apps/windows/tools/check.py` passed Debug and Release: 22 core
+WIN-003B: `python apps/windows/tools/check.py` passed. Debug and Release
+each passed 22 core, 22 document and 23 render tests, smoke, associations,
+restoration, and positive plus negative window probes: Debug on 64 KiB
+slices, Release on all three full profiles. The installed Release artifact
+passed the same full-profile probes with document and render suites, smoke,
+association, restoration, zero-handle core probe and uninstall checks. The
+measurement reporter's 15 unit tests passed. The Debug slice probes also
+passed three consecutive standalone runs.
+
+WIN-003A: `python apps/windows/tools/check.py` passed Debug and Release: 22 core
 consumer, 22 document and 23 render tests each; ordered trace probes;
 WinUI smoke, associations and two-phase restoration. Installed Release
 passed document/render suites, smoke, association, restoration, zero-handle

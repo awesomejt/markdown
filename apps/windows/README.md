@@ -355,5 +355,7 @@ Its `launch` output labels the comparison as an in-process pipeline value.
 Neither measurement proves physical display latency or cold-launch acceptance.
 The native checker exercises successful probes and deliberately wrong-target
 and timeout failures for every profile in Debug, Release and the installed
-development artifact. Probe output contains indices, counts and booleans,
-without document text.
+development artifact. Debug probes a 64 KiB slice of each profile because
+Debug window loads of about 512 KiB or more currently stall (WIN-003E);
+Release and the installed artifact probe the full profiles. Probe output
+contains indices, counts and booleans, without document text.

@@ -548,6 +548,14 @@ CORE-006 no longer carry. The three host chains are independent.
   including ~135 ms after activation), assess safe load overlap or a bounded
   construction fix, and verify external-input, association and restoration
   behavior. Elapsed delay is not assumed to be removable CPU work.
+- **WIN-003E — Resolve the Debug window stall on larger documents.** After
+  WIN-003D, find why the Debug Native AOT package stops making progress, with
+  idle CPU and a stopped watchdog thread, while loading a document of about
+  512 KiB or more in a real window, or while throwing a probe exception on a
+  256 KiB one. Capture thread stacks with a native debugger, establish
+  whether Release can reach the same state, fix the cause, and restore
+  full-profile Debug window probes in `apps/windows/tools/check.py`. See the
+  [Windows investigation](docs/Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence).
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -592,7 +600,7 @@ CORE-006 no longer carry. The three host chains are independent.
   split into LNX-003G, LNX-003H and CORE-008, then LNX-003I and LNX-003; see
   [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md). Windows still
   has a [host-local investigation](docs/Windows-Launch-Investigation.md)
-  (WIN-003A), with probe, plan and startup follow-ups in WIN-003B–D.
+  (WIN-003A), with probe, plan, startup and Debug-stall follow-ups in WIN-003B–E.
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -749,8 +757,10 @@ They stay open until fixed or explicitly accepted; none is waived.
   WIN-003A rebaselines warm launch after CORE-007/008: prose 1 MiB
   396.27 / 401.22 / 417.86 ms, prose 5 MiB 875.12 / 886.27 / 915.10 ms,
   long lines 297.64 / 300.34 / 315.41 ms. Both prose profiles still miss.
-  The existing jump probe does not verify target visibility; WIN-003B must
-  establish valid off-screen evidence before accepting its fast timings.
+  WIN-003B verifies viewport text and off-screen targets: warm launch
+  422.14 / 912.31 / 328.78 ms medians (prose 1 MiB / 5 MiB / long lines),
+  so both prose profiles still miss; verified end/start/middle jumps take at
+  most 33.82 ms.
   Linux `window-launch` is now measured end-to-end
   from process spawn to GTK `after-paint` (LNX-002F: `prose-1mib` median
   357.83 ms / max 368.30 ms <= 400 ms; `long-lines-1mib` median
@@ -821,7 +831,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
