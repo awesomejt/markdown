@@ -1,4 +1,4 @@
-# Windows release performance investigation (WIN-003A–D)
+# Windows release performance investigation (WIN-003A–F)
 
 ## Host and measurement boundary
 
@@ -486,7 +486,58 @@ Debug 64 KiB slice workaround is removed: the native checker probes all
 three full profiles in Debug, Release and the installed artifact.
 Release code generation is unchanged (it already had the option).
 
+## WIN-003F: external-edit top-line drift
+
+Investigated on 2026-12-02 (America/Denver) on the same Windows host and
+pinned toolchain. The hosted Release/installed failures on PRs #115 and #116
+reported `firstVis=224, target=222`. Ten baseline Release smokes passed
+locally, but temporary geometry tracing exposed an incorrect saved position:
+the restored heading 222 started at -0.2 DIPs with 52 DIPs of height, yet
+`FirstVisibleFragmentIndex` returned 223. The heading still intersected the
+viewport. The algorithm preferred every nonnegative row top over a clipped
+row, so it selected the first fully visible row instead of the first visible
+row. A later refresh/reload could save and restore that successor again.
+This explains how tiny layout/rounding differences can accumulate into the
+reported two-fragment drift; the exact hosted timing was not reproduced.
+
+The fix chooses the smallest top among nonzero-height rows intersecting the
+viewport, including negative tops. It preserves the actual visible fragment
+rather than a requested-scroll fallback. No delayed corrective scroll or
+assertion tolerance increase is used. Temporary tracing was removed.
+
+The native smoke now scrolls the Part 80 heading eight DIPs above the viewport
+and requires its saved core anchor to resolve to that exact heading fragment.
+With the original algorithm this deterministically fails (`saved=162,
+expected=161`); with the fix it passes. The same partially clipped placement
+then goes through external editing, deletion/reappearance, manual Reload and
+restoration with the existing top-line and `marked` selection assertions.
+The native checker runs three fresh smokes in each of Debug, Release and the
+installed artifact, including on hosted `windows-native` CI.
+
+Ten consecutive fixed Release smokes passed locally before the complete
+native validation. Raw reproduction/tracing and check logs are in ignored
+`build/windows/win003f/`. This change does not address the unwaived D-016,
+manual accessibility/display or clean-machine release evidence gaps.
+
+Locked restore/publish also reports NU1903 for the existing ILCompiler
+10.0.13 pin. The [Brotli decoder advisory](https://github.com/advisories/GHSA-p3jp-9v83-76w9)
+lists 10.0.14 as patched. Applicability and remediation are tracked separately
+as WIN-003G before WIN-003; this fix does not change the compiler/runtime or
+suppress the warning.
+
 ## Validation
+
+WIN-003F: `python apps/windows/tools/check.py` passed on the final source:
+Debug and Release each passed 22 core, 23 document and 24 render tests,
+three fresh smokes, associations, relaunch and all full-profile positive and
+negative window probes. The installed artifact passed its document/render
+suites, three fresh smokes, associations, relaunch, full-profile probes,
+zero-handle core probe and safe uninstall. The deterministic clipping check
+ran in every smoke. Independent read-only review found no remaining defect
+after the smoke used a bounded geometry wait and the Native AOT cast helper.
+`python tools/check.py all` also passed common checks, formatting, Clippy,
+default/all-feature/model-v2 and release Rust tests, goldens, hostile/budget
+checks, dependency/advisory checks and MSVC C ABI/header smoke.
 
 WIN-003E: `python apps/windows/tools/check.py` passed with the fix. Debug
 and Release each passed 22 core, 23 document and 24 render tests, smoke,

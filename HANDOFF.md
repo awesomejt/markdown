@@ -1,5 +1,30 @@
 # Agent Session and Platform Handoff
 
+## WIN-003F review-ready handoff
+
+Updated: 2026-12-02 (America/Denver). Branch
+`fix/win-003f-external-edit-position` is ready for its task PR into `develop`.
+After creating the PR, monitor all review channels (including the owner's
+Grok-heading review) and CI. No Grok review has been requested or completed
+yet. Resume this task for approved closeout; do not mark it complete before
+review. Use `gh pr view fix/win-003f-external-edit-position` to find its PR.
+
+The first-visible calculation skipped partially clipped rows, advancing saved
+anchors. A deterministic smoke clips Part 80 and requires its saved anchor to
+resolve to that exact fragment: old calculation fails (162 vs 161), fixed
+calculation passes. The existing top-line and selection assertions remain.
+Native Debug/Release pass 22 core, 23 document and 24 render tests each;
+three fresh smokes per Debug/Release/installed artifact, associations,
+restoration, full-profile positive/negative probes and relocated artifact
+checks pass. Ten additional Release smokes passed. `tools/check.py all`
+passed; final documentation/common checks are run before the commit.
+Independent read-only review is clear.
+
+WIN-003G was materialized through the state helper after native validation
+reported NU1903 for the existing ILCompiler 10.0.13 pin. It tracks the Brotli
+advisory before WIN-003. No compiler/runtime changes or warning suppression
+are part of WIN-003F. Valid Windows work remains; no platform switch needed.
+
 ## WIN-003E closeout (PR #117)
 
 Updated: 2026-12-02 (America/Denver). WIN-003E is closed under D-029.

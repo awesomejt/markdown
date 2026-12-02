@@ -162,17 +162,12 @@ public sealed partial class ReaderControl : UserControl
                 var transform = row.TransformToVisual(_documentList);
                 var top = transform.TransformPoint(default).Y;
                 var height = row.ActualHeight;
-                if (top + height > 0)
+                // Keep the first intersecting row, even when its top is clipped.
+                // Choosing the first fully visible row advances the saved anchor on refresh.
+                if (height > 0 && top + height > 0 && top < minDistance)
                 {
-                    if (top >= 0 && top < minDistance)
-                    {
-                        minDistance = top;
-                        topRow = row;
-                    }
-                    else if (topRow is null && top < 0 && (top + height) > 0)
-                    {
-                        topRow = row;
-                    }
+                    minDistance = top;
+                    topRow = row;
                 }
             }
             catch

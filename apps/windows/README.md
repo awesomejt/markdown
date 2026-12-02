@@ -117,7 +117,11 @@ dispatcher, so a queued watcher/activation refresh cannot cancel the controlled
 reload before its read barrier is entered. This synchronization applies only to
 `--smoke`; normal reading and refresh remain asynchronous. Position assertions
 wait up to three seconds for WinUI layout without relaxing their position or
-selection checks. The smoke arms its failure watchdog before closing the last
+selection checks. WIN-003F also clips a heading deliberately and verifies that
+its saved anchor identifies the partially visible row, preventing successive
+refreshes from advancing to the next fully visible row. Debug, Release and
+installed-artifact validation each run three fresh smoke processes. The smoke
+arms its failure watchdog before closing the last
 window and uses the existing smoke-only process-detach bypass immediately after
 verifying closed windows and zero owned core handles.
 

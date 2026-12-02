@@ -563,6 +563,16 @@ CORE-006 no longer carry. The three host chains are independent.
   stable through the 3 s settle loop; seen on PRs #115 and #116, re-runs
   pass). Fix the cause while keeping the exact top-line and selection
   assertions, and confirm repeated local and hosted smoke passes.
+- **WIN-003G — Assess and remediate the Windows Native AOT Brotli advisory.**
+  After WIN-003F, verify applicability of
+  [GHSA-p3jp-9v83-76w9](https://github.com/advisories/GHSA-p3jp-9v83-76w9)
+  to the shipped artifact and build/runtime packs. WIN-003F validation emits
+  NU1903 for pinned ILCompiler 10.0.13; the advisory lists 10.0.14 as patched.
+  Remediate affected pinned versions or record an evidence-backed disposition
+  before WIN-003. Run locked restore, Debug/Release/installed native checks
+  (including full-profile Debug preinitialization guards), common checks and
+  hosted CI for tooling changes. Do not silently suppress the warning; any
+  residual exposure needs owner disposition.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -838,7 +848,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003

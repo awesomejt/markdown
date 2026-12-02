@@ -109,7 +109,10 @@ def main() -> None:
         run_app([exe, "--core-tests"], cwd=output, env=env, timeout=180)
         run_app([exe, "--document-tests"], cwd=output, env=env, timeout=120)
         run_app([exe, "--render-tests"], cwd=output, env=env, timeout=120)
-        run_app([exe, "--smoke"], cwd=output, env=env, timeout=60)
+        # Repeated fresh processes guard the hosted external-edit position regression.
+        for attempt in range(3):
+            print(f"smoke repetition {attempt + 1}/3", flush=True)
+            run_app([exe, "--smoke"], cwd=output, env=env, timeout=60)
         check_association(output / "Markdown.Windows.exe")
 
         # Real state restoration: save window with reading position, relaunch, expect
