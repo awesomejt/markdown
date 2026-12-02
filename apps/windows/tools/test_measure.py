@@ -2,8 +2,10 @@
 import copy
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 import measure
@@ -116,6 +118,22 @@ class ViewportTests(unittest.TestCase):
             row["jumps"][0]["elapsed_ms"] = value
             with self.assertRaisesRegex(ValueError, "elapsed_ms"):
                 validate_window_row(row, "jump-frame")
+
+
+class PrefixTests(unittest.TestCase):
+    def prefix(self, content: bytes, limit: int) -> bytes:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source" / "profile.md"
+            source.parent.mkdir()
+            source.write_bytes(content)
+            return measure.profile_prefix(source, Path(directory), limit).read_bytes()
+
+    def test_prefix_ends_at_a_line_break_within_the_limit(self):
+        self.assertEqual(self.prefix(b"# A\n\nfirst line\nsecond line\n", 22), b"# A\n\nfirst line\n")
+
+    def test_long_line_is_cut_on_a_character_boundary(self):
+        # "é" is two bytes; the 12-byte cut (13 less the final newline) splits the fourth.
+        self.assertEqual(self.prefix(b"# A\n\n" + ("é" * 10).encode() + b"\n", 13), b"# A\n\n" + ("é" * 3).encode() + b"\n")
 
 
 class ReportingTests(unittest.TestCase):

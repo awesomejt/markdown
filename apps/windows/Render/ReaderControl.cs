@@ -553,15 +553,18 @@ public sealed partial class ReaderControl : UserControl
 
         var textMatches = string.Equals(row.ShownText, expected, StringComparison.Ordinal) && row.RenderedTextMatches(expected);
         var intersectsViewport = false;
-        if (_scrollViewer is not null && _scrollViewer.ViewportWidth > 0 && _scrollViewer.ViewportHeight > 0 &&
+        // SetPlan can run before the ListView template exists on first launch, leaving
+        // _scrollViewer unset; look it up locally so the probe does not alter reader state.
+        var scrollViewer = _scrollViewer ?? FindScrollViewer(_documentList);
+        if (scrollViewer is not null && scrollViewer.ViewportWidth > 0 && scrollViewer.ViewportHeight > 0 &&
             row.ActualWidth > 0 && row.ActualHeight > 0 && row.TextBlock.Visibility == Visibility.Visible &&
             row.TextBlock.ActualWidth > 0 && row.TextBlock.ActualHeight > 0)
         {
             try
             {
-                var topLeft = row.TextBlock.TransformToVisual(_scrollViewer).TransformPoint(default);
+                var topLeft = row.TextBlock.TransformToVisual(scrollViewer).TransformPoint(default);
                 var rowBounds = new Rect(topLeft.X, topLeft.Y, row.TextBlock.ActualWidth, row.TextBlock.ActualHeight);
-                var viewport = new Rect(0, 0, _scrollViewer.ViewportWidth, _scrollViewer.ViewportHeight);
+                var viewport = new Rect(0, 0, scrollViewer.ViewportWidth, scrollViewer.ViewportHeight);
                 rowBounds.Intersect(viewport);
                 intersectsViewport = !rowBounds.IsEmpty && rowBounds.Width > 0 && rowBounds.Height > 0;
             }

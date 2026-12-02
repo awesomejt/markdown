@@ -138,24 +138,59 @@ def spread(values: list[float]) -> dict:
     }
 
 
-def check_window_probes(binary: Path) -> None:
-    """Exercise real-window success and failure paths in each development package."""
-    for profile in PROFILES:
-        doc = profile_path(profile)
-        for mode in ("window-launch", "window-launch-trace", "jump-frame"):
+def profile_prefix(source: Path, directory: Path, limit: int) -> Path:
+    """Copy at most `limit` leading bytes of a profile, ending at a line break.
+
+    Cut at the last line break in the second half of the slice; a profile whose
+    lines are longer (long-lines) is cut inside the line, on a UTF-8 boundary.
+    """
+    data = source.read_bytes()[:limit]
+    end = data.rfind(b"\n", limit // 2)
+    if end >= 0:
+        data = data[:end + 1]
+    else:
+        data = data[:limit - 1].decode("utf-8", errors="ignore").encode("utf-8") + b"\n"
+    path = directory / source.name
+    path.write_bytes(data)
+    return path
+
+
+def check_window_probes(binary: Path, prefix_bytes: int | None = None) -> None:
+    """Exercise real-window success and failure paths in each development package.
+
+    `prefix_bytes` probes a leading slice of each profile instead of the whole file.
+    The Debug package uses it: Debug windows stall on larger documents (WIN-003E).
+    """
+    with tempfile.TemporaryDirectory(prefix="markdown-window-probes-") as directory:
+        for profile in PROFILES:
+            doc = profile_path(profile)
+            if prefix_bytes is not None:
+                doc = profile_prefix(doc, Path(directory), prefix_bytes)
+            check_profile_probes(binary, profile, doc)
+
+
+def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
+    label = f"{binary.parent.name}: {profile} ({doc.stat().st_size} bytes)"
+    for mode in ("window-launch", "window-launch-trace", "jump-frame"):
+        print(f"{label} {mode}", flush=True)
+        try:
             run_measure(binary, mode, doc)
-        for mode, marker in (("jump-wrong-target", "wrong target"),
-                             ("viewport-timeout", "viewport timeout")):
-            try:
-                run_measure(binary, mode, doc)
-            except subprocess.CalledProcessError as error:
-                if error.returncode != 1 or marker not in error.stderr.lower():
-                    raise RuntimeError(f"{profile}: {mode} failed for an unexpected reason: {error.stderr}") from error
-                if error.stdout.strip():
-                    raise RuntimeError(f"{profile}: {mode} published a success row") from error
-            else:
-                raise RuntimeError(f"{profile}: {mode} incorrectly succeeded")
-        print(f"{binary.parent.name}: {profile} launch/trace/distant jumps and negative probes passed", flush=True)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            stderr = error.stderr.decode(errors="replace") if isinstance(error.stderr, bytes) else error.stderr
+            print(stderr or "", file=sys.stderr, flush=True)
+            raise
+    for mode, marker in (("jump-wrong-target", "wrong target"),
+                         ("viewport-timeout", "viewport timeout")):
+        try:
+            run_measure(binary, mode, doc)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 1 or marker not in error.stderr.lower():
+                raise RuntimeError(f"{profile}: {mode} failed for an unexpected reason: {error.stderr}") from error
+            if error.stdout.strip():
+                raise RuntimeError(f"{profile}: {mode} published a success row") from error
+        else:
+            raise RuntimeError(f"{profile}: {mode} incorrectly succeeded")
+    print(f"{label} launch/trace/distant jumps and negative probes passed", flush=True)
 
 
 def main():
