@@ -163,6 +163,11 @@ window-frame probes, license inventory (42 Rust + 19 NuGet), installed diagnosti
 zero-handle core probe and install/uninstall safety checks. `python tools/check.py common` passes fixture/schema/capability/conformance, tool tests, local links
 and Markdown lint. No core dependency or ABI change is included.
 
+The later [WIN-003A investigation](Windows-Launch-Investigation.md) records
+a native warm-launch rebaseline after CORE-007/008, opt-in stage timings
+and bounded follow-up phases. Its findings do not replace this functional
+aggregate's original evidence or waive the remaining release gaps.
+
 The existing in-process `repeated --count 20` harness reports final RSS of
 51.18 MiB (1 MiB prose), 199.70 MiB (5 MiB prose) and 17.27 MiB (long lines),
 from 14/18/14 MiB baselines. Its per-load RSS samples include a live plan/document

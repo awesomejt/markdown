@@ -44,9 +44,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length == 3 && args[0] == "--measure" && args[1] is "window-launch" or "jump-frame")
+        if (args.Length == 3 && args[0] == "--measure" && args[1] is "window-launch" or "window-launch-trace" or "jump-frame")
         {
             WindowMeasureMode = args[1];
+            LaunchTrace.Enabled = args[1] == "window-launch-trace";
+            LaunchTrace.Mark("main");
             args = [args[2]];
         }
         if (args.SequenceEqual(["--version"]))
@@ -132,14 +134,19 @@ internal static class Program
 
         try
         {
+            LaunchTrace.Mark("core_validation_started");
             CoreRuntime.Validate();
+            LaunchTrace.Mark("core_validated");
             WinRT.ComWrappersSupport.InitializeComWrappers();
+            LaunchTrace.Mark("com_initialized");
             Application.Start(initialization =>
             {
+                LaunchTrace.Mark("application_start_callback");
                 SynchronizationContext.SetSynchronizationContext(
                     new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(
                         Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()));
                 _ = new ReaderApp();
+                LaunchTrace.Mark("app_constructed");
                 // end of Application.Start
             });
 
@@ -429,12 +436,16 @@ public sealed partial class ReaderApp : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        LaunchTrace.Mark("on_launched");
         _dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        LaunchTrace.Mark("window_construction_started");
         var window = NewWindow();
+        LaunchTrace.Mark("window_activated");
         if (Program.WindowMeasureMode is { } mode)
         {
             ((FrameworkElement)window.Content).Loaded += async (_, _) =>
             {
+                LaunchTrace.Mark("root_loaded");
                 window.OpenCapability(DocumentCapability.FromPickerPath(Program.StartupInputs[0]));
                 await Measurement.RunWindowAsync(window, mode, CloseAll);
             };
@@ -2854,7 +2865,9 @@ internal sealed class ReaderWindow : Window
                 PendingRestorePosition = null;
                 var oldDoc = _displayedDoc;
                 _displayedDoc = doc;
+                LaunchTrace.Mark("install_started");
                 Reader.InstallPlan(plan, doc.Generation, savedPos, doc);
+                LaunchTrace.Mark("install_finished");
                 if (_pendingLinkAnchor is { Length: > 0 } anchor)
                 {
                     _pendingLinkAnchor = null;

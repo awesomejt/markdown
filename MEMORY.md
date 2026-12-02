@@ -8,6 +8,18 @@ read.
 
 ## Current posture
 
+- WIN-003A (PR #113) is closed under D-029: opt-in native launch traces and
+  [Windows investigation](docs/Windows-Launch-Investigation.md). Grok review 1
+  had 0 blockers/concerns and 2 nits, both fixed at `bc723b9`; approved-head
+  CI passed. Five-run warm-launch medians: 401.22 / 886.27 / 300.34 ms
+  (prose 1 MiB / prose 5 MiB / long lines), with both prose profiles still
+  missing D-016. 5 MiB callback 345.42 ms (parse 272.41, encode 48.68,
+  copy 22.82), platform plan 208.54 ms; root Loaded around 235 ms before
+  file loading. Next Windows chain: WIN-003B (valid viewport/jump probes),
+  WIN-003C (plan profiling/reduction), WIN-003D (startup), WIN-003. No platform
+  switch needed; use a fresh context for WIN-003B. Cold/manual/memory/display
+  and clean-machine release gaps remain unwaived.
+
 - Linux release evidence (LNX-003) is split into LNX-003A–G (done),
   CORE-008 (done), LNX-003H (owner manual, Orca, CAP-14 checklist) and
   LNX-003I (residual disposition) before LNX-003. CORE-008 (PR #112, closed

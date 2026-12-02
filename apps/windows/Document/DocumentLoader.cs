@@ -636,7 +636,9 @@ public sealed class DocumentLoader : IDisposable
                 return;
             }
 
+            LaunchTrace.Mark("read_started");
             var readResult = DocumentReader.Read(capability, maxBytes, cancellation, barrier);
+            LaunchTrace.Mark("read_finished");
             if (cancellation.IsCancelled)
             {
                 RecordDiscarded();
@@ -718,12 +720,20 @@ public sealed class DocumentLoader : IDisposable
 
         try
         {
+            LaunchTrace.Mark("parse_submitted");
             var request = session.Parse(
                 readDoc.Bytes,
                 readDoc.RevisionToken,
                 copyUnchanged: copyUnchanged,
                 (coreResult, coreError) =>
                 {
+                    LaunchTrace.Mark("core_callback");
+                    if (coreResult is not null)
+                    {
+                        LaunchTrace.Duration("core_parse", coreResult.Timings.Parse);
+                        LaunchTrace.Duration("core_encode", coreResult.Timings.Encode);
+                        LaunchTrace.Duration("host_copy", coreResult.Timings.Copy);
+                    }
                     cancellation.MarkCompleted();
                     if (cancellation.IsCancelled)
                     {
@@ -882,7 +892,9 @@ public sealed class DocumentLoader : IDisposable
                 {
                     var imageBudget = ImageBudget;
                     var resources = new DocumentResources(capability);
+                    LaunchTrace.Mark("plan_started");
                     plan = RenderPlan.Build(document, Stale, planBudget, (path, limit) => resources.ReadImage(path, limit, imageBudget), imageBudget);
+                    LaunchTrace.Mark("plan_finished");
                 }
                 catch (RenderException ex) when (ex.Kind == RenderErrorKind.Cancelled)
                 {

@@ -336,3 +336,12 @@ Real-window `window-launch` and `jump-frame` probes use the production reader
 and loader, with a WinUI rendering/compositor presentation proxy and isolated
 state. The older `launch` mode is an in-process pipeline measurement only.
 See the acceptance document for measured spreads and remaining native budgets.
+
+WIN-003A adds `python apps/windows/tools/measure.py window-launch-trace --runs 5`:
+an opt-in trace of startup, file read, core parse/encode/copy, render-plan work
+and UI installation on the same fresh-document window probe. Stage offsets
+use the parent process-spawn QPC clock. Tracing is disabled in normal use.
+The native checker validates an ordered trace in Debug and Release, and runs
+the reporting rejection tests. See the
+[Windows launch investigation](../../docs/Windows-Launch-Investigation.md)
+for evidence, presentation limits and follow-up tasks.

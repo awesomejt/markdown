@@ -13,6 +13,7 @@ from artifact import build_info, package, verify as verify_artifact
 from check_association import check_association
 from licenses import write_notices
 from package_core import prepare_core, verify
+from measure import run_measure
 
 ROOT = Path(__file__).resolve().parents[3]
 PROJECT = ROOT / "apps/windows/Markdown.Windows.csproj"
@@ -59,6 +60,7 @@ def main() -> None:
     env["PATH"] = str(installer / "Microsoft Visual Studio/Installer") + os.pathsep + env["PATH"]
 
     run([sys.executable, "tools/generate_performance_fixtures.py"], cwd=ROOT, env=env)
+    run([sys.executable, "apps/windows/tools/test_measure.py"], cwd=ROOT, env=env)
     for configuration in ("debug", "release"):
         prepare_core(configuration)
 
@@ -148,6 +150,10 @@ def main() -> None:
                             cwd=Path(directory), env=relaunch_env, timeout=45)
             if json.loads(frame.strip().splitlines()[-1]).get("realized_rows", 0) == 0:
                 raise SystemExit("window measurement did not realize document rows")
+            trace = run_measure(output / "Markdown.Windows.exe", "window-launch-trace", relaunch_doc)
+            if trace.get("realized_rows", 0) == 0:
+                raise SystemExit("launch trace did not realize document rows")
+            print(f"{profile}: ordered launch trace passed", flush=True)
         print(f"{profile}: relaunch restoration and window frame probe passed", flush=True)
 
         print(
