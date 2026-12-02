@@ -84,6 +84,10 @@ public static partial class Measurement
         {
             return RunRefresh(docPath, refreshCount);
         }
+        if (modeArg == "plan")
+        {
+            return RunPlan(docPath);
+        }
 
         Console.Error.WriteLine($"Unknown measure mode: {modeArg}");
         return 2;
@@ -314,6 +318,120 @@ public static partial class Measurement
 
         Console.WriteLine(report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         return 0;
+    }
+
+    /// <summary>
+    /// First render-plan build in a fresh process (WIN-003C), with the allocation volume and GC
+    /// work charged to that build. The core document is parsed and copied before timing starts.
+    /// </summary>
+    private static int RunPlan(string? docPath)
+    {
+        if (string.IsNullOrEmpty(docPath) || !File.Exists(docPath))
+        {
+            Console.Error.WriteLine($"File not found: {docPath}");
+            return 1;
+        }
+
+        var bytes = File.ReadAllBytes(docPath);
+        var doc = ParseDoc(bytes);
+
+        var gen0 = GC.CollectionCount(0);
+        var gen1 = GC.CollectionCount(1);
+        var gen2 = GC.CollectionCount(2);
+        var pause = GC.GetTotalPauseDuration();
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var start = Qpc();
+        var plan = RenderPlan.Build(doc, () => false);
+        var planMs = QpcToMs(start, Qpc());
+        var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+
+        var runs = 0;
+        foreach (var fragment in plan.Fragments)
+        {
+            runs += fragment.Runs.Length;
+        }
+
+        var report = new JsonObject
+        {
+            ["mode"] = "plan",
+            ["document"] = Path.GetFileName(docPath),
+            ["source_bytes"] = bytes.Length,
+            ["nodes"] = doc.NodeCount,
+            ["fragments"] = plan.Fragments.Count,
+            ["runs"] = runs,
+            ["accounted_bytes"] = plan.AccountedBytes,
+            ["plan_ms"] = planMs,
+            ["allocated_bytes"] = allocatedBytes,
+            ["gc_gen0"] = GC.CollectionCount(0) - gen0,
+            ["gc_gen1"] = GC.CollectionCount(1) - gen1,
+            ["gc_gen2"] = GC.CollectionCount(2) - gen2,
+            ["gc_pause_ms"] = (GC.GetTotalPauseDuration() - pause).TotalMilliseconds,
+            ["plan_sha256"] = PlanDigest(plan),
+        };
+
+        Console.WriteLine(report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        return 0;
+    }
+
+    /// <summary>
+    /// Digest of every presentation value a plan exposes, so builds from different binaries can be
+    /// compared for semantic identity after a construction change.
+    /// </summary>
+    private static string PlanDigest(RenderPlan plan)
+    {
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var buffer = new System.Text.StringBuilder();
+        void Field(object? value)
+        {
+            var text = Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "␀";
+            buffer.Append(text.Length).Append(':').Append(text).Append(';');
+            if (buffer.Length > 1 << 16)
+            {
+                Flush();
+            }
+        }
+        void Flush()
+        {
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(buffer.ToString()));
+            buffer.Clear();
+        }
+
+        Field(plan.AccountedBytes);
+        Field(plan.Properties.Count);
+        plan.Properties.ForEach(Field);
+        Field(plan.Fragments.Count);
+        foreach (var f in plan.Fragments)
+        {
+            Field(f.Kind); Field(f.HeadingLevel); Field(f.HeadingStart); Field(f.Indent); Field(f.Quote);
+            Field(f.Language); Field(f.IsHeader); Field(f.StartsBlock); Field(f.SeparatorBefore); Field(f.Utf8Length);
+            Field(f.Images.Count);
+            foreach (var image in f.Images)
+            {
+                Field(plan.Images.IndexOf(image));
+            }
+            Field(f.Runs.Length);
+            foreach (var r in f.Runs)
+            {
+                Field(r.Text); Field(r.Style); Field(r.Link); Field(r.NodeId); Field(r.NodeCharOffset); Field(r.Atomic);
+            }
+        }
+        Field(plan.Outline.Count);
+        foreach (var o in plan.Outline)
+        {
+            Field(o.Title); Field(o.Anchor); Field(o.Level); Field(o.Fragment);
+        }
+        Field(plan.Targets.Count);
+        foreach (var t in plan.Targets)
+        {
+            Field(t.Kind); Field(t.Fragment); Field(t.Uri); Field(t.Anchor);
+        }
+        Field(plan.Images.Count);
+        foreach (var i in plan.Images)
+        {
+            Field(i.Target); Field(i.Alt); Field(i.Failure); Field(i.Width); Field(i.Height); Field(i.Data?.Length);
+        }
+        Flush();
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
     private static int RunRepeated(string? docPath, int count)

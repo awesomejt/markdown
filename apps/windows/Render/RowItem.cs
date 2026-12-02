@@ -333,7 +333,7 @@ public sealed partial class RowItem : ListViewItem
         }
 
         // Text visibility remains visible if there are text runs (never collapsed by images)
-        TextBlock.Visibility = fragment.Runs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TextBlock.Visibility = fragment.Runs.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         // Image presentation: renders all images in the fragment without dropping secondary images
         ImagesPanel.Children.Clear();

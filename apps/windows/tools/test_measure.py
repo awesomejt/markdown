@@ -187,6 +187,39 @@ class ReportingTests(unittest.TestCase):
         self.assertFalse(row["presentation_measured"])
         self.assertNotIn("meets_target", row)
 
+    def plan_rows(self, digests):
+        rows = iter(digests)
+
+        def sample(*args):
+            return {"plan_ms": 130, "allocated_bytes": 64 * 1024 * 1024, "gc_pause_ms": 40,
+                    "gc_gen0": 4, "gc_gen1": 3, "gc_gen2": 1, "fragments": 10, "runs": 20,
+                    "accounted_bytes": 1000, "plan_sha256": next(rows)}
+
+        output = io.StringIO()
+        with patch("sys.argv", ["measure.py", "plan", "--profile", "prose-5mib", "--runs", "2"]),                 patch.object(measure, "app_binary"), patch.object(measure, "profile_path"),                 patch.object(measure, "run_measure", side_effect=sample), redirect_stdout(output):
+            measure.main()
+        return output.getvalue()
+
+    def test_plan_summary_reports_allocation_and_one_digest(self):
+        row = json.loads(self.plan_rows(["warmup", "a", "a"]))
+        self.assertEqual(row["plan_ms"]["median"], 130)
+        self.assertEqual(row["allocated_mib"]["max"], 64)
+        self.assertEqual(row["gc_collections"], [[4, 3, 1], [4, 3, 1]])
+        self.assertEqual(row["plan_sha256"], "a")
+        self.assertIn("not process launch", row["target_note"])
+
+    def test_plan_digest_change_between_runs_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            self.plan_rows(["warmup", "a", "b"])
+
+    def test_binary_override_skips_configuration_build(self):
+        sample = {"pipeline_ms": 100, "parse_ms": 70, "plan_ms": 30, "peak_rss_kib": 1000}
+        with patch("sys.argv", ["measure.py", "launch", "--profile", "prose-5mib", "--runs", "1",
+                                "--binary", "other.exe"]),                 patch.object(measure, "app_binary") as configured, patch.object(measure, "profile_path"),                 patch.object(measure, "run_measure", return_value=sample) as run, redirect_stdout(io.StringIO()):
+            measure.main()
+        configured.assert_not_called()
+        self.assertEqual(run.call_args.args[0], Path("other.exe"))
+
 
 if __name__ == "__main__":
     unittest.main()
