@@ -8,20 +8,21 @@ read.
 
 ## Current posture
 
-- WIN-003B (PR #114) is closed under D-029: window probes now count a launch
-  or jump only when the target's native text is realized, matches the plan
-  and intersects the viewport, inside an independently computed visible
-  range; end/start/middle jump targets must start off-screen; wrong-target
-  and timeout negative probes must fail. Grok review 1 (0 blockers, 1 concern,
-  1 nit) was fixed at `28d29eb`: times stop at the first presented frame
-  showing the target. Release medians 416.30 / 904.14 / 324.85 ms (prose
-  1 MiB / 5 MiB / long lines); both prose profiles still miss D-016 400 ms.
-  Verified jumps ~32 ms (two render turns, a probe floor). New **WIN-003E**:
-  Debug-only Native AOT window stall (≥ ~512 KiB load, or probe exception at
-  256 KiB; CPU idle, watchdog thread stops; root cause unknown, no debugger on
-  host), so the Debug check probes 64 KiB slices. Next Windows chain:
-  WIN-003C (plan profiling/reduction), WIN-003D (startup), WIN-003E, WIN-003.
-  Cold/manual/memory/display and clean-machine release gaps remain unwaived.
+- WIN-003C (PR #115) is closed under D-029 (Grok review 1 clean: 0/0/0).
+  `RenderPlan.Build` GC work was the bounded contributor: baseline 5 MiB
+  allocated 106.5 MiB, with 80–90 ms of ~186 ms in GC pauses. The builder now
+  reads child slices in place, keeps unsplit runs, shares an empty image list,
+  reuses a leaf run list and stores exact-size `RenderRun[]` per fragment
+  (public `Runs` type change). The exact arrays matter: without them the
+  survivors' gen2 promotion moved into UI-thread `InstallPlan` (2.3 → ~53 ms).
+  Plan digests match the baseline on 43 documents and accounted bytes are unchanged.
+  Paired medians: 5 MiB window plan stage 214.27 → 141.09 ms, warm window
+  launch 906.44 → 821.25 ms; 1 MiB 414.79 → 406.39 ms; long lines unchanged
+  (~317 ms). Both prose profiles still miss D-016 400 ms (not waived).
+  `measure.py plan` and `--binary` support paired runs. Next Windows chain:
+  WIN-003D (startup before load, root Loaded ~240 ms), WIN-003E (Debug window
+  stall, needs a native debugger), WIN-003. Cold/manual/memory/display and
+  clean-machine release gaps remain unwaived.
 
 - Linux release evidence (LNX-003) is split into LNX-003A–G (done),
   CORE-008 (done), LNX-003H (owner manual, Orca, CAP-14 checklist) and

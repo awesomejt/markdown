@@ -1,5 +1,54 @@
 # Agent Session and Platform Handoff
 
+## WIN-003C closeout (PR #115)
+
+Updated: 2026-12-02 (America/Denver). WIN-003C is closed under D-029.
+[PR #115](https://github.com/awesomejt/markdown/pull/115) reduces Windows
+render-plan construction cost. Grok
+[review 1](https://github.com/awesomejt/markdown/pull/115#pullrequestreview-6145114984)
+at `27f93dc` had 0 blockers, 0 concerns and 0 nits; one of three reviews was
+used. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46815131982)
+passes. Its first `windows-native` attempt failed once in the installed-app
+smoke step 12 (external-edit top line at fragment 224 versus 222, outside
+the ±1 settle tolerance). Debug and Release smokes passed in the same job,
+and the re-run passed. Plan digests are unchanged, so this is recorded as a
+hosted-runner layout timing flake. Watch for a recurrence.
+
+Attribution used a new fresh-process `--measure plan` mode, because kernel
+sampling (WPR/xperf) needs elevation that the agent shell lacks. GC pauses
+were 80–90 ms of the ~186 ms baseline 5 MiB build. Five allocation changes
+in `RenderPlan.cs` remove garbage and ~121k live objects. Exact-size
+`RenderRun[]` per fragment is essential: without it, a gen2 collection moves
+into the UI thread's `InstallPlan`. Plan digests are identical to the
+baseline on 43 documents.
+
+Paired five-run medians (ms), baseline → candidate: 5 MiB window plan stage
+214.27 → 141.09, warm window launch 906.44 → 821.25; prose 1 MiB launch
+414.79 → 406.39; long lines unchanged (~317). Both prose profiles still miss
+D-016 400 ms (not waived). See the
+[evidence](docs/Windows-Launch-Investigation.md#win-003c-render-plan-construction-cost).
+About 44 ms of GC promotion remains on 5 MiB. Reducing it further would
+change the run representation the reader, find and selection use; there is
+no task for that yet.
+
+Validation: `python apps/windows/tools/check.py` passed after both
+implementation commits (Debug/Release 22 core, 22 document, 24 render tests,
+verified window probes, installed artifact), 18 reporter tests,
+`python tools/check.py common` and `dotnet format`.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+authoritative `python tools/project_state.py --file project.yaml inspect`.
+Confirm PR #115 merged and `develop` is current and clean. On Windows,
+execute **WIN-003D**: attribute the ~240 ms from spawn to root `Loaded`
+(~140 ms after activation) with the WIN-003A trace and WIN-003B verified
+probes, assess safe load overlap or a bounded construction fix, and verify
+external-input, association and restoration behavior. Then WIN-003E (Debug
+stall; needs cdb/WinDbg or dotnet-dump on the host) and WIN-003. Do not waive
+D-016 or merge `main`. **Valid Windows work remains; no platform switch is
+needed.**
+
 ## WIN-003B closeout (PR #114)
 
 Updated: 2026-12-01 (America/Denver). WIN-003B is closed under D-029.

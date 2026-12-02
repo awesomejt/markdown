@@ -10,6 +10,20 @@ Where a status line below conflicts with those files, they win.
 
 ## MEMORY.md phase status history
 
+- Superseded 2026-12-02 by WIN-003C: WIN-003B (PR #114) is closed under D-029: window probes now count a launch
+  or jump only when the target's native text is realized, matches the plan
+  and intersects the viewport, inside an independently computed visible
+  range; end/start/middle jump targets must start off-screen; wrong-target
+  and timeout negative probes must fail. Grok review 1 (0 blockers, 1 concern,
+  1 nit) was fixed at `28d29eb`: times stop at the first presented frame
+  showing the target. Release medians 416.30 / 904.14 / 324.85 ms (prose
+  1 MiB / 5 MiB / long lines); both prose profiles still miss D-016 400 ms.
+  Verified jumps ~32 ms (two render turns, a probe floor). New **WIN-003E**:
+  Debug-only Native AOT window stall (≥ ~512 KiB load, or probe exception at
+  256 KiB; CPU idle, watchdog thread stops; root cause unknown, no debugger on
+  host), so the Debug check probes 64 KiB slices. Next Windows chain:
+  WIN-003C (plan profiling/reduction), WIN-003D (startup), WIN-003E, WIN-003.
+  Cold/manual/memory/display and clean-machine release gaps remain unwaived.
 - Superseded 2026-12-01 by WIN-003B: WIN-003A (PR #113) is closed under D-029: opt-in native launch traces and
   [Windows investigation](../docs/Windows-Launch-Investigation.md). Grok review 1
   had 0 blockers/concerns and 2 nits, both fixed at `bc723b9`; approved-head
