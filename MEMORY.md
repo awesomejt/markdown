@@ -26,10 +26,18 @@ read.
   still misses D-016 400 ms, and which probe is the warm-launch release
   evidence is for WIN-003 with the owner (not waived). Restored sessions
   are not prefetched. WIN-003C cut render-plan GC (5 MiB plan stage 214 →
-  141 ms). Next Windows chain: WIN-003E (Debug window stall, needs a native
-  debugger), WIN-003F (hosted smoke external-edit top-line drift, 224 vs 222,
-  seen on PRs #115 and #116), WIN-003. Cold/manual/memory/display and clean-machine release
+  141 ms). Next Windows chain: WIN-003F (hosted smoke external-edit top-line
+  drift, 224 vs 222, seen on PRs #115 and #116), WIN-003. Cold/manual/memory/display and clean-machine release
   gaps remain unwaived.
+- WIN-003E (PR #117) is closed under D-029 (Grok review 1: 0/0/2, nits fixed).
+  The Debug Native AOT window stall was a GC self-deadlock: the reference-tracker
+  GC callout ran `FindReferenceTargetsCallback`'s lazy cctor, which allocated
+  inside that GC. Release escapes because ILC `-O` implies `--preinitstatics`;
+  the csproj now passes it for unoptimized builds, and all builds probe full
+  profiles. The full-profile Debug window probes are the regression guard if
+  an ILC bump stops preinitializing that type. An upstream dotnet/runtime
+  issue was not filed (external communication; owner's call). `cdb` x64 is
+  installed on the Windows host (Windows SDK Debugging Tools).
 
 - Linux release evidence (LNX-003) is split into LNX-003A–G (done),
   CORE-008 (done), LNX-003H (owner manual, Orca, CAP-14 checklist) and

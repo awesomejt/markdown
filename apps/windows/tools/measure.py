@@ -189,35 +189,10 @@ def spread(values: list[float]) -> dict:
     }
 
 
-def profile_prefix(source: Path, directory: Path, limit: int) -> Path:
-    """Copy at most `limit` leading bytes of a profile, ending at a line break.
-
-    Cut at the last line break in the second half of the slice; a profile whose
-    lines are longer (long-lines) is cut inside the line, on a UTF-8 boundary.
-    """
-    data = source.read_bytes()[:limit]
-    end = data.rfind(b"\n", limit // 2)
-    if end >= 0:
-        data = data[:end + 1]
-    else:
-        data = data[:limit - 1].decode("utf-8", errors="ignore").encode("utf-8") + b"\n"
-    path = directory / source.name
-    path.write_bytes(data)
-    return path
-
-
-def check_window_probes(binary: Path, prefix_bytes: int | None = None) -> None:
-    """Exercise real-window success and failure paths in each development package.
-
-    `prefix_bytes` probes a leading slice of each profile instead of the whole file.
-    The Debug package uses it: Debug windows stall on larger documents (WIN-003E).
-    """
-    with tempfile.TemporaryDirectory(prefix="markdown-window-probes-") as directory:
-        for profile in PROFILES:
-            doc = profile_path(profile)
-            if prefix_bytes is not None:
-                doc = profile_prefix(doc, Path(directory), prefix_bytes)
-            check_profile_probes(binary, profile, doc)
+def check_window_probes(binary: Path) -> None:
+    """Exercise real-window success and failure paths in each development package."""
+    for profile in PROFILES:
+        check_profile_probes(binary, profile, profile_path(profile))
 
 
 def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:

@@ -130,8 +130,8 @@ not verify viewport text. WIN-003B (above) adds those checks and records
 valid spreads. No D-016 target is waived by this investigation.
 WIN-003C (below) profiles and reduces platform render-plan construction; WIN-003D
 investigates startup before file loading, including the production
-external-input path and safe overlap (below); WIN-003E resolves the Debug window
-stall. The state chain is
+external-input path and safe overlap (below); WIN-003E resolved the Debug window
+stall (below). The state chain is
 `WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003E → WIN-003F → WIN-003`. WIN-003F fixes a hosted-runner smoke top-line drift.
 
 Cold launch, whole-window retained memory, real Narrator properties reading,
@@ -210,9 +210,9 @@ code: WIN-003A's checker loaded only a small document in Debug.
 sources built as Release pass every full profile repeatedly, and the
 windowless Debug `launch` pipeline handles 1 MiB in about 500 ms. No native
 debugger was available on this host to capture thread stacks. Until WIN-003E
-resolves it, the Debug check probes a 64 KiB slice of each profile (cut at a
-line break, or inside a long line on a UTF-8 boundary). Release and the
-installed artifact probe the full profiles.
+resolved it, the Debug check probed a 64 KiB slice of each profile. See
+[WIN-003E](#win-003e-debug-window-stall) for the cause and fix; all builds
+now probe the full profiles.
 
 ## WIN-003C: render-plan construction cost
 
@@ -437,7 +437,66 @@ still opens after window construction; prefetching it would need restoration
 state read before WinUI starts, which is not part of this change. Raw rows are
 in ignored `build/windows/win003d/`.
 
+## WIN-003E: Debug window stall
+
+Investigated on 2026-12-02 (America/Denver) on the same host and toolchain,
+with `cdb` 10.0.28000.2705 (Windows SDK Debugging Tools), attached
+non-invasively to a Debug window probe stalled for 20 s on prose 1 MiB.
+
+**Cause: a garbage collection deadlocks on itself.** The thread stacks show:
+
+- The `markdown-core` worker allocates the copied payload
+  (`CoreDocument.CopySlice` → `RhpNewVariableSizeObject`), which triggers a
+  collection (`trigger_gc_for_alloc` → `garbage_collect`).
+- Before marking, the collection runs the runtime's reference-tracker
+  callout for WinUI objects (`RestrictedCallouts::InvokeGcCallouts` →
+  `TrackerObjectManager.GCStartCollection` → `BeginReferenceTracking` →
+  `WalkExternalTrackerObjects`), which constructs a
+  `FindReferenceTargetsCallback.Instance`.
+- In Debug, that type's static constructor has not run yet. The constructor
+  check (`ClassConstructorRunner.EnsureClassConstructorRun` → `GetCctor`)
+  allocates, and the allocation waits in `wait_for_gc_done` for the
+  collection that the same thread is running.
+- Every other managed thread then waits for that collection: the
+  watchdog's thread-pool timer (`RhpReversePInvokeAttachOrTrapThread2` →
+  `Thread::WaitForGC`), and the UI thread, blocked in WinUI's
+  `DXamlCore::AddToReferenceTrackingList` on the lock the tracker walk holds.
+  CPU stays idle.
+
+Any collection after WinUI registers its tracker manager takes this path,
+including the one an exception throw can trigger, which explains the
+negative-probe stall. Small documents presumably complete without a
+collection in that window.
+
+**Why Release does not reach it.** Release compiles with ILC `-O`, which
+implies `--preinitstatics`: the compiler evaluates
+`FindReferenceTargetsCallback`'s static constructor at build time. Its
+Release `WalkExternalTrackerObjects` has no class-constructor check for that
+type, and the image has no `_GetNonGCStaticBase_…FindReferenceTargetsCallback`
+helper; the Debug image had both. The remaining lazy static bases on the
+walk belong to `TrackerObjectManager`, which the stalled Debug walk had
+already passed, because they are initialized when the tracker manager is
+registered, before any tracking collection.
+
+**Fix.** `Markdown.Windows.csproj` passes `--preinitstatics` to ILC when
+`Optimize` is not `true`. The rebuilt Debug image no longer has the
+`FindReferenceTargetsCallback` helper, and its set of lazy
+`System.Runtime.InteropServices` static bases now matches Release's. The
+Debug 64 KiB slice workaround is removed: the native checker probes all
+three full profiles in Debug, Release and the installed artifact.
+Release code generation is unchanged (it already had the option).
+
 ## Validation
+
+WIN-003E: `python apps/windows/tools/check.py` passed with the fix. Debug
+and Release each passed 22 core, 23 document and 24 render tests, smoke,
+associations, restoration and positive plus negative window probes on all
+three full profiles, including prose 5 MiB in Debug; the installed artifact
+passed the same. Standalone repeats of the full-profile window probes then
+passed three consecutive Debug rounds and a Release stress run of five
+rounds, each round being five positive and two negative probes per profile
+(63 Debug and 105 Release window launches, none stalled). The measurement reporter's 20 unit tests
+passed (the two slice-cutting tests were removed with the slice).
 
 WIN-003D: `python apps/windows/tools/check.py` passed at the implementation
 source. Debug and Release each passed 22 core, 23 document and 24 render

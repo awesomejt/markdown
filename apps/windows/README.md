@@ -369,7 +369,5 @@ the window exists is replayed when the window connects. Further inputs,
 session restoration, smoke and relaunch checks keep their existing open paths.
 The native checker exercises successful probes and deliberately wrong-target
 and timeout failures for every profile in Debug, Release and the installed
-development artifact. Debug probes a 64 KiB slice of each profile because
-Debug window loads of about 512 KiB or more currently stall (WIN-003E);
-Release and the installed artifact probe the full profiles. Probe output
+development artifact, each on the full profiles. Probe output
 contains indices, counts and booleans, without document text.
