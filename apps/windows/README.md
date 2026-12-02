@@ -354,6 +354,10 @@ row reports the independently computed visible fragment range. `measure.py` repo
 compares all three profiles with the 400 ms warm / 150 ms jump proxy targets.
 Its `launch` output labels the comparison as an in-process pipeline value.
 Neither measurement proves physical display latency or cold-launch acceptance.
+WIN-003C adds `measure.py plan`: the first render-plan build in each fresh
+process, with its allocation volume, GC collections and pause, and a digest of
+the plan contents that must match across runs. `--binary` measures another
+build for paired comparisons.
 The native checker exercises successful probes and deliberately wrong-target
 and timeout failures for every profile in Debug, Release and the installed
 development artifact. Debug probes a 64 KiB slice of each profile because

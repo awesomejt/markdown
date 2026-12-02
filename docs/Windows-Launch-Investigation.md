@@ -1,4 +1,4 @@
-# Windows release performance investigation (WIN-003A, WIN-003B)
+# Windows release performance investigation (WIN-003A–C)
 
 ## Host and measurement boundary
 
@@ -112,6 +112,8 @@ python apps/windows/tools/measure.py window-launch --runs 5
 python apps/windows/tools/measure.py window-launch-trace --runs 5
 python apps/windows/tools/measure.py jump-frame --runs 5
 python apps/windows/tools/measure.py launch --runs 5
+python apps/windows/tools/measure.py plan --runs 5
+python apps/windows/tools/measure.py window-launch --runs 5 --binary <other build>/Markdown.Windows.exe
 ```
 
 The measurement series runs after builds and tests finish. Trace stage
@@ -124,7 +126,7 @@ WIN-003A's `jump-frame` probe requested end/start/middle fragments without
 asserting that the target was realized and visible, and its launch probe did
 not verify viewport text. WIN-003B (above) adds those checks and records
 valid spreads. No D-016 target is waived by this investigation.
-WIN-003C then profiles/reduces platform render-plan construction; WIN-003D
+WIN-003C (below) profiles and reduces platform render-plan construction; WIN-003D
 investigates startup before file loading, including the production
 external-input path and safe overlap; WIN-003E resolves the Debug window
 stall. The state chain is
@@ -210,7 +212,113 @@ resolves it, the Debug check probes a 64 KiB slice of each profile (cut at a
 line break, or inside a long line on a UTF-8 boundary). Release and the
 installed artifact probe the full profiles.
 
+## WIN-003C: render-plan construction cost
+
+Measured on 2026-12-02 (America/Denver) on the same host and toolchain as
+above. Candidate source `c2b5ba3`, clean tree, built by the native check:
+executable SHA-256
+`35fb5eb8e20d21ef8bfb642c9c2d1f4bbfa5a21b30dc218b22b5ce2213b30ea9`, core DLL
+`db1590b780a03c01e214bf9deb82c51da42e0a538a767df47fa1f203f0cd6e69`. The
+paired baseline has `develop`'s `RenderPlan.cs` (`eaf444b`) with this
+branch's measurement code: executable
+`71e0e41f329e4968466eedf9d593c754789fa843cf88e2abcebcf7588ea1d113`, core DLL
+`5080fe6fb623b11af2266cde9418800e3292a922e0bf669d8283d2b9b7f17767`. No core
+source differs between them; the core DLL embeds its source commit, so its
+hash changes with every commit. Fixture hashes are unchanged.
+
+**Attribution.** The shell is not elevated, so kernel CPU sampling
+(WPR/xperf) was not available unattended. The new `--measure plan` mode
+times the first `RenderPlan.Build` in a fresh process after the core parse,
+and charges the build's allocation volume, GC collection counts and GC
+pause duration to it. On the baseline, a 5 MiB build allocated 106.5 MiB
+and spent 80–90 ms of its 183–199 ms in GC pauses (8 gen0, 7 gen1 and 2
+gen2 collections). Nearly all of the 78.8 MB accounted plan survives, so
+each collection copied a growing live heap. GC work, not text handling, was
+the largest bounded contributor.
+
+**Changes.** The builder now:
+
+- reads each child slice in place instead of copying it to a new array;
+- keeps an unsplit run as the fragment's run rather than allocating an
+  identical record;
+- shares one empty image list among fragments without images;
+- gathers leaf-block runs in one reused list; and
+- stores each fragment's runs in an exact-size array instead of a growable
+  list.
+
+The first four removed garbage only. The plan stage fell, but the survivors'
+promotion moved into the first collection after the build: on 5 MiB, two
+collections (one gen2, about 30 ms of pause) landed inside the UI thread's
+`InstallPlan`, which grew from 2.3 to about 53 ms, and whole-window launch
+fell only about 8 ms. A temporary diagnostic build that logged GC counts
+around `InstallPlan` confirmed this. Exact-size run arrays remove about
+121,000 live objects and their slack capacity. After that change no
+collection lands in installation, and the window gain matches the plan gain.
+
+**Semantic identity.** `--measure plan` also reports a SHA-256 over every
+value a plan exposes: properties, fragment kinds and levels, indents,
+quotes, separators, languages, image references, runs (text, style, link,
+node, node offset, atomicity), outline, link targets, images and accounted
+bytes. Baseline and candidate produce identical digests for all 43
+documents compared: the three performance profiles, every Markdown fixture
+under `fixtures/` (GFM tour with tables, task lists and images; alerts and
+math; code fences; unsafe HTML; Unicode paths) and repository documents.
+Accounted budget bytes are unchanged, so budget failures trigger at the
+same point. Cancellation checks are unchanged.
+
+**Paired five-run spreads.** One warmup per binary, then five fresh
+processes per binary with the order alternating each iteration. Each cell
+is minimum / median / maximum in milliseconds unless noted.
+
+| Fixture | Build | First plan build | Allocated MiB | Plan GC pause | Plan stage in window |
+| --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | baseline | 25.43 / 26.12 / 27.52 | 21.47 | 8.62 / 9.21 / 9.71 | 30.18 / 31.85 / 32.93 |
+| Prose 1 MiB | candidate | 13.73 / 13.90 / 14.51 | 11.55 | 0 (no collection) | 17.55 / 18.35 / 18.84 |
+| Prose 5 MiB | baseline | 182.94 / 186.04 / 199.34 | 106.49 | 80.41 / 86.30 / 89.96 | 209.25 / 214.27 / 223.07 |
+| Prose 5 MiB | candidate | 119.16 / 122.03 / 125.07 | 56.86 | 43.35 / 43.61 / 46.44 | 136.62 / 141.09 / 144.72 |
+| Long lines 1 MiB | baseline | 7.05 / 7.15 / 7.41 | 4.57 | 0.24 / 0.28 / 0.32 | 6.14 / 6.30 / 6.52 |
+| Long lines 1 MiB | candidate | 6.92 / 7.34 / 7.40 | 4.39 | 0.23 / 0.27 / 0.32 | 6.17 / 6.36 / 6.69 |
+
+5 MiB collections fell from 8/7/2 to 4/3/1 (gen0/gen1/gen2). The plan
+stage in the real window is the traced `plan_started`→`plan_finished`
+interval on the threadpool, including dispatch.
+
+| Fixture | Build | Warm window launch | Traced launch | `InstallPlan` | Peak working set MiB (median) |
+| --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | baseline | 399.04 / 414.79 / 443.87 | 407.20 / 417.98 / 418.62 | 0.96 / 0.98 / 1.14 | 176.0 |
+| Prose 1 MiB | candidate | 401.35 / 406.39 / 420.56 | 395.18 / 404.34 / 422.15 | 1.07 / 1.08 / 1.12 | 166.9 |
+| Prose 5 MiB | baseline | 894.71 / 906.44 / 932.01 | 883.31 / 892.41 / 918.29 | 2.26 / 2.32 / 2.77 | 404.3 |
+| Prose 5 MiB | candidate | 808.91 / 821.25 / 833.86 | 815.32 / 829.30 / 840.19 | 2.13 / 2.36 / 2.84 | 389.5 |
+| Long lines 1 MiB | baseline | 311.61 / 317.26 / 322.35 | 313.59 / 317.56 / 321.04 | 0.80 / 0.81 / 0.85 | 119.8 |
+| Long lines 1 MiB | candidate | 314.34 / 317.36 / 322.70 | 315.95 / 316.77 / 321.49 | 0.71 / 0.74 / 0.84 | 120.7 |
+
+The 5 MiB warm window launch median fell by 85 ms (traced: 63 ms), in line
+with the 73 ms plan-stage reduction. Core intervals overlap between builds
+(5 MiB nested core parse 264.01 / 266.22 / 277.99 baseline, 272.01 /
+275.69 / 277.51 candidate). Prose 1 MiB moved about 8–14 ms, so its minimum
+now falls below 400 ms but its median and maximum do not. Long lines is
+unchanged: its runs are mostly split at the unbreakable bound, so few
+allocations were avoidable. Both prose profiles still miss the D-016 warm
+400 ms target; no target is waived. These are the WIN-003B verified
+viewport probes: frame/compositor proxies, not physical display latency or
+cold launch. Raw rows are in ignored `build/windows/win003c/`.
+
+**Remaining plan cost.** The 5 MiB build still spends about 44 ms in GC
+promoting the live plan (about 290,000 runs, their strings and 121,000
+fragments). Reducing that further means changing the run representation the
+reader, find and selection consume, which is a larger change than this
+phase. The rest is text decoding and fragment splitting.
+
 ## Validation
+
+WIN-003C: `python apps/windows/tools/check.py` passed after each of the two
+implementation commits. Debug and Release each passed 22 core, 22 document
+and 24 render tests (a new test covers per-block runs, run ownership and
+split-run node offsets), smoke, associations, restoration and positive plus
+negative window probes (Debug on 64 KiB slices). The installed artifact
+passed the full-profile probes and its suites. The measurement reporter's
+18 unit tests passed, including the `plan` summary, digest-change rejection
+and `--binary` override.
 
 WIN-003B: `python apps/windows/tools/check.py` passed. Debug and Release
 each passed 22 core, 22 document and 23 render tests, smoke, associations,
