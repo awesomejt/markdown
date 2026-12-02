@@ -1,5 +1,61 @@
 # Agent Session and Platform Handoff
 
+## WIN-003A closeout (PR #113)
+
+Updated: 2026-12-01 (America/Denver). WIN-003A is closed under D-029.
+[PR #113](https://github.com/awesomejt/markdown/pull/113) adds opt-in native
+Windows launch tracing and records the
+[Windows investigation](docs/Windows-Launch-Investigation.md).
+Grok [review 1](https://github.com/awesomejt/markdown/pull/113#pullrequestreview-6143261531)
+at `2f73361` has 0 blockers, 0 concerns and 2 nits. Both are fixed at
+`bc723b9` (duplicate-mark rejection and explicit missing-field errors), with
+both threads resolved. No additional review was requested for these minor
+fixes under workflow step 7. One of three Grok reviews was used; empty
+inline-reply review records are not additional Grok reviews.
+[Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46788229139)
+passes, including Windows native/core and required `complete`. No live pass
+remains; closeout-head CI gates the merge.
+
+On Ryzen 9 5950X / Windows 11 Pro build 26300, five-run warm-launch proxy
+medians are 401.22 ms (prose 1 MiB), 886.27 ms (prose 5 MiB) and 300.34 ms
+(long lines). Both prose profiles still miss D-016 400 ms. The 5 MiB core
+callback is 345.42 ms median (nested parse 272.41, encode 48.68, copy 22.82);
+platform render-plan construction is 208.54 ms. Root Loaded arrives around
+235 ms from spawn, before loading begins. These are elapsed intervals, not
+CPU attribution; no target is waived. The old jump probe lacks target
+visibility assertions. Full spreads, source/binary/fixture identities and
+presentation limits are in the evidence document.
+
+Validation passed: `python apps/windows/tools/check.py` before and after nit
+fixes (Debug/Release 22 core, 22 document, 23 render tests each, trace probes,
+smokes, association, restoration and installed artifact/zero handles);
+`python tools/check.py all`; six reporter tests; 15 additional exactly-once
+trace probes; common/link/Markdown/whitespace checks. Independent read-only
+trace and evidence reviews found no material defect.
+
+### Next-task prompt
+
+Use a fresh context for the independent WIN-003B implementation. Read the
+required repository documents, Git status and authoritative
+`python tools/project_state.py --file project.yaml inspect`. Confirm PR #113
+merged and `develop` is current and clean; recover stale state first.
+On Windows, execute **WIN-003B**: verify realized viewport text and actual
+off-screen end/start/middle jump targets on all three profiles, including
+long lines; add wrong-target and timeout probes and correct target reporting.
+Do not confuse pipeline/frame proxies with presentation acceptance. Record
+five-run native spreads. Then WIN-003C profiles/reduces plan construction,
+and WIN-003D investigates startup delay; all precede WIN-003.
+
+Validate unit/integration/native checks before the PR. Wait for Grok across
+reviews, inline and conversation comments, including owner-posted reviews
+with the confirmed heading. Address findings; request another review only
+for significant fixes, with at most three reviews. After approval and green
+CI, record one closeout commit, wait for its CI, merge into `develop`, delete
+task branches and return to clean current `develop`. Do not merge `main` or
+waive D-016. **Valid Windows work remains; no platform switch is needed.**
+Cold launch, retained memory, real Narrator, mixed DPI/pacing and clean-machine
+SmartScreen evidence remain open before WIN-003 / DESK-002.
+
 ## CORE-008 closeout (PR #112)
 
 Updated: 2026-12-01 (America/Denver). CORE-008 is closed under D-029.

@@ -1,11 +1,11 @@
 contract_version: project-state/v1
-revision: 1034
+revision: 1035
 project: &id002
   concurrency_limit: 1
   created_at: '2026-10-24T23:34:09.871478+00:00'
   project_ref: markdown-native
-  status: working
-  updated_at: '2026-12-02T01:13:22.343726+00:00'
+  status: active
+  updated_at: '2026-12-02T01:41:48.046229+00:00'
   workflow_id: native-app-development
   workflow_version: '2'
 phases: &id004
@@ -2393,8 +2393,8 @@ tasks:
     model_tier: null
     validation_expectations: Record named host, fixture, repeated measurements and profiling evidence;
       distinguish measured causes from hypotheses and create focused follow-up tasks as needed.
-    status: working
-    active_pass_ref: de733b45-7304-4f31-bc9f-3a9b1daebcf9
+    status: completed
+    active_pass_ref: null
     blockers:
       - &id056
         id: c59332dd-7501-4286-99a2-3abf2afd2cdf
@@ -2409,8 +2409,8 @@ tasks:
           available. develop 3698939 clean/current; PRs 111/112 merged, develop CI 46770644412 attempt
           2 passed.
     created_at: '2026-11-18T05:26:34.507742+00:00'
-    updated_at: '2026-12-02T01:13:22.343726+00:00'
-    completed_at: null
+    updated_at: '2026-12-02T01:41:48.046229+00:00'
+    completed_at: '2026-12-02T01:41:48.046229+00:00'
   - &id008
     id: bab83e5a-822f-453f-b25f-4b458105a4e7
     task_key: LNX-003A
@@ -2498,7 +2498,7 @@ tasks:
     created_at: '2026-11-26T04:02:32.766923+00:00'
     updated_at: '2026-11-26T07:58:51.145220+00:00'
     completed_at: '2026-11-26T07:58:51.145220+00:00'
-  - &id001
+  - &id011
     id: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
     task_key: MAC-003D
     title: Reduce macOS ReaderWindow construction cost at launch
@@ -3336,11 +3336,11 @@ relationships:
   - predecessor_task_ref: b40d5866-1764-40cd-94be-7a4d0e81d591
     successor_task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     relationship: blocks
-  - &id010
+  - &id001
     predecessor_task_ref: 3073b3c8-9c32-41ff-8bc9-f3688a8ccc2c
     successor_task_ref: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
     relationship: blocks
-  - &id011
+  - &id010
     predecessor_task_ref: 9018ba8f-37ee-497e-bfa0-733c2c91cab5
     successor_task_ref: b6d0c5e1-7f2e-44ef-a464-0cacb1ee7fe0
     relationship: blocks
@@ -11162,65 +11162,48 @@ passes:
     task_ref: e287650a-de67-4146-92e2-c1e485279881
     phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
     actor: codex-windows
-    status: active
-    outcome: null
+    status: completed
+    outcome: completed
     objective: Reproduce Windows release warm launch and jump performance on the Ryzen 5950X host, attribute
       actual startup stages, record five-run spreads and materialize bounded follow-up phases without
       waiving D-016.
-    summary: null
+    summary: 'Reproduced Windows release launch on Ryzen 9 5950X/Windows 11 Pro26300 and added opt-in
+      QPC stage tracing. Five-run warm medians: prose1MiB401.22ms, prose5MiB886.27ms, long-lines300.34ms.
+      5MiB core callback345.42ms (parse272.41,encode48.68,copy22.82), platform plan208.54ms; rootLoaded~235ms.
+      D-016 remains unwaived. Materialized linear WIN-003B valid probes -> WIN-003C plan -> WIN-003D startup
+      -> WIN-003. Grok review1 has0 blockers,0 concerns,2 nits; both fixed and threads resolved at bc723b9
+      under minor-fix exemption.'
     handoff: null
-    validation_result: null
-    evidence: {}
+    validation_result: Native apps/windows/tools/check.py passed Debug/Release22 core,22 document,23 render
+      tests each, ordered traces, smokes, associations, restoration and installed artifact/zero handles;
+      rerun after nits. Six reporting tests and15 additional exactly-once Release trace probes passed.
+      tools/check.py all passed default/all-feature/model-v2/Release core, goldens, conformance, dependency/advisory,C
+      ABI smoke,fmt,Clippy and common checks. Common/link/Markdown/whitespace rerun after docs. Independent
+      trace/evidence inspection clean. Approved-head CI46788229139 passed including required complete.
+    evidence:
+      pr: https://github.com/awesomejt/markdown/pull/113
+      review: https://github.com/awesomejt/markdown/pull/113#pullrequestreview-6143261531
+      reviewed_head: 2f73361e33ff8d703225238b03d654927b24cfe3
+      approved_head: bc723b95f793aaf6bb750878a7d45ae0c24d37d7
+      approval: 'D-029: Grok review1 has0 blockers,0 concerns,2 nits. Both minor nits fixed atbc723b9;
+        no new review needed under step7. One of three Grok reviews used; inline-reply empty records are
+        not reviews.'
+      ci: https://github.com/awesomejt/markdown/actions/runs/46788229139
+      report: docs/Windows-Launch-Investigation.md
+      measured_source: 6c874aaa69c16c75ecc4f08610c6087ccf998e63
+      measured_binary_sha256: 55c2b6757000d1212013fa60cebe66248b942a9b838da97d0423e789869f52f2
+      core_sha256: 8ff6aabddac98a6732f1e779196312525908856a529ab46b8fc95e65736e65a6
+      next: WIN-003B on Windows. No platform switch needed; fresh context recommended for independent
+        probe implementation. Cold/manual/memory/display/SmartScreen gaps remain before WIN-003/DESK-002.
     participants: []
     blocker: null
     execution_record: {}
     started_at: '2026-12-02T01:13:22.343726+00:00'
     last_heartbeat_at: null
-    completed_at: null
-    lease_expires_at: '2026-12-02T03:13:22.343726+00:00'
+    completed_at: '2026-12-02T01:41:48.046229+00:00'
+    lease_expires_at: null
     lease_version: 1
 idempotency:
-  mac-003d-create-2026-11-26:
-    fingerprint: 11a7c5e02841afa090288aeed605e466b43a23dbb55d89a189edc2cbe9bf461a
-    response:
-      contract_version: project-state/v1
-      operation: create_task
-      revision: 935
-      data:
-        task: *id001
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-11-26T05:33:53.736189+00:00'
-        revision: 935
-        project: *id002
-        current_phase: *id003
-        phases: *id004
-        active_tasks:
-          - *id005
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id006
-        stale_passes: []
-        blocked_tasks:
-          - *id007
-        eligible_tasks:
-          - *id008
-          - *id009
-          - *id001
-        latest_pass: *id006
-        queue_counts:
-          by_status:
-            completed: 103
-            pending: 15
-            blocked: 1
-            working: 1
-          total: 120
-          active_passes: 1
-          stale_passes: 0
-          eligible: 3
-          blocked: 1
-        warnings: []
-        recommended_action: resume_active
   mac-003d-dep-c-d-2026-11-26:
     fingerprint: c224398e6b414b6ae5fbb90dd48e3901ec3ef372f01813a499e6204025512901
     response:
@@ -11228,7 +11211,7 @@ idempotency:
       operation: add_dependency
       revision: 936
       data:
-        relationship: *id010
+        relationship: *id001
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:33:54.457043+00:00'
@@ -11268,7 +11251,7 @@ idempotency:
       operation: add_dependency
       revision: 937
       data:
-        relationship: *id011
+        relationship: *id010
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T05:33:55.200170+00:00'
@@ -11409,7 +11392,7 @@ idempotency:
         eligible_tasks:
           - *id008
           - *id009
-          - *id001
+          - *id011
         latest_pass: *id006
         queue_counts:
           by_status:
@@ -11431,7 +11414,7 @@ idempotency:
       revision: 941
       data:
         pass: *id012
-        task: *id001
+        task: *id011
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:08:11.801353+00:00'
@@ -11440,7 +11423,7 @@ idempotency:
         current_phase: *id003
         phases: *id004
         active_tasks:
-          - *id001
+          - *id011
         working_tasks_without_active_lease: []
         active_passes:
           - *id012
@@ -11480,7 +11463,7 @@ idempotency:
         current_phase: *id003
         phases: *id004
         active_tasks:
-          - *id001
+          - *id011
         working_tasks_without_active_lease: []
         active_passes:
           - *id012
@@ -11520,7 +11503,7 @@ idempotency:
         current_phase: *id003
         phases: *id004
         active_tasks:
-          - *id001
+          - *id011
         working_tasks_without_active_lease: []
         active_passes:
           - *id012
@@ -11560,7 +11543,7 @@ idempotency:
         current_phase: *id003
         phases: *id004
         active_tasks:
-          - *id001
+          - *id011
         working_tasks_without_active_lease: []
         active_passes:
           - *id012
@@ -11600,7 +11583,7 @@ idempotency:
         current_phase: *id003
         phases: *id004
         active_tasks:
-          - *id001
+          - *id011
         working_tasks_without_active_lease: []
         active_passes:
           - *id012
@@ -11632,7 +11615,7 @@ idempotency:
       revision: 946
       data:
         pass: *id012
-        task: *id001
+        task: *id011
       snapshot:
         contract_version: project-state/v1
         snapshot_at: '2026-11-26T06:48:16.261914+00:00'
@@ -15328,3 +15311,43 @@ idempotency:
           blocked: 1
         warnings: []
         recommended_action: resume_active
+  win003a-340e068d-e696-4704-9ce3-bef7bba6a697:
+    fingerprint: 7aaea60002d246daabf8775834120356ef7e7e655511476a6fea38e4b20c6cac
+    response:
+      contract_version: project-state/v1
+      operation: finish_pass
+      revision: 1035
+      data:
+        pass: *id057
+        task: *id007
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-02T01:41:48.046316+00:00'
+        revision: 1035
+        project: *id002
+        current_phase: *id003
+        phases: *id004
+        active_tasks: []
+        working_tasks_without_active_lease: []
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id015
+        eligible_tasks:
+          - *id017
+          - *id018
+          - *id048
+          - *id058
+        latest_pass: *id057
+        queue_counts:
+          by_status:
+            completed: 115
+            pending: 19
+            blocked: 1
+          total: 135
+          active_passes: 0
+          stale_passes: 0
+          eligible: 4
+          blocked: 1
+        warnings: []
+        recommended_action: select_new_task
