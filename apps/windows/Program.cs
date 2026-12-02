@@ -1867,8 +1867,8 @@ internal sealed class ReaderWindow : Window
     private DocumentWatcher? _watcher;
     private WorkspaceWatcher? _workspaceWatcher;
     private bool _isClosing;
-    // Set while a launch load started before this window existed awaits adoption.
-    private bool _awaitingStartupOpen;
+    // Set until a launch load started before this window existed first settles.
+    private bool _startupLoadPending;
     private CoreDocument? _displayedDoc;
     private DocumentCapability? _recordedRecentCap;
     private string? _pendingRecentFilePath;
@@ -1939,7 +1939,7 @@ internal sealed class ReaderWindow : Window
     {
         _app = app;
         Loader = startupLoader ?? new DocumentLoader();
-        _awaitingStartupOpen = startupLoader is not null;
+        _startupLoadPending = startupLoader is not null;
         Preferences = preferences;
         Title = "Markdown";
         AppWindow.Resize(new global::Windows.Graphics.SizeInt32(960, 700));
@@ -1983,8 +1983,10 @@ internal sealed class ReaderWindow : Window
         };
         Activated += (_, args) =>
         {
-            // Activation inside NewWindow precedes AdoptStartupOpen; the startup load is already reading.
-            if (!_isClosing && !_awaitingStartupOpen && !app.IsShuttingDown && args.WindowActivationState != WindowActivationState.Deactivated && Loader.HasFile)
+            // A refresh would cancel and restart the startup load, which already reads the current
+            // file; its armed watcher reports later edits. Activation inside NewWindow and any
+            // activation before the load settles therefore skip it.
+            if (!_isClosing && !_startupLoadPending && !app.IsShuttingDown && args.WindowActivationState != WindowActivationState.Deactivated && Loader.HasFile)
             {
                 Loader.RefreshExternal();
                 SyncFromLoader();
@@ -2384,7 +2386,6 @@ internal sealed class ReaderWindow : Window
     internal void AdoptStartupOpen(StartupOpen startup)
     {
         BeginOpen(recentSourcePath: null);
-        _awaitingStartupOpen = false;
         _watcher = startup.Watcher;
         var changed = ExternalChangeHandler();
         if (startup.Connect(changed))
@@ -2889,6 +2890,10 @@ internal sealed class ReaderWindow : Window
         }
 
         _ = Loader.Poll();
+        if (!Loader.IsLoading)
+        {
+            _startupLoadPending = false;
+        }
         Title = ActiveFolder is not null && !Loader.HasFile
             ? $"Markdown — {ActiveFolder.DisplayName}"
             : Loader.WindowTitle;

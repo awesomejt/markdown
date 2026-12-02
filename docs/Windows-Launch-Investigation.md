@@ -372,8 +372,10 @@ creates the document's loader and arms its file watcher before the read, in
 the same order as a normal open. The first window is constructed with that
 loader. Its activation handler would otherwise call `RefreshExternal`, which
 cancels an in-flight load, and activation runs inside `NewWindow` before the
-window adopts the load. The handler therefore skips the refresh until
-adoption. On adoption the window takes the watcher; a change it reported
+window adopts the load. The handler therefore skips the refresh until the
+startup load first settles, so a later activation (for example, focus
+returning from Explorer) cannot restart it either (Grok review 1 nit). On
+adoption the window takes the watcher; a change it reported
 before then is replayed as a normal external-change refresh. Inputs that
 are not local documents, further inputs, the new-window command, session
 restoration, smoke, association-smoke and relaunch checks, and the
