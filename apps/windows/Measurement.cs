@@ -348,7 +348,7 @@ public static partial class Measurement
         var runs = 0;
         foreach (var fragment in plan.Fragments)
         {
-            runs += fragment.Runs.Count;
+            runs += fragment.Runs.Length;
         }
 
         var report = new JsonObject
@@ -409,7 +409,7 @@ public static partial class Measurement
             {
                 Field(plan.Images.IndexOf(image));
             }
-            Field(f.Runs.Count);
+            Field(f.Runs.Length);
             foreach (var r in f.Runs)
             {
                 Field(r.Text); Field(r.Style); Field(r.Link); Field(r.NodeId); Field(r.NodeCharOffset); Field(r.Atomic);

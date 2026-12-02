@@ -126,13 +126,14 @@ public sealed class RenderFragment
 
     public RenderedImage? Image => Images.Count > 0 ? Images[0] : null;
 
-    public List<RenderRun> Runs { get; } = [];
+    /// <summary>Exact-size run array; the plan holds one array per fragment rather than a growable list.</summary>
+    public RenderRun[] Runs { get; internal set; } = [];
 
     public int Utf8Length { get; internal set; }
 
     public string Text => string.Concat(Runs.Select(static r => r.Text));
 
-    public bool HasLink(int link) => link >= 0 && Runs.Exists(r => r.Link == link);
+    public bool HasLink(int link) => link >= 0 && Array.Exists(Runs, r => r.Link == link);
 }
 
 public sealed record OutlineItem(string Title, string Anchor, int Level, int Fragment);
@@ -519,6 +520,8 @@ public sealed class RenderPlan
         // Leaf blocks gather their runs here; Emit copies what it keeps, and a leaf block never
         // re-enters Block (image alt text uses its own list), so one list serves every leaf.
         private readonly List<RenderRun> _leafRuns = [];
+        // Runs of the fragment Emit is filling, copied to an exact-size array when it is pushed.
+        private readonly List<RenderRun> _fragmentRuns = [];
         private long _decodedBytes;
         private long _visits;
 
@@ -1096,10 +1099,13 @@ public sealed class RenderPlan
                 fragment.Images = images;
             }
             var used = 0;
+            _fragmentRuns.Clear();
 
             void Push()
             {
                 Charge(64);
+                fragment.Runs = _fragmentRuns.ToArray();
+                _fragmentRuns.Clear();
                 fragment.Utf8Length = used;
                 plan.Fragments.Add(fragment);
                 fragment = new RenderFragment(kind, headingLevel, headingStart: false, indent, quote)
@@ -1175,7 +1181,7 @@ public sealed class RenderPlan
                     var piece = whole ? text : text[pos..end];
                     Charge(48 + 2L * piece.Length);
                     // An unsplit run is already the immutable value this fragment needs.
-                    fragment.Runs.Add(whole ? run : new RenderRun(piece, run.Style, run.Link, run.NodeId, run.NodeCharOffset + pos, run.Atomic));
+                    _fragmentRuns.Add(whole ? run : new RenderRun(piece, run.Style, run.Link, run.NodeId, run.NodeCharOffset + pos, run.Atomic));
                     used += bytes;
                     pos = end;
                     if (forced || used >= MaxFragmentBytes)
@@ -1185,7 +1191,7 @@ public sealed class RenderPlan
                 }
             }
 
-            if (fragment.Runs.Count > 0 || plan.Fragments.Count == initial)
+            if (_fragmentRuns.Count > 0 || plan.Fragments.Count == initial)
             {
                 Push();
             }
