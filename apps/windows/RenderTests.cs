@@ -906,6 +906,16 @@ internal static class RenderTests
             var gatePrefs = new ReaderPreferences(new MemoryPreferenceStore());
             Assert(ReaderApp.ShouldRestoreSessionOnLaunch(gatePrefs, []), "launch restore allowed when enabled and no startup inputs");
             Assert(!ReaderApp.ShouldRestoreSessionOnLaunch(gatePrefs, ["doc.md"]), "launch restore skipped when startup inputs present");
+
+            // Only a normal or production-path probe launch with a document input prefetches it (WIN-003D).
+            Assert(Program.ShouldPrefetchStartupInput(["doc.md", "b.md"], false, false, null, null), "first external input is prefetched");
+            Assert(Program.ShouldPrefetchStartupInput(["doc.md"], false, false, null, "external-launch-trace"), "production-path probe prefetches");
+            Assert(!Program.ShouldPrefetchStartupInput([], false, false, null, null), "no input, no prefetch");
+            Assert(!Program.ShouldPrefetchStartupInput([Program.NewWindowCommand], false, false, null, null), "new-window command is not a document");
+            Assert(!Program.ShouldPrefetchStartupInput(["doc.md"], true, false, null, null), "smoke keeps its open path");
+            Assert(!Program.ShouldPrefetchStartupInput(["doc.md"], false, true, null, null), "association smoke keeps its open path");
+            Assert(!Program.ShouldPrefetchStartupInput(["doc.md"], false, false, "verify", null), "relaunch check keeps its open path");
+            Assert(!Program.ShouldPrefetchStartupInput(["doc.md"], false, false, null, "window-launch"), "Loaded-first proxy keeps its open path");
             var testRestPath = Path.Combine(tempDir, "restoration-gate.json");
             RestorationStore.Save([WindowRestorationState.Create("C:\\test\\doc.md", null, 1.0, true)], testRestPath);
             Assert(File.Exists(testRestPath), "seeded restoration store exists");

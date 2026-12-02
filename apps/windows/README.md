@@ -358,6 +358,15 @@ WIN-003C adds `measure.py plan`: the first render-plan build in each fresh
 process, with its allocation volume, GC collections and pause, and a digest of
 the plan contents that must match across runs. `--binary` measures another
 build for paired comparisons.
+WIN-003D adds `external-launch` and `external-launch-trace`, which open the
+document through the production external-input path (as a file association
+or command-line launch does) instead of from root `Loaded`. Traces also report
+UI-thread CPU per startup interval from thread cycle counters, and first
+layout and rendering marks. A launch with a document argument now starts
+reading and parsing it right after core validation, before WinUI starts; the
+first window adopts that load and its file watcher. A change reported before
+the window exists is replayed when the window connects. Further inputs,
+session restoration, smoke and relaunch checks keep their existing open paths.
 The native checker exercises successful probes and deliberately wrong-target
 and timeout failures for every profile in Debug, Release and the installed
 development artifact. Debug probes a 64 KiB slice of each profile because
