@@ -140,6 +140,7 @@ public static partial class Measurement
                 ["jump_ms"] = jumps,
                 ["proxy"] = "WinUI layout + two CompositionTarget.Rendering callbacks + DwmFlush; not physical display latency",
             };
+            if (LaunchTrace.Enabled) report["trace"] = LaunchTrace.Report();
             Console.Error.WriteLine("window-measure: close");
             close();
             Console.Error.WriteLine("window-measure: closed");

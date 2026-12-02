@@ -23,6 +23,28 @@ PROFILES = ["prose-1mib", "prose-5mib", "long-lines-1mib"]
 # D-016 initial targets, in milliseconds.
 WARM_LAUNCH, COLD_LAUNCH, JUMP = 400, 700, 150
 
+TRACE_MARKS = (
+    "main", "core_validation_started", "core_validated", "com_initialized",
+    "application_start_callback", "app_constructed", "on_launched",
+    "window_construction_started", "window_activated", "root_loaded",
+    "read_started", "read_finished", "parse_submitted", "core_callback",
+    "plan_started", "plan_finished", "install_started", "install_finished",
+)
+
+
+def trace_offsets(row: dict, before: int) -> dict[str, float]:
+    """Reject incomplete/out-of-order probes instead of publishing partial timings."""
+    marks = row["trace"]["marks_qpc"]
+    ticks = [marks[name] for name in TRACE_MARKS]
+    if row["qpc_frequency"] <= 0 or not before <= ticks[0] or ticks[-1] > row["presented_qpc"]:
+        raise ValueError("launch trace falls outside the process/frame interval")
+    if any(a > b for a, b in zip(ticks, ticks[1:])):
+        raise ValueError("launch trace is out of causal order")
+    durations = row["trace"]["durations_ms"]
+    if any(durations[name] < 0 for name in ("core_parse", "core_encode", "host_copy")):
+        raise ValueError("negative core timing")
+    return {name: (marks[name] - before) * 1000 / row["qpc_frequency"] for name in TRACE_MARKS}
+
 
 def app_binary(configuration: str) -> Path:
     path = REPO_ROOT / "build" / "windows" / configuration / "Markdown.Windows.exe"
@@ -55,6 +77,8 @@ def run_measure(binary: Path, mode: str, doc_path: Path) -> dict:
     row = json.loads(text)
     if "presented_qpc" in row:
         row["launch_to_frame_ms"] = (row["presented_qpc"] - before.value) * 1000 / row["qpc_frequency"]
+    if mode == "window-launch-trace":
+        row["stages_ms"] = trace_offsets(row, before.value)
     return row
 
 
@@ -68,19 +92,21 @@ def spread(values: list[float]) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=["launch", "repeated", "interaction", "refresh", "window-launch", "jump-frame"])
+    parser.add_argument("mode", choices=["launch", "repeated", "interaction", "refresh", "window-launch", "window-launch-trace", "jump-frame"])
     parser.add_argument("--configuration", choices=["Debug", "Release"], default="Release")
     parser.add_argument("--profile", action="append", choices=PROFILES)
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
     parser.add_argument("--count", type=int, default=20, help="repeated loads or refreshes")
     args = parser.parse_args()
+    if args.runs < 1 or args.count < 1:
+        parser.error("--runs and --count must be positive")
 
     binary = app_binary(args.configuration)
     profiles = args.profile or PROFILES
 
     for name in profiles:
         doc = profile_path(name)
-        if args.mode in ("window-launch", "jump-frame"):
+        if args.mode in ("window-launch", "window-launch-trace", "jump-frame"):
             _ = run_measure(binary, args.mode, doc)
             rows = [run_measure(binary, args.mode, doc) for _ in range(args.runs)]
             out = {"profile": name, "mode": args.mode, "runs": args.runs,
@@ -88,6 +114,10 @@ def main():
                    "peak_rss_mib": spread([r["peak_rss_mib"] for r in rows]),
                    "realized_rows": [r["realized_rows"] for r in rows], "proxy": rows[0]["proxy"],
                    "cache": "one warmup; warm filesystem caches; no cold-cache claim"}
+            if args.mode == "window-launch-trace":
+                out["stages_ms"] = {name: spread([r["stages_ms"][name] for r in rows]) for name in TRACE_MARKS}
+                out["core_timings_ms"] = {name: spread([r["trace"]["durations_ms"][name] for r in rows])
+                                          for name in ("core_parse", "core_encode", "host_copy")}
             if args.mode == "jump-frame":
                 out["jump_ms"] = spread([v for r in rows for v in r["jump_ms"]])
             print(json.dumps(out, indent=2))
