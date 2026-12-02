@@ -25,6 +25,7 @@ internal static class RenderTests
                 ("nul_and_control_chars_become_visible_replacement", NulAndControlCharsBecomeVisibleReplacement),
                 ("soft_breaks_flow_as_spaces_and_hard_breaks_preserve_newlines", SoftBreaksFlowAsSpacesAndHardBreaksPreserveNewlines),
                 ("long_heading_keeps_one_semantic_start_and_bounded_styled_continuations", LongHeadingKeepsOneSemanticStartAndBoundedStyledContinuations),
+                ("leaf_blocks_keep_their_own_runs_and_source_offsets", LeafBlocksKeepTheirOwnRunsAndSourceOffsets),
                 ("mixed_case_source_schemes_use_canonical_target_and_token_resolution", MixedCaseSourceSchemesUseCanonicalTargetAndTokenResolution),
                 ("plan_barrier_replacement_and_close_suppress_publication", PlanBarrierReplacementAndCloseSuppressPublication),
                 ("tables_align_header_and_tsv_copy", TablesAlignHeaderAndTsvCopy),
@@ -285,6 +286,34 @@ internal static class RenderTests
         Assert(p.Fragments[0].HeadingStart, "first fragment must have HeadingStart=true");
         Assert(p.Outline.Count == 1, "outline should contain exactly 1 item");
         Assert(p.Outline[0].Fragment == 0, "outline should point to first fragment");
+    }
+
+    private static void LeafBlocksKeepTheirOwnRunsAndSourceOffsets()
+    {
+        // WIN-003C reuses one scratch list for leaf blocks and keeps unsplit runs as built.
+        var words = string.Join(' ', Enumerable.Range(0, 200).Select(i => $"w{i}"));
+        var doc = Document($"# Head\n\nalpha *beta*\n\n- one\n- two\n\n{words}\n\n```\ncode\n```\n");
+        var p = RenderPlan.Build(doc, () => false);
+        var texts = p.Fragments.Select(f => f.Text).ToList();
+        Assert(texts[0] == "Head" && texts[1] == "alpha beta" && texts[2] == "• one" && texts[3] == "• two",
+            $"leaf block text leaked between blocks: {string.Join(" | ", texts.Take(4))}");
+        Assert(texts[^1] == "code", "code block after a split paragraph keeps only its own runs");
+
+        var allRuns = p.Fragments.SelectMany(f => f.Runs).ToList();
+        Assert(allRuns.Distinct(ReferenceEqualityComparer.Instance).Count() == allRuns.Count,
+            "a run instance must belong to exactly one fragment");
+        Assert(p.Fragments.All(f => f.Images.Count == 0 && f.Image is null), "image-free fragments expose no images");
+
+        var split = p.Fragments.Skip(4).Take(p.Fragments.Count - 5).ToList();
+        Assert(split.Count > 1, "long paragraph splits into bounded fragments");
+        foreach (var run in split.SelectMany(f => f.Runs).Where(r => !r.Atomic))
+        {
+            var nodeText = doc.NodeText(run.NodeId);
+            Assert(run.NodeCharOffset + run.Text.Length <= nodeText.Length &&
+                string.CompareOrdinal(nodeText, run.NodeCharOffset, run.Text, 0, run.Text.Length) == 0,
+                "split run text must match its node text at the recorded offset");
+        }
+        Assert(string.Concat(split.Select(f => f.Text)) == words, "split fragments reassemble the paragraph");
     }
 
     private static void MixedCaseSourceSchemesUseCanonicalTargetAndTokenResolution()

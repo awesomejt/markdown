@@ -196,8 +196,9 @@ def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=["launch", "repeated", "interaction", "refresh", "window-launch", "window-launch-trace", "jump-frame"])
+    parser.add_argument("mode", choices=["launch", "plan", "repeated", "interaction", "refresh", "window-launch", "window-launch-trace", "jump-frame"])
     parser.add_argument("--configuration", choices=["Debug", "Release"], default="Release")
+    parser.add_argument("--binary", type=Path, help="measure this Markdown.Windows.exe instead of the configuration's build")
     parser.add_argument("--profile", action="append", choices=PROFILES)
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
     parser.add_argument("--count", type=int, default=20, help="repeated loads or refreshes")
@@ -205,7 +206,7 @@ def main():
     if args.runs < 1 or args.count < 1:
         parser.error("--runs and --count must be positive")
 
-    binary = app_binary(args.configuration)
+    binary = args.binary or app_binary(args.configuration)
     profiles = args.profile or PROFILES
 
     for name in profiles:
@@ -258,6 +259,28 @@ def main():
                 "presentation_measured": False,
                 "target_note": target_note,
                 "peak_rss_kib": spread([float(r["peak_rss_kib"]) for r in rows]),
+            }
+            print(json.dumps(out, indent=2))
+        elif args.mode == "plan":
+            # First render-plan build in each fresh process; the parse is outside the timing.
+            _ = run_measure(binary, "plan", doc)
+            rows = [run_measure(binary, "plan", doc) for _ in range(args.runs)]
+            digests = {r["plan_sha256"] for r in rows}
+            if len(digests) != 1:
+                raise SystemExit(f"{name}: plan digest changed between runs")
+            out = {
+                "profile": name,
+                "configuration": args.configuration,
+                "runs": args.runs,
+                "plan_ms": spread([r["plan_ms"] for r in rows]),
+                "allocated_mib": spread([r["allocated_bytes"] / (1024 * 1024) for r in rows]),
+                "gc_pause_ms": spread([r["gc_pause_ms"] for r in rows]),
+                "gc_collections": [[r["gc_gen0"], r["gc_gen1"], r["gc_gen2"]] for r in rows],
+                "fragments": rows[0]["fragments"],
+                "runs_in_plan": rows[0]["runs"],
+                "accounted_bytes": rows[0]["accounted_bytes"],
+                "plan_sha256": digests.pop(),
+                "target_note": "Plan construction only; not process launch or presented content",
             }
             print(json.dumps(out, indent=2))
         elif args.mode == "repeated":

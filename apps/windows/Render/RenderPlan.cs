@@ -121,7 +121,8 @@ public sealed class RenderFragment
 
     public string SeparatorBefore { get; internal set; } = string.Empty;
 
-    public List<RenderedImage> Images { get; } = [];
+    /// <summary>Images placed by this fragment's block; shared empty for the many fragments without one.</summary>
+    public IReadOnlyList<RenderedImage> Images { get; internal set; } = [];
 
     public RenderedImage? Image => Images.Count > 0 ? Images[0] : null;
 
@@ -515,6 +516,9 @@ public sealed class RenderPlan
         private readonly Dictionary<string, RenderedImage> _imageCache = new(StringComparer.Ordinal);
         private readonly HashSet<string> _distinctImages = new(StringComparer.Ordinal);
         private readonly List<RenderedImage> _currentBlockImages = [];
+        // Leaf blocks gather their runs here; Emit copies what it keeps, and a leaf block never
+        // re-enters Block (image alt text uses its own list), so one list serves every leaf.
+        private readonly List<RenderRun> _leafRuns = [];
         private long _decodedBytes;
         private long _visits;
 
@@ -654,14 +658,16 @@ public sealed class RenderPlan
             return ref doc.Nodes[id];
         }
 
-        private uint[] ChildrenOf(in CoreFfi.md_node node)
+        private ReadOnlySpan<uint> ChildrenOf(in CoreFfi.md_node node)
         {
             if ((ulong)node.first_child + node.child_count > (ulong)doc.ChildCount)
             {
                 throw Invalid("child slice out of bounds");
             }
+            // The owned document's child array is immutable for the build, so no copy is needed;
+            // the charge keeps the budget identical to the earlier per-slice copies.
             Charge(4L * node.child_count);
-            return doc.Children.AsSpan((int)node.first_child, (int)node.child_count).ToArray();
+            return doc.Children.AsSpan((int)node.first_child, (int)node.child_count);
         }
 
         private string Fallback(in CoreFfi.md_node node)
@@ -960,7 +966,8 @@ public sealed class RenderPlan
                 or CoreFfi.MD_NODE_UNSUPPORTED_BLOCK or CoreFfi.MD_NODE_THEMATIC_BREAK or CoreFfi.MD_NODE_TABLE_CELL)
             {
                 _first[id] = plan.Fragments.Count;
-                var runs = new List<RenderRun>();
+                var runs = _leafRuns;
+                runs.Clear();
                 if (marker is not null)
                 {
                     AddRun(runs, marker, RunStyle.Marker | markerStyle, RenderRun.NoLink, (int)id, 0, atomic: true);
@@ -1086,7 +1093,7 @@ public sealed class RenderPlan
             };
             if (images is not null && images.Length > 0)
             {
-                fragment.Images.AddRange(images);
+                fragment.Images = images;
             }
             var used = 0;
 
@@ -1164,9 +1171,11 @@ public sealed class RenderPlan
                         }
                     }
 
-                    var piece = pos == 0 && end == text.Length ? text : text[pos..end];
+                    var whole = pos == 0 && end == text.Length;
+                    var piece = whole ? text : text[pos..end];
                     Charge(48 + 2L * piece.Length);
-                    fragment.Runs.Add(new RenderRun(piece, run.Style, run.Link, run.NodeId, run.NodeCharOffset + pos, run.Atomic));
+                    // An unsplit run is already the immutable value this fragment needs.
+                    fragment.Runs.Add(whole ? run : new RenderRun(piece, run.Style, run.Link, run.NodeId, run.NodeCharOffset + pos, run.Atomic));
                     used += bytes;
                     pos = end;
                     if (forced || used >= MaxFragmentBytes)
