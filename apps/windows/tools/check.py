@@ -13,7 +13,7 @@ from artifact import build_info, package, verify as verify_artifact
 from check_association import check_association
 from licenses import write_notices
 from package_core import prepare_core, verify
-from measure import run_measure
+from measure import check_window_probes
 
 ROOT = Path(__file__).resolve().parents[3]
 PROJECT = ROOT / "apps/windows/Markdown.Windows.csproj"
@@ -146,14 +146,9 @@ def main() -> None:
                 if result.returncode != 0 or marker not in result.stdout:
                     print(result.stderr, end="", flush=True)
                     raise SystemExit(f"{profile}: relaunch check {phase} failed")
-            frame = run_app([exe, "--measure", "window-launch", str(relaunch_doc)],
-                            cwd=Path(directory), env=relaunch_env, timeout=45)
-            if json.loads(frame.strip().splitlines()[-1]).get("realized_rows", 0) == 0:
-                raise SystemExit("window measurement did not realize document rows")
-            trace = run_measure(output / "Markdown.Windows.exe", "window-launch-trace", relaunch_doc)
-            if trace.get("realized_rows", 0) == 0:
-                raise SystemExit("launch trace did not realize document rows")
-            print(f"{profile}: ordered launch trace passed", flush=True)
+        # Debug probes a 64 KiB slice per profile: larger Debug window loads stall (WIN-003E).
+        check_window_probes(output / "Markdown.Windows.exe",
+                            64 * 1024 if profile == "Debug" else None)
         print(f"{profile}: relaunch restoration and window frame probe passed", flush=True)
 
         print(

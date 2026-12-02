@@ -345,3 +345,18 @@ The native checker validates an ordered trace in Debug and Release, and runs
 the reporting rejection tests. See the
 [Windows launch investigation](../../docs/Windows-Launch-Investigation.md)
 for evidence, presentation limits and follow-up tasks.
+
+WIN-003B strengthens those window probes: launch requires the first fragment's
+actual native text in the viewport, and each end/start/middle jump requires an
+initially off-screen target followed by matching visible text. Times stop at
+the first frame and compositor wait whose layout shows the target, and each
+row reports the independently computed visible fragment range. `measure.py` reports separate named jump spreads and
+compares all three profiles with the 400 ms warm / 150 ms jump proxy targets.
+Its `launch` output labels the comparison as an in-process pipeline value.
+Neither measurement proves physical display latency or cold-launch acceptance.
+The native checker exercises successful probes and deliberately wrong-target
+and timeout failures for every profile in Debug, Release and the installed
+development artifact. Debug probes a 64 KiB slice of each profile because
+Debug window loads of about 512 KiB or more currently stall (WIN-003E);
+Release and the installed artifact probe the full profiles. Probe output
+contains indices, counts and booleans, without document text.

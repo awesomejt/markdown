@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "apps/windows/tools"))
 from check_association import check_association  # noqa: E402
 from licenses import BUILD_ONLY_NUGET, write_notices  # noqa: E402
+from measure import check_window_probes  # noqa: E402
 from package_core import cargo_homes, header_exports, pe_exports, rustc_sysroots  # noqa: E402
 
 ARTIFACTS = REPO_ROOT / "build/windows/artifacts"
@@ -343,6 +344,7 @@ def verify(archive: Path, *, env: dict[str, str]) -> None:
         run_app([str(exe), "--render-tests"], cwd=app_dir, env=env, timeout=120)
         run_app([str(exe), "--smoke"], cwd=app_dir, env=env, timeout=60)
         check_association(exe)
+        check_window_probes(exe)
 
         # Relocated relaunch test
         relaunch_doc = root / "live.md"

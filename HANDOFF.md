@@ -1,5 +1,55 @@
 # Agent Session and Platform Handoff
 
+## WIN-003B closeout (PR #114)
+
+Updated: 2026-12-01 (America/Denver). WIN-003B is closed under D-029.
+Codex started the pass and implementation (`277e19f`) and stopped when its
+session allowance ran out. Claude (`claude-windows`) recovered the expired
+lease and finished the task.
+[PR #114](https://github.com/awesomejt/markdown/pull/114) makes the Windows
+window probes verify realized viewport text, independently computed visible
+ranges, off-screen end/start/middle jump targets on all three profiles, and
+failing wrong-target/timeout negative probes. It also fixes the probe's
+first-launch scroll-viewer lookup. Grok
+[review 1](https://github.com/awesomejt/markdown/pull/114#pullrequestreview-6143984966)
+at `55757a0` had 0 blockers, 1 concern (probe overhead charged to timings)
+and 1 nit (echoed `observed_index`). Both were fixed at `28d29eb` and
+re-measured, and evidence was updated at `0130f4e`. [Approved-head CI](https://github.com/awesomejt/markdown/actions/runs/46799351086)
+passes, including `windows-native`. These were non-serious
+fixes, so no second review was requested; one of three reviews was used.
+
+Release five-run medians (ms): launch 416.30 / 904.14 / 324.85 (prose
+1 MiB / 5 MiB / long lines), so both prose profiles still miss D-016 400 ms
+(not waived). Verified jumps are 31.6–33.4 ms, at the probe's
+two-render-turn floor. See the
+[evidence](docs/Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence).
+
+New **WIN-003E** (after WIN-003D, before WIN-003): the Debug Native AOT
+package stalls with idle CPU, including its watchdog thread, when a window
+loads ≥ ~512 KiB or throws the probe exception at 256 KiB. Release is
+unaffected in repeated runs. No native debugger (cdb/WinDbg) or
+dotnet-dump/dotnet-stack is installed on this host; WIN-003E needs one.
+Until then `apps/windows/tools/check.py` probes 64 KiB Debug slices.
+
+Validation: `python apps/windows/tools/check.py` passed twice (before and
+after review fixes) in Debug, Release and installed-artifact forms;
+reporter unit tests (15) and `python tools/check.py common` passed. Node is
+at `~/.nvm/versions/node/v24.11.0/bin`, which Git Bash's PATH lacks; add it
+for the markdownlint step of `tools/check.py common`.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+authoritative `python tools/project_state.py --file project.yaml inspect`.
+Confirm PR #114 merged and `develop` is current and clean. On Windows,
+execute **WIN-003C**: profile the 5 MiB render-plan construction interval
+(WIN-003A median 208.54 ms), reduce a bounded contributor, and keep
+semantic/source, selection, image, cancellation and publication contracts.
+Record paired five-run plan and real-window spreads with the WIN-003B
+verified probes. Shared-core changes need a separate task. Then WIN-003D
+(startup), WIN-003E (Debug stall) and WIN-003. Do not waive D-016 or merge
+`main`. **Valid Windows work remains; no platform switch is needed.**
+
 ## WIN-003A closeout (PR #113)
 
 Updated: 2026-12-01 (America/Denver). WIN-003A is closed under D-029.

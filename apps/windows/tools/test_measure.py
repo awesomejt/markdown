@@ -1,8 +1,15 @@
 """Launch trace rejection checks; no Windows UI or build is needed."""
 import copy
+import io
+import json
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
-from measure import TRACE_MARKS, trace_offsets
+import measure
+from measure import TRACE_MARKS, trace_offsets, validate_window_row
 
 
 class TraceTests(unittest.TestCase):
@@ -53,6 +60,132 @@ class TraceTests(unittest.TestCase):
         self.row["trace"]["durations_ms"]["core_parse"] = -1
         with self.assertRaises(ValueError):
             trace_offsets(self.row, 90)
+
+
+class ViewportTests(unittest.TestCase):
+    def setUp(self):
+        self.row = {
+            "fragments": 100,
+            "launch_viewport": self.viewport(0),
+            "jumps": [dict(self.viewport(index), name=name,
+                           offscreen_before=True, elapsed_ms=35)
+                      for name, index in (("end", 99), ("start", 0), ("middle", 50))],
+        }
+
+    @staticmethod
+    def viewport(index):
+        return {"target_index": index, "visible_first_index": max(0, index - 2),
+                "visible_last_index": index + 2, "row_bound": True,
+                "expected_text_characters": 10, "observed_text_characters": 10,
+                "correct": True, "visible": True, "text_matches": True}
+
+    def test_verified_targets_are_accepted(self):
+        validate_window_row(self.row, "jump-frame")
+        validate_window_row(self.row, "window-launch")
+
+    def test_bound_rows_alone_do_not_prove_viewport(self):
+        del self.row["launch_viewport"]
+        self.row["realized_rows"] = 100
+        with self.assertRaisesRegex(ValueError, "visible text"):
+            validate_window_row(self.row, "window-launch")
+
+    def test_stale_wrong_or_invisible_text_is_rejected(self):
+        # A viewport range that excludes the target is the independent wrong-target signal.
+        for key, value in (("visible_first_index", 1), ("visible_last_index", -1),
+                           ("visible_first_index", -1), ("text_matches", False),
+                           ("visible", False), ("row_bound", False), ("correct", False),
+                           ("expected_text_characters", 0), ("observed_text_characters", 9),
+                           ("expected_text_characters", True), ("visible_first_index", False),
+                           ("visible_last_index", 2.0), ("target_index", False)):
+            row = copy.deepcopy(self.row)
+            row["launch_viewport"][key] = value
+            with self.assertRaisesRegex(ValueError, "visible text"):
+                validate_window_row(row, "window-launch")
+
+    def test_all_named_distant_targets_are_required(self):
+        for index in range(3):
+            for key, value in (("name", "other"), ("offscreen_before", False),
+                               ("visible_first_index", 100), ("target_index", -1),
+                               ("text_matches", False), ("visible", False)):
+                row = copy.deepcopy(self.row)
+                row["jumps"][index][key] = value
+                with self.assertRaises(ValueError):
+                    validate_window_row(row, "jump-frame")
+        self.row["jumps"].pop()
+        with self.assertRaisesRegex(ValueError, "end/start/middle"):
+            validate_window_row(self.row, "jump-frame")
+
+    def test_invalid_jump_timings_are_rejected(self):
+        for value in (-1, float("nan"), float("inf"), None, True):
+            row = copy.deepcopy(self.row)
+            row["jumps"][0]["elapsed_ms"] = value
+            with self.assertRaisesRegex(ValueError, "elapsed_ms"):
+                validate_window_row(row, "jump-frame")
+
+
+class PrefixTests(unittest.TestCase):
+    def prefix(self, content: bytes, limit: int) -> bytes:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source" / "profile.md"
+            source.parent.mkdir()
+            source.write_bytes(content)
+            return measure.profile_prefix(source, Path(directory), limit).read_bytes()
+
+    def test_prefix_ends_at_a_line_break_within_the_limit(self):
+        self.assertEqual(self.prefix(b"# A\n\nfirst line\nsecond line\n", 22), b"# A\n\nfirst line\n")
+
+    def test_long_line_is_cut_on_a_character_boundary(self):
+        # "é" is two bytes; the 12-byte cut (13 less the final newline) splits the fourth.
+        self.assertEqual(self.prefix(b"# A\n\n" + ("é" * 10).encode() + b"\n", 13), b"# A\n\n" + ("é" * 3).encode() + b"\n")
+
+
+class ReportingTests(unittest.TestCase):
+    def test_each_profile_and_jump_uses_maximum_against_its_own_target(self):
+        calls = 0
+
+        def sample(*args):
+            nonlocal calls
+            calls += 1
+            # Every third row is over budget; a median-only check would miss it.
+            slow = calls % 3 == 0
+            return {"launch_to_frame_ms": 401 if slow else 390, "peak_rss_mib": 100,
+                    "realized_rows": 20, "proxy": "frame proxy",
+                    "jumps": [{"target_index": index, "elapsed_ms": value}
+                              for index, value in ((99, 151 if slow else 140), (0, 40), (50, 60))]}
+
+        output = io.StringIO()
+        with patch("sys.argv", ["measure.py", "jump-frame", "--runs", "2"]), \
+                patch.object(measure, "app_binary"), patch.object(measure, "profile_path"), \
+                patch.object(measure, "run_measure", side_effect=sample), redirect_stdout(output):
+            measure.main()
+        decoder = json.JSONDecoder()
+        remaining = output.getvalue().strip()
+        rows = []
+        while remaining:
+            row, end = decoder.raw_decode(remaining)
+            rows.append(row)
+            remaining = remaining[end:].lstrip()
+        self.assertEqual([row["profile"] for row in rows], measure.PROFILES)
+        for row in rows:
+            self.assertEqual(row["warm_launch_target_ms"], 400)
+            self.assertFalse(row["frame_proxy_within_warm_target"])
+            self.assertEqual(row["jump_target_ms"], 150)
+            self.assertFalse(row["jumps"]["end"]["frame_proxy_within_target"])
+            self.assertTrue(row["jumps"]["start"]["frame_proxy_within_target"])
+            self.assertTrue(row["jumps"]["middle"]["frame_proxy_within_target"])
+
+    def test_pipeline_comparison_does_not_claim_presentation(self):
+        sample = {"pipeline_ms": 100, "parse_ms": 70, "plan_ms": 30, "peak_rss_kib": 1000}
+        output = io.StringIO()
+        with patch("sys.argv", ["measure.py", "launch", "--profile", "prose-5mib", "--runs", "1"]), \
+                patch.object(measure, "app_binary"), patch.object(measure, "profile_path"), \
+                patch.object(measure, "run_measure", return_value=sample), redirect_stdout(output):
+            measure.main()
+        row = json.loads(output.getvalue())
+        self.assertEqual(row["target_ms"], 400)
+        self.assertTrue(row["pipeline_within_warm_target"])
+        self.assertFalse(row["presentation_measured"])
+        self.assertNotIn("meets_target", row)
 
 
 if __name__ == "__main__":
