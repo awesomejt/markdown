@@ -758,9 +758,9 @@ They stay open until fixed or explicitly accepted; none is waived.
   396.27 / 401.22 / 417.86 ms, prose 5 MiB 875.12 / 886.27 / 915.10 ms,
   long lines 297.64 / 300.34 / 315.41 ms. Both prose profiles still miss.
   WIN-003B verifies viewport text and off-screen targets: warm launch
-  422.14 / 912.31 / 328.78 ms medians (prose 1 MiB / 5 MiB / long lines),
+  416.30 / 904.14 / 324.85 ms medians (prose 1 MiB / 5 MiB / long lines),
   so both prose profiles still miss; verified end/start/middle jumps take at
-  most 33.82 ms.
+  most 33.37 ms.
   Linux `window-launch` is now measured end-to-end
   from process spawn to GTK `after-paint` (LNX-002F: `prose-1mib` median
   357.83 ms / max 368.30 ms <= 400 ms; `long-lines-1mib` median

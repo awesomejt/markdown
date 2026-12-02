@@ -348,8 +348,9 @@ for evidence, presentation limits and follow-up tasks.
 
 WIN-003B strengthens those window probes: launch requires the first fragment's
 actual native text in the viewport, and each end/start/middle jump requires an
-initially off-screen target followed by matching visible text across a frame
-and compositor wait. `measure.py` reports separate named jump spreads and
+initially off-screen target followed by matching visible text. Times stop at
+the first frame and compositor wait whose layout shows the target, and each
+row reports the independently computed visible fragment range. `measure.py` reports separate named jump spreads and
 compares all three profiles with the 400 ms warm / 150 ms jump proxy targets.
 Its `launch` output labels the comparison as an in-process pipeline value.
 Neither measurement proves physical display latency or cold-launch acceptance.

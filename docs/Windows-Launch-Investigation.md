@@ -139,18 +139,23 @@ and its original measurements.
 ## WIN-003B: verified viewport and off-screen jump evidence
 
 Measured on 2026-12-01 (America/Denver) on the same host and toolchain as
-above. Source `3c0536f`, clean tree. Release executable SHA-256
-`f3b618ba87b20272b11b5574f8566bf66b74b2e72c78a428bbc0d5593bb331e3`,
+above. Source `28d29eb`, clean tree. Release executable SHA-256
+`2330e91922268e63df6ba54905f2fcfddfa896fa67e14869338823f3c484af7a`,
 bundled core DLL SHA-256
-`22cdb6503809352d81b76c2979592e9b40e722deee5a83c188ef760d1af0785e`.
+`5080fe6fb623b11af2266cde9418800e3292a922e0bf669d8283d2b9b7f17767`.
 The executable was built by the native check from a working tree whose
 content is that commit. Fixture hashes are unchanged from the WIN-003A table.
 
 **What the probes now prove.** `window-launch`, `window-launch-trace` and
 `jump-frame` report success only when the target fragment's row is realized,
 its `RichTextBlock` inline text equals the plan fragment exactly, and the text
-block intersects the ListView scroll viewport. That condition must hold both
-before and after a frame proxy wait. The launch target is fragment 0. Jumps
+block intersects the ListView scroll viewport. The probe waits one frame
+proxy at a time (WinUI layout, two `CompositionTarget.Rendering` turns and
+`DwmFlush`), stamps QPC, then checks. The reported time is the first presented
+frame whose layout shows the target; the check itself is not charged. Each
+row also reports `visible_first_index`/`visible_last_index`, computed from
+the geometry of every bound row independently of the target lookup, and the
+target must fall inside that range. The launch target is fragment 0. Jumps
 go to the end, start and middle fragments in that order. Each jump target
 must be outside the viewport before the jump, so start is measured after
 end. Output carries indices, character counts and booleans, never document
@@ -167,17 +172,23 @@ processes after one warmup, with mode order alternating as in WIN-003A.
 
 | Fixture | Fragments | Warm window launch | Traced launch | End jump | Start jump | Middle jump |
 | --- | --- | --- | --- | --- | --- | --- |
-| Prose 1 MiB | 24,272 | 420.76 / 422.14 / 434.13 | 421.16 / 422.21 / 436.09 | 33.04 / 33.35 / 33.68 | 32.86 / 32.97 / 33.33 | 32.95 / 33.21 / 33.61 |
-| Prose 5 MiB | 121,362 | 890.66 / 912.31 / 934.85 | 887.45 / 910.98 / 920.04 | 32.71 / 33.22 / 33.62 | 32.96 / 33.18 / 33.82 | 32.84 / 33.03 / 33.46 |
-| Long lines 1 MiB | 2,049 | 320.34 / 328.78 / 332.49 | 316.01 / 323.54 / 333.28 | 32.73 / 33.26 / 33.43 | 32.27 / 32.71 / 33.17 | 32.69 / 33.10 / 33.34 |
+| Prose 1 MiB | 24,272 | 411.41 / 416.30 / 425.38 | 413.97 / 432.96 / 447.83 | 31.96 / 32.22 / 32.46 | 32.39 / 32.65 / 33.37 | 32.01 / 32.71 / 32.87 |
+| Prose 5 MiB | 121,362 | 877.26 / 904.14 / 908.61 | 889.43 / 905.49 / 930.04 | 31.99 / 32.36 / 32.91 | 32.16 / 32.49 / 33.21 | 32.11 / 32.54 / 32.75 |
+| Long lines 1 MiB | 2,049 | 308.99 / 324.85 / 327.73 | 318.40 / 324.81 / 327.20 | 31.64 / 31.87 / 32.90 | 31.71 / 32.21 / 32.76 | 32.47 / 32.73 / 33.02 |
 
 Every run reported the expected target indices (end = fragments − 1,
-start 0, middle = fragments / 2). Untraced peak working-set medians are
-177.0 / 405.1 / 120.9 MiB.
+start 0, middle = fragments / 2), inside the independently computed
+viewport range: rows 0–8 at launch for prose (0–2 for long lines), the
+target as the last visible row after an end jump and the first after a
+middle jump. Untraced peak working-set medians are 176.9 / 405.2 /
+120.9 MiB.
 
-Launch values sit about 20 ms above WIN-003A because success now also
-requires verified viewport text, polled every 16 ms and confirmed across a
-second frame wait. Both prose profiles still miss the D-016 warm 400 ms
+Launch medians sit about 15–25 ms above WIN-003A's. WIN-003A stamped the
+first frame after loading finished, whether or not the text was on screen;
+WIN-003B stamps the first frame that shows verified fragment 0 text, which
+can be a frame later. An earlier draft of this probe also charged a 16 ms
+poll and a confirmation frame (Grok review 1 on PR #114); this series does
+not. Both prose profiles still miss the D-016 warm 400 ms
 target; long lines stays within it. Distant jumps are now valid off-screen
 evidence within the 150 ms proxy target. They cluster near two 60 Hz frames,
 the floor set by the probe's two `CompositionTarget.Rendering` turns. All
