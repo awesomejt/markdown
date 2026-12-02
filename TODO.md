@@ -556,6 +556,13 @@ CORE-006 no longer carry. The three host chains are independent.
   whether Release can reach the same state, fix the cause, and restore
   full-profile Debug window probes in `apps/windows/tools/check.py`. See the
   [Windows investigation](docs/Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence).
+- **WIN-003F — Fix the Windows external-edit top-line drift in smoke.** After
+  WIN-003E, find why the hosted `windows-native` Release or installed smoke
+  intermittently restores the live document's top line two fragments past
+  the Part 80 heading after an external edit (`firstVis=224, target=222`,
+  stable through the 3 s settle loop; seen on PRs #115 and #116, re-runs
+  pass). Fix the cause while keeping the exact top-line and selection
+  assertions, and confirm repeated local and hosted smoke passes.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -831,7 +838,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003

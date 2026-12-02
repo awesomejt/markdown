@@ -132,7 +132,7 @@ WIN-003C (below) profiles and reduces platform render-plan construction; WIN-003
 investigates startup before file loading, including the production
 external-input path and safe overlap (below); WIN-003E resolves the Debug window
 stall. The state chain is
-`WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003E → WIN-003`.
+`WIN-003A → WIN-003B → WIN-003C → WIN-003D → WIN-003E → WIN-003F → WIN-003`. WIN-003F fixes a hosted-runner smoke top-line drift.
 
 Cold launch, whole-window retained memory, real Narrator properties reading,
 mixed-DPI moves, pacing and clean second-machine/SmartScreen installation

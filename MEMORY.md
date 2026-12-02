@@ -8,8 +8,8 @@ read.
 
 ## Current posture
 
-- WIN-003D (startup before file loading) is implemented on
-  `feat/win-003d-startup-before-load`. Activation to root `Loaded`
+- WIN-003D (PR #116) is closed under D-029 (Grok review 1: 0/0/1; the nit
+  was fixed at `60f8142`). Activation to root `Loaded`
   (~141 ms) is WinUI first-window bring-up: the UI thread uses ~22 ms CPU
   while the process uses ~185 ms, an empty-`Grid` window keeps the gap, and
   the dispatcher does not run queued work meanwhile. Window construction
@@ -18,8 +18,8 @@ read.
   `window-launch` proxy (open on `Loaded`) charged it to every load. The
   primary instance now starts loading its first local document input right
   after core validation (`StartupOpen`: loader plus watcher armed before the
-  read); the first window adopts it, skips the activation refresh that would
-  cancel it, and replays an early change. New `external-launch(-trace)`
+  read); the first window adopts it, skips activation refreshes (which would
+  cancel it) until it settles, and replays an early change. New `external-launch(-trace)`
   probes and per-mark UI/process CPU. Paired production-path medians: prose
   1 MiB 352.41 → 321.75 ms, 5 MiB 715.81 → 611.87, long lines 302.78 →
   288.02; the `window-launch` proxy is unchanged (~407 / 821 / 319). 5 MiB
@@ -27,7 +27,8 @@ read.
   evidence is for WIN-003 with the owner (not waived). Restored sessions
   are not prefetched. WIN-003C cut render-plan GC (5 MiB plan stage 214 →
   141 ms). Next Windows chain: WIN-003E (Debug window stall, needs a native
-  debugger), WIN-003. Cold/manual/memory/display and clean-machine release
+  debugger), WIN-003F (hosted smoke external-edit top-line drift, 224 vs 222,
+  seen on PRs #115 and #116), WIN-003. Cold/manual/memory/display and clean-machine release
   gaps remain unwaived.
 
 - Linux release evidence (LNX-003) is split into LNX-003A–G (done),
