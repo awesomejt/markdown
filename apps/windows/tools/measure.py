@@ -64,11 +64,12 @@ def validate_window_row(row: dict, mode: str) -> None:
     if type(count) is not int or count < 1:
         raise ValueError("window probe has no fragments")
 
-    def viewport(evidence: dict, expected: int, index_field: str = "expected_index") -> None:
+    def viewport(evidence: dict, expected: int) -> None:
         expected_chars = evidence.get("expected_text_characters")
         observed_chars = evidence.get("observed_text_characters")
-        if (type(evidence.get(index_field)) is not int or evidence[index_field] != expected or
-                type(evidence.get("observed_index")) is not int or evidence["observed_index"] != expected or
+        first, last = evidence.get("visible_first_index"), evidence.get("visible_last_index")
+        if (type(evidence.get("target_index")) is not int or evidence["target_index"] != expected or
+                type(first) is not int or type(last) is not int or not 0 <= first <= expected <= last or
                 type(expected_chars) is not int or expected_chars < 1 or
                 type(observed_chars) is not int or observed_chars != expected_chars or
                 evidence.get("row_bound") is not True or
@@ -86,7 +87,7 @@ def validate_window_row(row: dict, mode: str) -> None:
         for jump, (name, index) in zip(jumps, targets):
             if jump.get("name") != name or jump.get("offscreen_before") is not True:
                 raise ValueError(f"jump probe did not start off-screen for {name}")
-            viewport(jump, index, "target_index")
+            viewport(jump, index)
             value = jump.get("elapsed_ms")
             if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
                 raise ValueError(f"jump probe has invalid elapsed_ms for {name}")

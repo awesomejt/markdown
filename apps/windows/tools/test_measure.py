@@ -67,14 +67,15 @@ class ViewportTests(unittest.TestCase):
         self.row = {
             "fragments": 100,
             "launch_viewport": self.viewport(0),
-            "jumps": [dict(self.viewport(index, "target_index"), name=name,
+            "jumps": [dict(self.viewport(index), name=name,
                            offscreen_before=True, elapsed_ms=35)
                       for name, index in (("end", 99), ("start", 0), ("middle", 50))],
         }
 
     @staticmethod
-    def viewport(index, index_field="expected_index"):
-        return {index_field: index, "observed_index": index, "row_bound": True,
+    def viewport(index):
+        return {"target_index": index, "visible_first_index": max(0, index - 2),
+                "visible_last_index": index + 2, "row_bound": True,
                 "expected_text_characters": 10, "observed_text_characters": 10,
                 "correct": True, "visible": True, "text_matches": True}
 
@@ -89,11 +90,13 @@ class ViewportTests(unittest.TestCase):
             validate_window_row(self.row, "window-launch")
 
     def test_stale_wrong_or_invisible_text_is_rejected(self):
-        for key, value in (("observed_index", 1), ("text_matches", False),
+        # A viewport range that excludes the target is the independent wrong-target signal.
+        for key, value in (("visible_first_index", 1), ("visible_last_index", -1),
+                           ("visible_first_index", -1), ("text_matches", False),
                            ("visible", False), ("row_bound", False), ("correct", False),
                            ("expected_text_characters", 0), ("observed_text_characters", 9),
-                           ("expected_text_characters", True), ("observed_index", False),
-                           ("observed_index", 0.0), ("expected_index", False)):
+                           ("expected_text_characters", True), ("visible_first_index", False),
+                           ("visible_last_index", 2.0), ("target_index", False)):
             row = copy.deepcopy(self.row)
             row["launch_viewport"][key] = value
             with self.assertRaisesRegex(ValueError, "visible text"):
@@ -102,7 +105,7 @@ class ViewportTests(unittest.TestCase):
     def test_all_named_distant_targets_are_required(self):
         for index in range(3):
             for key, value in (("name", "other"), ("offscreen_before", False),
-                               ("observed_index", -1), ("target_index", -1),
+                               ("visible_first_index", 100), ("target_index", -1),
                                ("text_matches", False), ("visible", False)):
                 row = copy.deepcopy(self.row)
                 row["jumps"][index][key] = value

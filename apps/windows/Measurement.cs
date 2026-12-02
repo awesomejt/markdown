@@ -114,9 +114,8 @@ public static partial class Measurement
                 await Task.Delay(25);
             }
             Console.Error.WriteLine("window-measure: frame");
-            var launchViewport = await WaitForCorrectViewportAsync(window.Reader, 0, "launch viewport", TimeSpan.FromSeconds(5));
+            var (launchViewport, presented) = await WaitForCorrectViewportAsync(window.Reader, 0, "launch viewport", TimeSpan.FromSeconds(5));
             Console.Error.WriteLine("window-measure: presented");
-            var presented = Qpc();
             var jumps = new JsonArray();
             var jumpTimes = new JsonArray();
             if (mode == "jump-frame")
@@ -136,8 +135,8 @@ public static partial class Measurement
                     }
                     var before = Qpc();
                     window.Reader.ScrollToFragment(index);
-                    var afterViewport = await WaitForCorrectViewportAsync(window.Reader, index, $"jump {name}", TimeSpan.FromSeconds(5));
-                    var elapsedMs = QpcToMs(before, Qpc());
+                    var (afterViewport, jumpPresented) = await WaitForCorrectViewportAsync(window.Reader, index, $"jump {name}", TimeSpan.FromSeconds(5));
+                    var elapsedMs = QpcToMs(before, jumpPresented);
                     jumps.Add((JsonNode)ViewportReport(name, beforeViewport, afterViewport, offscreenBefore: true, elapsedMs));
                     jumpTimes.Add((JsonNode)JsonValue.Create(elapsedMs));
                 }
@@ -209,23 +208,24 @@ public static partial class Measurement
         }
     }
 
-    private static async Task<MeasurementViewportEvidence> WaitForCorrectViewportAsync(
+    /// <summary>
+    /// Waits frame by frame and returns the QPC of the first presented frame whose layout
+    /// shows the target correctly. The stamp precedes the check, so verification cost and
+    /// any later frames are not charged to the measured interval.
+    /// </summary>
+    private static async Task<(MeasurementViewportEvidence Evidence, long PresentedQpc)> WaitForCorrectViewportAsync(
         ReaderControl reader, int target, string label, TimeSpan timeout)
     {
         var wait = Stopwatch.StartNew();
         MeasurementViewportEvidence last = default;
         while (wait.Elapsed < timeout)
         {
+            await PresentedFrameAsync();
+            var presented = Qpc();
             last = reader.MeasurementViewportEvidence(target);
-            if (last.IsCorrectlyVisible)
-            {
-                await PresentedFrameAsync();
-                last = reader.MeasurementViewportEvidence(target);
-                if (last.IsCorrectlyVisible) return last;
-            }
-            await Task.Delay(16);
+            if (last.IsCorrectlyVisible) return (last, presented);
         }
-        throw new TimeoutException($"{label}: timed out waiting for target {target} (bound={last.RowBound}, textMatches={last.TextMatches}, visible={last.IntersectsViewport})");
+        throw new TimeoutException($"{label}: timed out waiting for target {target} (bound={last.RowBound}, textMatches={last.TextMatches}, visible={last.IntersectsViewport}, viewport={last.VisibleFirstIndex}..{last.VisibleLastIndex})");
     }
 
     private static void ThrowIfNotCorrectlyVisible(MeasurementViewportEvidence viewport, string label)
@@ -242,9 +242,10 @@ public static partial class Measurement
         var report = new JsonObject
         {
             ["name"] = name,
-            ["expected_index"] = after.TargetIndex,
             ["target_index"] = after.TargetIndex,
-            ["observed_index"] = after.RowBound ? JsonValue.Create(after.TargetIndex) : null,
+            // Computed from every bound row's geometry, independently of the target lookup.
+            ["visible_first_index"] = after.VisibleFirstIndex,
+            ["visible_last_index"] = after.VisibleLastIndex,
             ["expected_text_characters"] = after.ExpectedTextCharacters,
             ["observed_text_characters"] = after.ObservedTextCharacters,
             ["row_bound"] = after.RowBound,
