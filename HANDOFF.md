@@ -1,5 +1,46 @@
 # Agent Session and Platform Handoff
 
+## WIN-003E closeout (PR #117)
+
+Updated: 2026-12-02 (America/Denver). WIN-003E is closed under D-029.
+[PR #117](https://github.com/awesomejt/markdown/pull/117) resolves the Debug
+Native AOT window stall. Grok
+[review 1](https://github.com/awesomejt/markdown/pull/117#pullrequestreview-6146306172)
+at `4e6d2ae` had 0 blockers, 0 concerns and 2 nits: name the regression
+guard in the csproj comment (fixed at `86dc969`) and record the finished pass
+(this closeout). One of three reviews was used.
+[Reviewed-head CI](https://github.com/awesomejt/markdown/actions/runs/46831446476)
+passed, including `windows-native`.
+
+Cause: `cdb` stacks of a stalled Debug prose 1 MiB window show a GC
+self-deadlock. A `markdown-core` allocation triggers a GC; its
+reference-tracker callout constructs `FindReferenceTargetsCallback.Instance`,
+whose lazy class constructor allocates and waits for the GC its own thread
+runs. The UI and watchdog threads wait on that GC. Release compiles with
+`-O`, which implies `--preinitstatics`, so it has no such check. The csproj
+now passes `--preinitstatics` when `Optimize` is not `true`, and the 64 KiB
+Debug slice workaround is gone. See the
+[evidence](docs/Windows-Launch-Investigation.md#win-003e-debug-window-stall).
+Upstream: this is a dotnet/runtime Native AOT bug that the option hides;
+filing an issue is left to the owner.
+
+Validation: `python apps/windows/tools/check.py` passed (Debug/Release 22
+core, 23 document, 24 render tests; full-profile window probes in Debug,
+Release and the installed artifact), 3 more Debug rounds (63 launches) and a
+5-round Release stress run (105 launches), 20 reporter tests,
+`python tools/check.py common` and `dotnet format`.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+authoritative `python tools/project_state.py --file project.yaml inspect`.
+Confirm PR #117 merged and `develop` is current and clean. On Windows,
+execute **WIN-003F**: find why hosted `windows-native` Release or installed
+smoke occasionally reports the external-edit top line at fragment 224 versus
+222 (PRs #115 and #116), and fix the cause or the smoke's settle criteria
+with evidence. Then WIN-003. Do not waive D-016 or merge `main`. **Valid
+Windows work remains; no platform switch is needed.**
+
 ## WIN-003D closeout (PR #116)
 
 Updated: 2026-12-02 (America/Denver). WIN-003D is closed under D-029.
