@@ -763,6 +763,16 @@ when it is resolved.
   review. It recurred on 2026-11-01 for PR #49
   ([run 41266613674](https://github.com/awesomejt/markdown/actions/runs/41266613674)),
   a Linux-only change that selects macOS through shared `tools/`.
+  TOOL-004 (PR #120) fixed the toolchain part: `macos-native` now installs
+  `rustfmt` and `clippy` in the toolchain step, and passed on run 47055870944
+  after two `cargo-fmt`/`cargo-clippy` conflicts on image 20261123.0387.2.
+  The smoke and disk-image diagnostics remain open.
+
+- **TOOL-004 / PR #120, Grok follow-up review nit (2026-12-03):**
+  `windows-native` also leaves `rustfmt`/`clippy` to the lazy
+  `rust-toolchain.toml` install. It passes today; add
+  `components: rustfmt, clippy` there in a later reviewed CI change so all
+  four Rust jobs match.
 
 Before MAC-001C, none were open after CORE-001 (PR #33). The two TOOL-003 findings from PR #23,
 Grok review 5692910610, are resolved: forced color and non-UTF-8 problem
