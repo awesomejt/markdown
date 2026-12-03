@@ -867,8 +867,12 @@ They stay open until fixed or explicitly accepted; none is waived.
   357.83 ms / max 368.30 ms <= 400 ms; `long-lines-1mib` median
   409.68 ms / max 412.50 ms, 1 MiB single-line Pango wrapping).
 - **Cold launches across all three hosts (D-012/D-016, 700 ms):** unmeasured on
-  macOS (`measure.py launch --cold`; MAC-003E + owner `sudo purge`) and
-  Windows. Linux application-cold (LNX-003G, file-set eviction without
+  macOS (`measure.py launch --cold`; MAC-003E + owner `sudo purge`).
+  Windows application-cold (WIN-003J, file-set eviction without elevation,
+  production `external-launch`): prose 1 MiB max 504.47 ms and long lines max
+  482.28 ms are within 700 ms; prose 5 MiB 688.06 / 698.82 / 729.59 ms misses
+  (two of five over). An optional elevated standby-list series remains in
+  WIN-003N. Linux application-cold (LNX-003G, file-set eviction without
   root): prose 1 MiB max 505.21 ms and long lines max 558.65 ms are within
   700 ms; prose 5 MiB 775.02 / 791.77 / 820.86 ms misses; one unexplained
   1,318 ms first-eviction prototype sample is kept. An optional owner

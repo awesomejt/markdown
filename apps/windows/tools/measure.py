@@ -125,6 +125,10 @@ def validate_window_row(row: dict, mode: str) -> None:
             raise ValueError(f"window probe did not verify visible text for fragment {expected}")
 
     viewport(row.get("launch_viewport", {}), 0)
+    launch_io = row.get("launch_io", {})
+    if any(type(launch_io.get(name)) is not int or launch_io[name] < 0
+           for name in ("hard_faults", "read_bytes", "read_operations")):
+        raise ValueError("window probe has no launch storage-read evidence")
     if mode == "jump-frame":
         jumps = row.get("jumps", [])
         targets = (("end", count - 1), ("start", 0), ("middle", count // 2))
@@ -181,6 +185,121 @@ def run_measure(binary: Path, mode: str, doc_path: Path) -> dict:
     return row
 
 
+GENERIC_READ, FILE_WRITE_DATA = 0x80000000, 0x2
+FILE_SHARE_ALL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING = 7, 3, 0x20000000
+# SYSTEM_PERFORMANCE_INFORMATION byte offsets of PageReadCount and PageReadIoCount.
+PAGE_READ_OFFSET, PAGE_READ_IO_OFFSET = 80, 84
+COLD_LIMITS = ("Application-cold: the app's build directory and fixture are evicted before each run without "
+               "privilege; shared system DLLs mapped by other processes stay resident. Not a post-boot or "
+               "system-wide cold-cache result (owner series in WIN-003N).")
+
+
+def launch_file_set(binary: Path, doc: Path) -> list[Path]:
+    """Executable, core DLL, App SDK/runtime files and resources in the build directory, plus the fixture."""
+    return sorted(path for path in binary.parent.rglob("*") if path.is_file()) + [doc]
+
+
+def _open_close(path: Path, access: int, flags: int) -> None:
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    kernel32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+                                     ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+    handle = kernel32.CreateFileW(str(path), access, FILE_SHARE_ALL, None, OPEN_EXISTING, flags, None)
+    if handle in (None, ctypes.c_void_p(-1).value):
+        raise OSError(ctypes.get_last_error(), f"cannot evict {path}")
+    kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
+def evict(paths: list[Path]) -> None:
+    """Purge each file's cached pages without privilege (WIN-003J).
+
+    Opening for write access, without writing, purges an unmapped image section; a
+    non-cached open purges the data section. Either alone leaves the launch warm. A file
+    still mapped by a running process fails with a sharing violation rather than
+    staying cached unnoticed.
+    """
+    for path in paths:
+        _open_close(path, FILE_WRITE_DATA, 0)
+        _open_close(path, GENERIC_READ, FILE_FLAG_NO_BUFFERING)
+
+
+def system_page_reads() -> tuple[int, int]:
+    """System-wide pages read from storage and the paging read operations that read them."""
+    buffer = ctypes.create_string_buffer(512)
+    returned = ctypes.c_ulong()
+    status = ctypes.WinDLL("ntdll").NtQuerySystemInformation(2, buffer, len(buffer), ctypes.byref(returned))
+    if status != 0:
+        raise OSError(f"NtQuerySystemInformation failed: {status & 0xFFFFFFFF:#x}")
+    word = lambda offset: int.from_bytes(buffer.raw[offset:offset + 4], "little")
+    return word(PAGE_READ_OFFSET), word(PAGE_READ_IO_OFFSET)
+
+
+def measured_launch(binary: Path, mode: str, doc: Path) -> dict:
+    """One window launch with its own and the system's storage reads."""
+    pages, ios = system_page_reads()
+    row = run_measure(binary, mode, doc)
+    after_pages, after_ios = system_page_reads()
+    row["system_page_reads"] = (after_pages - pages) & 0xFFFFFFFF
+    row["system_page_read_ios"] = (after_ios - ios) & 0xFFFFFFFF
+    return row
+
+
+def launch_series(rows: list[dict]) -> dict:
+    """Every sample, with spreads, of a launch series and its storage-read evidence."""
+    samples = [r["launch_to_frame_ms"] for r in rows]
+    return {
+        "launch_to_frame_ms": spread(samples),
+        "samples_ms": [round(value, 2) for value in samples],
+        "hard_faults": [r["launch_io"]["hard_faults"] for r in rows],
+        "system_page_reads": [r["system_page_reads"] for r in rows],
+        "system_page_read_ios": [r["system_page_read_ios"] for r in rows],
+        "read_bytes": [r["launch_io"]["read_bytes"] for r in rows],
+        "peak_rss_mib": spread([r["peak_rss_mib"] for r in rows]),
+    }
+
+
+def cold_fault_floor(warm: list[dict]) -> int:
+    """Hard faults a cold run must exceed: ten times the warm maximum, and at least 100."""
+    return max(10 * max(r["launch_io"]["hard_faults"] for r in warm), 100)
+
+
+def cold_launch(binary: Path, mode: str, profile: str, doc: Path, runs: int) -> dict:
+    """Application-cold series (no warm-up) beside a warm series of the same build (WIN-003J)."""
+    files = launch_file_set(binary, doc)
+    cold = []
+    for _ in range(runs):
+        evict(files)
+        cold.append(measured_launch(binary, mode, doc))
+    _ = measured_launch(binary, mode, doc)
+    warm = [measured_launch(binary, mode, doc) for _ in range(runs)]
+    # A cold run must fault far above the warm series of the same build, not merely above
+    # zero: a partly failed purge would still fault on a few files (PR #123 review).
+    floor = cold_fault_floor(warm)
+    unproven = [i for i, r in enumerate(cold)
+                if r["launch_io"]["hard_faults"] <= floor or r["system_page_read_ios"] < 1]
+    if unproven:
+        raise SystemExit(f"{profile}: eviction forced no storage reads in cold runs {unproven}; "
+                         "do not report these as cold")
+    cold_series = launch_series(cold)
+    return {
+        "profile": profile, "mode": mode, "runs": runs, "proxy": cold[0]["proxy"],
+        "cache": "application-cold: build directory and fixture evicted before each run; no warm-up",
+        "evicted_files": len(files),
+        "evicted_bytes": sum(path.stat().st_size for path in files),
+        "cold_hard_fault_floor": floor,
+        "cold": cold_series,
+        "warm": launch_series(warm),
+        "warm_cache": "one warm-up, then the same build and fixture with nothing evicted",
+        "launch_viewport_verified": True,
+        "cold_launch_target_ms": COLD_LAUNCH,
+        "frame_proxy_within_cold_target": cold_series["launch_to_frame_ms"]["max"] <= COLD_LAUNCH,
+        "meets_target": None,
+        "target_note": "Validated viewport text plus frame/compositor proxy; physical presentation remains "
+                       "unverified, so meets_target stays null",
+        "limits": COLD_LIMITS,
+    }
+
+
 def spread(values: list[float]) -> dict:
     return {
         "min": round(min(values), 2),
@@ -227,16 +346,22 @@ def main():
     parser.add_argument("--profile", action="append", choices=PROFILES)
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
     parser.add_argument("--count", type=int, default=20, help="repeated loads or refreshes")
+    parser.add_argument("--cache", choices=["warm", "cold"], default="warm",
+                        help="cold: evict the app's file set before each launch, beside a warm series (WIN-003J)")
     args = parser.parse_args()
     if args.runs < 1 or args.count < 1:
         parser.error("--runs and --count must be positive")
+    if args.cache == "cold" and args.mode not in ("window-launch", "external-launch"):
+        parser.error("--cache cold applies to window-launch and external-launch")
 
     binary = args.binary or app_binary(args.configuration)
     profiles = args.profile or PROFILES
 
     for name in profiles:
         doc = profile_path(name)
-        if args.mode in WINDOW_MODES:
+        if args.cache == "cold":
+            print(json.dumps(cold_launch(binary, args.mode, name, doc, args.runs), indent=2))
+        elif args.mode in WINDOW_MODES:
             _ = run_measure(binary, args.mode, doc)
             rows = [run_measure(binary, args.mode, doc) for _ in range(args.runs)]
             out = {"profile": name, "mode": args.mode, "runs": args.runs,

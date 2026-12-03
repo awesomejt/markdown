@@ -122,6 +122,7 @@ class ViewportTests(unittest.TestCase):
         self.row = {
             "fragments": 100,
             "launch_viewport": self.viewport(0),
+            "launch_io": {"hard_faults": 0, "read_bytes": 4096, "read_operations": 2},
             "jumps": [dict(self.viewport(index), name=name,
                            offscreen_before=True, elapsed_ms=35)
                       for name, index in (("end", 99), ("start", 0), ("middle", 50))],
@@ -137,6 +138,17 @@ class ViewportTests(unittest.TestCase):
     def test_verified_targets_are_accepted(self):
         validate_window_row(self.row, "jump-frame")
         validate_window_row(self.row, "window-launch")
+
+    def test_missing_or_invalid_launch_io_is_rejected(self):
+        for value in (None, {"hard_faults": -1, "read_bytes": 0, "read_operations": 0},
+                      {"hard_faults": 1.5, "read_bytes": 0, "read_operations": 0}):
+            row = copy.deepcopy(self.row)
+            if value is None:
+                del row["launch_io"]
+            else:
+                row["launch_io"] = value
+            with self.assertRaisesRegex(ValueError, "storage-read evidence"):
+                validate_window_row(row, "external-launch")
 
     def test_bound_rows_alone_do_not_prove_viewport(self):
         del self.row["launch_viewport"]
@@ -258,6 +270,90 @@ class ReportingTests(unittest.TestCase):
             measure.main()
         configured.assert_not_called()
         self.assertEqual(run.call_args.args[0], Path("other.exe"))
+
+
+class ColdLaunchTests(unittest.TestCase):
+    """WIN-003J application-cold series: eviction before every run and proof that it read storage."""
+
+    def run_cold(self, cold_faults, argv=("external-launch", "--profile", "prose-1mib", "--runs", "2"),
+                 warm_faults=(0, 0, 0)):
+        events = []
+        faults = iter(list(cold_faults) + list(warm_faults))
+        page_reads = iter(range(0, 10_000, 100))
+
+        def sample(binary, mode, doc):
+            events.append(("launch", mode))
+            return {"launch_to_frame_ms": 650 + len(events), "peak_rss_mib": 160, "proxy": "frame proxy",
+                    "launch_io": {"hard_faults": next(faults), "read_bytes": 4096, "read_operations": 2}}
+
+        def pages():
+            value = next(page_reads)
+            return value, value // 10
+
+        output = io.StringIO()
+        with patch("sys.argv", ["measure.py", *argv, "--cache", "cold"]), \
+                patch.object(measure, "app_binary"), patch.object(measure, "profile_path"), \
+                patch.object(measure, "launch_file_set", return_value=[]), \
+                patch.object(measure, "evict", side_effect=lambda files: events.append(("evict",))), \
+                patch.object(measure, "system_page_reads", side_effect=pages), \
+                patch.object(measure, "run_measure", side_effect=sample), redirect_stdout(output):
+            measure.main()
+        return events, json.loads(output.getvalue())
+
+    def test_every_cold_run_is_evicted_without_warmup_then_warm_series_follows(self):
+        events, row = self.run_cold([1700, 1690])
+        self.assertEqual(events, [("evict",), ("launch", "external-launch")] * 2 +
+                         [("launch", "external-launch")] * 3)
+        self.assertEqual(row["cold"]["samples_ms"], [652, 654])
+        self.assertEqual(row["cold"]["hard_faults"], [1700, 1690])
+        self.assertEqual(row["cold"]["system_page_reads"], [100, 100])
+        self.assertEqual(row["warm"]["samples_ms"], [656, 657])
+        self.assertEqual(row["warm"]["hard_faults"], [0, 0])
+        self.assertEqual(row["cold_launch_target_ms"], 700)
+        self.assertTrue(row["frame_proxy_within_cold_target"])
+        self.assertIsNone(row["meets_target"])
+        self.assertEqual(row["cold_hard_fault_floor"], 100)
+        self.assertIn("not a post-boot", row["limits"].lower())
+
+    def test_a_cold_run_without_storage_reads_is_not_reported(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.run_cold([1700, 0])
+        self.assertIn("do not report these as cold", str(raised.exception))
+
+    def test_cold_runs_must_fault_far_above_the_warm_series(self):
+        # A partly failed purge still faults on a few files; that is not a cold launch.
+        for cold, warm in (([1700, 100], (0, 0, 0)), ([1700, 40], (0, 4, 2)), ([1700, 300], (0, 30, 1))):
+            with self.subTest(cold=cold, warm=warm), self.assertRaises(SystemExit) as raised:
+                self.run_cold(cold, warm_faults=warm)
+            self.assertIn("runs [1]", str(raised.exception))
+        _, row = self.run_cold([1700, 301], warm_faults=(0, 30, 1))
+        self.assertEqual(row["cold_hard_fault_floor"], 300)
+
+    def test_cold_cache_applies_only_to_launch_modes(self):
+        with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \
+                patch("sys.stderr", io.StringIO()):
+            self.run_cold([1], argv=("jump-frame",))
+
+    def test_eviction_purges_image_then_data_section(self):
+        calls = []
+        with patch.object(measure, "_open_close", side_effect=lambda *args: calls.append(args)):
+            measure.evict([Path("a.dll"), Path("b.md")])
+        self.assertEqual(calls, [(Path("a.dll"), measure.FILE_WRITE_DATA, 0),
+                                 (Path("a.dll"), measure.GENERIC_READ, measure.FILE_FLAG_NO_BUFFERING),
+                                 (Path("b.md"), measure.FILE_WRITE_DATA, 0),
+                                 (Path("b.md"), measure.GENERIC_READ, measure.FILE_FLAG_NO_BUFFERING)])
+
+    def test_file_set_is_the_build_directory_plus_fixture(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "en-us").mkdir()
+            for name in ("Markdown.Windows.exe", "markdown_ffi.dll", "en-us/Strings.mui"):
+                (root / name).write_bytes(b"x")
+            doc = Path("fixture.md")
+            files = measure.launch_file_set(root / "Markdown.Windows.exe", doc)
+        self.assertEqual({p.name for p in files[:-1]}, {"Markdown.Windows.exe", "Strings.mui", "markdown_ffi.dll"})
+        self.assertEqual(files[-1], doc)
 
 
 if __name__ == "__main__":

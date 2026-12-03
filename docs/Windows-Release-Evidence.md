@@ -25,7 +25,7 @@ splits.
 | WIN-003G | Native AOT Brotli advisory | Done (PR #119) |
 | WIN-003I | Stale-load smoke failures | Done (PR #119) |
 | WIN-003H | Intra-row reading position | Done (PR #121) |
-| **WIN-003J** | **Application-cold launch measurement (D-016 700 ms)** | Pending |
+| WIN-003J | Application-cold launch measurement (D-016 700 ms) | Done ([results](#win-003j-results)) |
 | **WIN-003K** | **Warm relaunch of a restored session** | Pending |
 | **WIN-003L** | **Whole-window retained memory across repeated sessions** | Pending |
 | **WIN-003M** | **Scroll frame-pacing proxy** | Pending |
@@ -60,7 +60,7 @@ viewport text. It is not physical display latency.
 | Which probe is warm-launch release evidence | Owner decision | `external-launch` follows the production input path; `window-launch` opens from root `Loaded` | WIN-003O (owner) |
 | Warm relaunch of a restored session | D-016 ≤ 400 ms | Not measured. Restored sessions open after window construction and are not prefetched (WIN-003D). Smoke and relaunch checks verify position only | WIN-003K |
 | Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | WIN-003O (confirm) |
-| Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Not measured | WIN-003J, then WIN-003O |
+| Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. Not post-boot; `meets_target` null | WIN-003O (5 MiB miss, proxy), WIN-003N (optional system-wide series) |
 | Whole-window retained memory | Repeated-session acceptance (D-016: no numeric budget yet) | In-process `repeated --count 20` only. Per-launch peak working set 165.2 / 391.1 / 118.5 MiB (WIN-003D). Not a whole-window or leak proof | WIN-003L, then WIN-003O |
 | Scroll frame pacing | Requirements metric | Not measured | WIN-003M, then WIN-003O |
 | Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | WIN-003O |
@@ -96,6 +96,83 @@ Shared system DLLs that other processes map stay resident, as they would
 for a real launch on a running desktop. Name that limit with the results.
 This is not a post-boot or system-wide cold result. Leave `meets_target`
 null while the boundary is still a proxy.
+
+### WIN-003J results
+
+Measured 2026-12-03 on the gap-register host: AMD Ryzen 9 5950X, 64 GiB RAM,
+NVIDIA GeForce RTX 4080, Windows 11 Pro build 26300, with the build and
+fixtures on a Sabrent Rocket 4.0 2 TB NVMe SSD (NTFS). SDK 10.0.403, Windows
+App SDK 2.5.1, pinned Rust 1.99.1. The Release Native AOT build that
+`apps/windows/tools/check.py` published from `286760c` (the README edit was
+uncommitted) has `Markdown.Windows.exe` SHA-256
+`a054018a075c1e335add8db36cef4d22d9da5e8487e22aab8f787a8f50c2a40b` and
+`markdown_ffi.dll`
+`9634bc22a8b31ab64cbecd4bacb1ae43d2a3da4f47245bf8a33a63084f505099`. Fixture
+SHA-256: prose 1 MiB
+`2f28d767468ec3980c286fbf983c732a00601717b9f7343a92ff0e4f4056581e`, prose 5 MiB
+`43086da373aa098b0a03817236f52c82d7b5383d7564ee41098e75c58246c715`, long lines
+`457e4d3a4cc3e1c5afb07d2bc36afae173bb19839a7047450536459318b6cf77`.
+
+```sh
+python apps/windows/tools/measure.py external-launch --cache cold --runs 5
+python apps/windows/tools/measure.py window-launch --cache cold --runs 5
+```
+
+**Cache treatment.** Before each cold run the tool evicts all 301 files in the
+build directory (176 MiB) and the fixture. It opens each file for write
+access without writing, which purges an unmapped image section, then opens it
+non-cached, which purges the data section. A prototype on the same host
+showed that either open alone leaves the launch warm: the non-cached open
+alone read about 610 pages, the write-access open alone added no time, and
+together they read about 10,300 pages and added about 180 ms. No cold series
+had a warm-up. After it, the same build ran one warm-up and five warm runs.
+
+Every run showed fragment 0 text in the viewport. Cells are min / median /
+max ms from process spawn to the frame proxy; no sample was removed.
+
+| Probe | Profile | Warm (400 ms) | Application-cold (700 ms) | Cold proxy within 700 ms |
+| --- | --- | --- | --- | --- |
+| `external-launch` | Prose 1 MiB | 312.00 / 316.78 / 332.84 | 494.50 / 502.55 / 504.47 | yes |
+| `external-launch` | Prose 5 MiB | 582.22 / 617.53 / 626.15 | 688.06 / 698.82 / 729.59 | no |
+| `external-launch` | Long lines 1 MiB | 291.06 / 293.48 / 305.29 | 458.03 / 479.48 / 482.28 | yes |
+| `window-launch` | Prose 1 MiB | 382.18 / 397.41 / 400.73 | 558.24 / 568.21 / 576.05 | yes |
+| `window-launch` | Prose 5 MiB | 785.07 / 808.94 / 820.76 | 969.83 / 983.86 / 1,020.62 | no |
+| `window-launch` | Long lines 1 MiB | 310.18 / 311.21 / 314.29 | 462.08 / 473.71 / 481.52 | yes |
+
+Cold samples in run order, `external-launch`: prose 1 MiB 494.50, 504.47,
+495.68, 503.18, 502.55; prose 5 MiB 701.47, 698.28, 688.06, 729.59, 698.82;
+long lines 474.30, 481.06, 482.28, 479.48, 458.03. `window-launch`: prose
+1 MiB 560.74, 572.12, 558.24, 568.21, 576.05; prose 5 MiB 983.86, 1,020.62,
+988.80, 969.83, 978.28; long lines 473.71, 479.12, 462.08, 471.82, 481.52.
+An earlier series on the same source, before the native check republished
+the build, agreed within about 25 ms per median. Its prose 5 MiB
+`external-launch` cold samples were 685.59, 704.00, 688.05, 721.88 and
+732.27 ms.
+
+**The treatment took effect.** Every cold run had 1,685–1,718 process hard
+faults at the presented viewport, and the system read 10,243–11,370 pages
+(about 40–44 MiB) in 1,921–1,982 paging reads. Every warm run had at most 4
+hard faults and 16 system page reads. After review, the tool refuses any cold
+run whose hard faults do not exceed ten times the warm maximum, and at least
+100. A rerun of `external-launch` prose 1 MiB under that rule had a floor of
+140; its cold runs had 1,552–1,695 faults, with a median of 492.74 ms. Process read bytes were identical
+cold and warm (2,392,954 for the 1 MiB profiles, 6,587,258 for prose 5 MiB),
+because the counter includes reads served from the cache. They are recorded,
+but they do not tell cold from warm.
+
+**Reading.** Cold adds about 160–190 ms to every profile and probe, which is
+the storage cost of the app's own file set. The production `external-launch`
+path keeps both 1 MiB profiles within 700 ms with about 200 ms of headroom.
+Prose 5 MiB sits at the target: median 698.82 ms, with two of five runs
+over it. As in its warm miss, most of that comes from core and plan work on
+the 5 MiB document (WIN-003C/D), which WIN-003O dispositions. `window-launch`
+opens only after root `Loaded`, so it misses prose 5 MiB by about 280 ms.
+
+**Limits.** Shared system DLLs that other processes map, such as the WinUI
+and DirectX system components, stay resident, as on a running desktop. This
+is not a post-boot or system-wide cold-cache result; that is the optional
+elevated series in WIN-003N. The frame boundary is the in-process proxy, so
+`meets_target` stays null. No D-016 target is waived.
 
 ## WIN-003K — Restored-session relaunch scope
 
