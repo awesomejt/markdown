@@ -10,6 +10,11 @@ Where a status line below conflicts with those files, they win.
 
 ## MEMORY.md phase status history
 
+- Superseded 2026-12-03 by WIN-003H (PR #121): "Next Windows chain:
+  WIN-003H, then WIN-003." The next Windows task is now WIN-003.
+- Superseded 2026-12-03 by WIN-003H (PR #121): "Exact intra-row retention
+  remains WIN-003H." Bounded visual fractions now retain intra-row positions.
+
 - Superseded 2026-12-02 by WIN-003D: WIN-003C (PR #115) is closed under D-029 (Grok review 1 clean: 0/0/0).
   `RenderPlan.Build` GC work was the bounded contributor: baseline 5 MiB
   allocated 106.5 MiB, with 80–90 ms of ~186 ms in GC pauses. The builder now

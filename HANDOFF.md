@@ -1,5 +1,48 @@
 # Agent Session and Platform Handoff
 
+## WIN-003H closeout (PR #121)
+
+Updated: 2026-12-03 (America/Denver). PRs #119 and #120 are confirmed merged;
+`develop` was clean/current at `655a466`. WIN-003H is implemented on
+`fix/win-003h-intra-row-position`, validated code head `29edcd7`, in
+[PR #121](https://github.com/awesomejt/markdown/pull/121). WIN-003H is complete
+under D-029. [Grok review 1](https://github.com/awesomejt/markdown/pull/121#pullrequestreview-6176372886)
+of `7f791af` reports 0 blockers, 0 concerns and 3 nits, approving under D-029.
+All three nits are fixed at `29edcd7` and their threads resolved. The empty
+review records created by our inline replies are receipts, not additional
+Grok reviews. One actual review is used; no re-review was requested for nits.
+
+Bounded visual row fractions supplement core anchors, with exact-anchor/text
+fingerprint checks, stable native geometry, end clamping and cancellation.
+Restoration v3 reads v1/v2; malformed optional offsets retain anchor fallback.
+[Evidence](docs/Windows-Launch-Investigation.md#win-003h-retain-the-position-within-a-row)
+records Debug/Release 22 core, 24 document, 27 render tests, nine smokes,
+installed artifact, all-profile positive/negative probes, association, both
+normal/tall two-process relaunch pairs and common checks. Final Debug repeats
+units, three smokes and both relaunch pairs after the stable-success guard.
+Independent review findings were fixed before opening the PR.
+The complete native/common suites pass again after the three nits, including
+direct-manipulation cancellation and assertions that wait for the timer.
+Original-head [CI 47178851002](https://github.com/awesomejt/markdown/actions/runs/47178851002)
+is green; [CI 47180514996](https://github.com/awesomejt/markdown/actions/runs/47180514996)
+is green for `29edcd7`, including Windows native, all three core hosts and
+required `complete`. State revision 1102 records the approved closeout with
+no live pass, stale lease or orphaned working task. The closeout commit's CI
+gates the standard merge commit and task-branch deletion.
+
+### Next-task prompt
+
+Use a fresh context for **WIN-003**, Windows release-evidence reconciliation.
+Read the required repository documents and authoritative state; confirm
+PR #121 merged and `develop` is clean/current. WIN-003 must split its remaining
+performance, cold-launch, whole-window-memory, Narrator, physical display and
+clean-machine evidence into focused phases before implementation. Preserve
+all unwaived gates and record owner/host limitations. Keep SDK 10.0.403 on
+PATH and the full-profile Debug GC guards. Follow normal validation, all-channel
+Grok review (including owner-posted headings), three-review cap, closeout CI,
+merge commit, branch deletion and clean-`develop` workflow. No platform switch
+is needed yet; Windows work remains eligible. Do not merge `main`.
+
 ## WIN-003I closeout (PR #119)
 
 Updated: 2026-12-03 (America/Denver). PR #119 now carries WIN-003G (Native

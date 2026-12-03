@@ -8,6 +8,16 @@ read.
 
 ## Current posture
 
+- WIN-003H is complete under D-029 in [PR #121](https://github.com/awesomejt/markdown/pull/121).
+  All three Grok nits are fixed at `29edcd7`, with green CI 47180514996.
+  Review 1 at `7f791af` has 0 blockers and 0 concerns. Core anchors carry bounded
+  row fractions and rendered-text fingerprints; restoration v3 reads v1/v2.
+  Native Debug/Release/installed, exact 300/590-DIP and two-process relaunch
+  regressions, full-profile guards and common checks pass again after the nits.
+  No live pass or working task remains. WIN-003 is next on Windows, with D-016
+  and manual/memory/display/clean-machine gaps open. Use a fresh context to
+  reconcile and split that remaining release-evidence scope; no switch is needed.
+
 - WIN-003G and WIN-003I ([PR #119](https://github.com/awesomejt/markdown/pull/119))
   are complete by owner approval (2026-12-02 for code `2c5debf`; re-approval
   on 2026-12-03 for the combined PR). WIN-003G pins SDK 10.0.403 at the
@@ -21,8 +31,7 @@ read.
   report loader state, and steps 4-6 check content and generation order.
   Three consecutive hosted Windows runs pass. D-038 (TOOL-004, PR #120):
   multiple atomic commits per branch are encouraged, task PRs use standard
-  merge commits, and app READMEs are CI prose. Next Windows chain: WIN-003H,
-  then WIN-003. No release gap is waived.
+  merge commits, and app READMEs are CI prose. No release gap is waived.
 - WIN-003F (PR #118) is complete by direct owner approval of `f087b5f`
   under the supplied Claude review while Grok's quota was exhausted. This
   is an explicit PR-specific approval, not a claimed D-029 Grok review.
@@ -33,8 +42,8 @@ read.
   redundant same-scale row rebinding. Debug/Release pass 22 core, 23 document
   and 25 render tests; nine local and nine hosted smokes, full-profile probes,
   installed artifact and 15 extra Debug + 15 Release relaunch pairs pass.
-  Code CI run 47027516901 is green. Exact intra-row retention remains
-  WIN-003H. No D-016 or
+  Code CI run 47027516901 is green. WIN-003H adds intra-row retention.
+  No D-016 or
   manual/memory/display/clean-machine release gap is waived. No platform
   switch is needed.
 - WIN-003D (PR #116) is closed under D-029 (Grok review 1: 0/0/1; the nit
