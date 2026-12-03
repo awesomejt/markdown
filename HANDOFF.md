@@ -1,5 +1,36 @@
 # Agent Session and Platform Handoff
 
+## WIN-003G review handoff
+
+Updated: 2026-12-02 (America/Denver). Branch
+`fix/win-003g-native-aot-advisory` from clean `develop` at `4d29743`;
+PRs #117 and #118 are confirmed merged. No stale pass required recovery.
+The advisory remediation is ready for PR creation, Grok review and hosted CI.
+
+SDK 10.0.403 replaces 10.0.402, with the exact pin moved from the Windows
+project to root `global.json` so artifact metadata and project publish agree.
+CI installs that file. The lock and license policy resolve all three
+compiler/linker packages at 10.0.14. No warning suppression or runtime
+reachability exemption is used. Independent security/configuration review
+found no actionable defect. See
+[assessment and validation](docs/Windows-Launch-Investigation.md#win-003g-native-aot-brotli-advisory).
+
+Local `python apps/windows/tools/check.py` passes Debug/Release 22 core,
+23 document and 25 render tests, nine smokes across builds/artifact,
+associations, actual-viewport relaunch and all full-profile positive/negative
+probes, including Debug 5 MiB GC guards. Installed artifact, zero-handle core
+probe and uninstall pass. `python tools/check.py all`, final common checks,
+locked restore and NuGet vulnerable-package scan pass. Ignored logs are in
+`build/windows/win003g/`. Historical measurement identities are unchanged.
+
+On this host, prepend `$PWD/.build/dotnet` to PowerShell `PATH` for SDK
+10.0.403; it was installed locally, and system `dotnet` is still 10.0.402.
+Monitor reviews, inline and conversation comments, including owner-posted
+Grok headings; no review or approval has been claimed. Respect the three-review
+cap. After approval and green CI, resume WIN-003G, record one closeout commit,
+wait for its CI, merge/delete and return clean `develop`. Next: WIN-003H,
+then WIN-003. Windows work remains; no platform switch is needed.
+
 ## WIN-003F closeout (PR #118)
 
 Updated: 2026-12-02 (America/Denver). WIN-003F is complete by direct owner

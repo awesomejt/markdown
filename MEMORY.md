@@ -8,6 +8,15 @@ read.
 
 ## Current posture
 
+- WIN-003G is code-ready on `fix/win-003g-native-aot-advisory`, pending
+  Grok review and hosted CI. SDK 10.0.403 is pinned at the repository root
+  and installed locally in `.build/dotnet`; prepend that directory to
+  PowerShell `PATH` on this host (the system SDK is still 10.0.402).
+  Compiler/linker packages and license inventory now resolve 10.0.14 for
+  CVE-2026-111497. Local locked restore, NuGet vulnerable-package scan,
+  full Debug/Release/installed native checks and common/all checks pass.
+  Debug full-profile GC regression guards remain. Next after approval:
+  WIN-003H, then WIN-003; no release gap is waived.
 - WIN-003F (PR #118) is complete by direct owner approval of `f087b5f`
   under the supplied Claude review while Grok's quota was exhausted. This
   is an explicit PR-specific approval, not a claimed D-029 Grok review.

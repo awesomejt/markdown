@@ -62,7 +62,7 @@ navigation, and safe link activation. Global multi-fragment selection across vir
 
 ## Build and check
 
-Install .NET SDK 10.0.402, Rust 1.99.1 (`x86_64-pc-windows-msvc`), Visual
+Install .NET SDK 10.0.403 (pinned in the root `global.json`), Rust 1.99.1 (`x86_64-pc-windows-msvc`), Visual
 Studio C++ x64 build tools and the Windows SDK (26100 or newer), plus native
 Python with `tools/requirements-fixtures.txt`. The project targets Windows 11
 build 22000 or later; actual older-OS compatibility is unverified. NuGet

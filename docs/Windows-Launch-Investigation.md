@@ -683,3 +683,64 @@ performance series.
 default/all-feature/model-v2 and Release core tests, goldens, conformance,
 dependency/advisory checks and C ABI/header smoke. An independent read-only
 inspection found no trace correctness defect and confirmed the jump gap.
+
+## WIN-003G: Native AOT Brotli advisory
+
+Assessment date: 2026-12-02 (America/Denver). The
+[Microsoft advisory](https://github.com/dotnet/announcements/issues/494)
+for CVE-2026-111497 / GHSA-p3jp-9v83-76w9 lists Native AOT compiler/runtime
+versions before 10.0.14 as affected and SDK 10.0.403 as patched. Exposure
+requires decoding untrusted Brotli data. Updating an installed shared runtime
+does not replace code linked into a Native AOT executable; the application
+must be republished with patched packs.
+
+The old lock resolved ILCompiler, its Windows x64 compiler/runtime package
+and ILLink at 10.0.13. Application C# sources have no Brotli, compression or
+HTTP client use, and file input is read as bounded Markdown bytes. That
+supports low apparent reachability, but does not prove absence from the
+linked artifact or justify retaining affected packages.
+
+The SDK pin moves from `apps/windows/global.json` to the repository root
+and advances to 10.0.403, with roll-forward disabled and previews excluded.
+This makes root-invoked artifact metadata and project-directory publish use
+the same SDK. CI installs the root pin. Regenerated locked dependencies
+resolve `Microsoft.DotNet.ILCompiler`,
+`runtime.win-x64.Microsoft.DotNet.ILCompiler` and `Microsoft.NET.ILLink.Tasks`
+to 10.0.14; the other 16 NuGet package/version pairs are unchanged.
+The SDK's bundled-version metadata also selects 10.0.14 for the .NET
+targeting, app-host and runtime packs. The Windows x64 compiler package
+provides this build's Native AOT runtime libraries; there is no separate
+NativeAOT runtime package in the resolved Windows lock. The reviewed
+license allowlist and dependency inventory advance with those three packages.
+
+The conditional Debug `--preinitstatics` option is retained. The full-profile
+Debug window probes remain the guard against WIN-003E's GC deadlock after
+this compiler update. Historical launch measurements above retain their
+original SDK/runtime and binary identity; this servicing change does not
+re-measure or waive D-016 or any release-evidence gap.
+
+Validation on Windows 11 Pro build 26300 x64 / Ryzen 9 5950X, Rust 1.99.1,
+Python 3.14.9, SDK 10.0.403 and App SDK 2.5.1:
+
+- Locked restore succeeds without NU1903. `dotnet list
+  apps/windows/Markdown.Windows.csproj package --vulnerable
+  --include-transitive --no-restore` reports no vulnerable packages from the
+  configured sources. Both root and project-directory SDK selection report
+  10.0.403.
+- `python apps/windows/tools/check.py` passes Debug and Release: 22 core,
+  23 document and 25 render tests each, three fresh smokes each, association,
+  actual-viewport relaunch and positive/negative probes on all three full
+  document profiles, including Debug prose 5 MiB.
+- The relocated installed Release artifact passes document/render suites,
+  three smokes, association, relaunch, full-profile probes, zero-handle core
+  probe and uninstall. Its generated inventory retains 43 Rust and 19 NuGet
+  entries, including all three 10.0.14 packages; published output has no
+  `coreclr.dll`. `BuildInfo.json` records SDK 10.0.403.
+- `python tools/check.py all` passes common checks, formatting, Clippy,
+  default/all-feature/model-v2 and Release core tests, dependency/advisory
+  policy and required MSVC C ABI smoke. Final common checks and
+  `git diff --check` pass.
+
+Ignored local logs: `build/windows/win003g/native.log` and `all.log`.
+Independent read-only security/configuration review found no actionable
+defect in the final SDK, CI, lock and license-policy changes.

@@ -25,8 +25,8 @@ SYSTEM_NOTE = (
 BUILD_ONLY_NUGET = {"Microsoft.Windows.SDK.BuildTools"}
 
 NUGET_REVIEWED = {
-    ("Microsoft.DotNet.ILCompiler", "10.0.13"): "MIT",
-    ("Microsoft.NET.ILLink.Tasks", "10.0.13"): "MIT",
+    ("Microsoft.DotNet.ILCompiler", "10.0.14"): "MIT",
+    ("Microsoft.NET.ILLink.Tasks", "10.0.14"): "MIT",
     ("Microsoft.Web.WebView2", "1.0.3719.77"): "Microsoft Software License Terms",
     ("Microsoft.Windows.AI.MachineLearning", "2.1.74"): "Microsoft Software License Terms",
     ("Microsoft.Windows.SDK.BuildTools", "10.0.28000.2705"): "Microsoft Windows SDK Build Tools License",
@@ -43,7 +43,7 @@ NUGET_REVIEWED = {
     ("Microsoft.WindowsAppSDK.Widgets", "2.0.5"): "Microsoft Software License Terms",
     ("Microsoft.WindowsAppSDK.WinUI", "2.3.9"): "Microsoft Software License Terms",
     ("System.Numerics.Tensors", "9.0.0"): "MIT",
-    ("runtime.win-x64.Microsoft.DotNet.ILCompiler", "10.0.13"): "MIT",
+    ("runtime.win-x64.Microsoft.DotNet.ILCompiler", "10.0.14"): "MIT",
 }
 
 

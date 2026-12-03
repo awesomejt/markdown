@@ -279,8 +279,8 @@ all required notices and redistribution terms for the actual package into Licens
 
 | Package | Version | License source |
 | --- | --- | --- |
-| Microsoft.DotNet.ILCompiler | 10.0.13 | MIT (.NET); bundled third-party notices |
-| Microsoft.NET.ILLink.Tasks | 10.0.13 | MIT (.NET); bundled third-party notices |
+| Microsoft.DotNet.ILCompiler | 10.0.14 | MIT (.NET); bundled third-party notices |
+| Microsoft.NET.ILLink.Tasks | 10.0.14 | MIT (.NET); bundled third-party notices |
 | Microsoft.Web.WebView2 | 1.0.3719.77 | Microsoft terms in LICENSE.txt |
 | Microsoft.Windows.AI.MachineLearning | 2.1.74 | Microsoft terms in license.txt |
 | Microsoft.Windows.SDK.BuildTools | 10.0.28000.2705 | Microsoft Windows SDK license terms (build tooling) |
@@ -297,9 +297,19 @@ all required notices and redistribution terms for the actual package into Licens
 | Microsoft.WindowsAppSDK.Widgets | 2.0.5 | Microsoft terms in license.txt |
 | Microsoft.WindowsAppSDK.WinUI | 2.3.9 | Microsoft terms in license.txt |
 | System.Numerics.Tensors | 9.0.0 | MIT |
-| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.13 | MIT (.NET); bundled third-party notices |
+| runtime.win-x64.Microsoft.DotNet.ILCompiler | 10.0.14 | MIT (.NET); bundled third-party notices |
 
 The Windows App SDK metapackage includes AI, ML, Widgets, Search and WebView2
 transitives. The shell invokes none of those features and does no network
 fetching. Future package trimming must preserve WinUI deployment support;
 no second renderer or language is introduced.
+
+WIN-003G updates the Windows SDK pin to .NET SDK 10.0.403 and the three
+compiler/linker packages above to 10.0.14 for
+[CVE-2026-111497](https://github.com/dotnet/announcements/issues/494).
+The root `global.json` pins the SDK for both the project and root-invoked
+artifact metadata tools; CI installs that same pin. The three restored
+10.0.14 NuGet manifests declare MIT and retain license/third-party notices;
+no license exception is added. See the
+[advisory assessment](Windows-Launch-Investigation.md#win-003g-native-aot-brotli-advisory)
+for runtime-pack applicability and validation.
