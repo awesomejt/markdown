@@ -1,11 +1,16 @@
 # Agent Session and Platform Handoff
 
-## WIN-003G review handoff
+## WIN-003G closeout (PR #119)
 
 Updated: 2026-12-02 (America/Denver). Branch
 `fix/win-003g-native-aot-advisory` from clean `develop` at `4d29743`;
 PRs #117 and #118 are confirmed merged. No stale pass required recovery.
-The advisory remediation is ready for PR creation, Grok review and hosted CI.
+The advisory remediation is in [PR #119](https://github.com/awesomejt/markdown/pull/119)
+at code head `2c5debf`; full hosted CI is green after two consecutive
+passing Windows native reruns. The owner explicitly answered **Approve merge
+and closeout**, approving that code plus the required state/docs closeout
+and CI under the supplied owner-posted review. This is PR-specific direct
+owner approval, not a Grok/D-029 approval or standing workflow change.
 
 SDK 10.0.403 replaces 10.0.402, with the exact pin moved from the Windows
 project to root `global.json` so artifact metadata and project publish agree.
@@ -23,13 +28,41 @@ probe and uninstall pass. `python tools/check.py all`, final common checks,
 locked restore and NuGet vulnerable-package scan pass. Ignored logs are in
 `build/windows/win003g/`. Historical measurement identities are unchanged.
 
+The first hosted Windows attempt failed unchanged Debug smoke step 8 with
+an unknown predicate. Ten extra local Debug smokes and two full hosted Windows
+reruns passed; each hosted pass contains nine smokes and full-profile guards.
+[CI run 47042558507](https://github.com/awesomejt/markdown/actions/runs/47042558507)
+is green, including all three hosts and `complete`. WIN-003I now tracks
+privacy-safe smoke predicate diagnostics after WIN-003H, before WIN-003.
+
+The [owner-posted review](https://github.com/awesomejt/markdown/pull/119#issuecomment-7368928233)
+conditionally approves once Windows CI is understood and green. Its requests
+for repeated hosted passes, other SDK consumers, state idempotency and README
+wrapping are addressed. The exact first failure cause remains unknown and is
+retained as a limitation. The review has no configured Grok heading; no formal
+Grok review or inline thread has arrived. One `/grok review` trigger was sent;
+zero actual Grok reviews are counted. The owner's explicit task-chat approval
+resolves the approval wait while retaining the unknown first-failure predicate
+as a documented follow-up, without a release waiver.
+
 On this host, prepend `$PWD/.build/dotnet` to PowerShell `PATH` for SDK
 10.0.403; it was installed locally, and system `dotnet` is still 10.0.402.
-Monitor reviews, inline and conversation comments, including owner-posted
-Grok headings; no review or approval has been claimed. Respect the three-review
-cap. After approval and green CI, resume WIN-003G, record one closeout commit,
-wait for its CI, merge/delete and return clean `develop`. Next: WIN-003H,
-then WIN-003. Windows work remains; no platform switch is needed.
+Closeout pass 200 records completed WIN-003G with no live lease or orphaned
+working task. This single state/docs closeout follows approved code `2c5debf`;
+its required CI gates the authorized merge/delete and return to clean `develop`.
+The PR records the eventual closeout CI and merge identities.
+
+### Next-task prompt
+
+Use a fresh context. Read required repository documents, Git status and
+authoritative project-state inspection. Confirm PR #119 merged and `develop`
+is current and clean. On Windows, execute **WIN-003H** (exact intra-row
+reading-position retention), then WIN-003I (smoke predicate diagnostics), then
+WIN-003. Keep SDK 10.0.403 on PATH and preserve the full-profile Debug GC
+guards. Follow the normal validation/review/closeout workflow; PR #119's
+direct owner approval creates no standing review exception. Do not waive
+D-016 or other release gaps, and do not merge `main`. Valid Windows work
+remains; no platform switch is needed.
 
 ## WIN-003F closeout (PR #118)
 

@@ -8,15 +8,23 @@ read.
 
 ## Current posture
 
-- WIN-003G is code-ready on `fix/win-003g-native-aot-advisory`, pending
-  Grok review and hosted CI. SDK 10.0.403 is pinned at the repository root
+- WIN-003G ([PR #119](https://github.com/awesomejt/markdown/pull/119), code
+  `2c5debf`) is complete by explicit owner **Approve merge and closeout**
+  under the supplied owner-posted review. This is PR-specific approval;
+  zero Grok reviews arrived and no D-029 approval is claimed.
+  It has green all-host CI and two consecutive full hosted Windows
+  passes after one unknown-predicate Debug stale-load smoke failure.
+  Ten additional local Debug smokes pass. Review requests are addressed;
+  the first failure's exact predicate is unknown and retained as WIN-003I.
+  SDK 10.0.403 is pinned at the repository root
   and installed locally in `.build/dotnet`; prepend that directory to
   PowerShell `PATH` on this host (the system SDK is still 10.0.402).
   Compiler/linker packages and license inventory now resolve 10.0.14 for
   CVE-2026-111497. Local locked restore, NuGet vulnerable-package scan,
   full Debug/Release/installed native checks and common/all checks pass.
-  Debug full-profile GC regression guards remain. Next after approval:
-  WIN-003H, then WIN-003; no release gap is waived.
+  Debug full-profile GC regression guards remain. Next Windows chain:
+  WIN-003H, WIN-003I (separate smoke predicate diagnostics), then WIN-003;
+  no release gap is waived. A fresh context is recommended for WIN-003H.
 - WIN-003F (PR #118) is complete by direct owner approval of `f087b5f`
   under the supplied Claude review while Grok's quota was exhausted. This
   is an explicit PR-specific approval, not a claimed D-029 Grok review.
@@ -27,8 +35,8 @@ read.
   redundant same-scale row rebinding. Debug/Release pass 22 core, 23 document
   and 25 render tests; nine local and nine hosted smokes, full-profile probes,
   installed artifact and 15 extra Debug + 15 Release relaunch pairs pass.
-  Code CI run 47027516901 is green. Next Windows chain: WIN-003G (ILCompiler
-  Brotli advisory), WIN-003H (exact intra-row retention), WIN-003. No D-016 or
+  Code CI run 47027516901 is green. Exact intra-row retention remains
+  WIN-003H. No D-016 or
   manual/memory/display/clean-machine release gap is waived. No platform
   switch is needed.
 - WIN-003D (PR #116) is closed under D-029 (Grok review 1: 0/0/1; the nit

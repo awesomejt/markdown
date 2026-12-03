@@ -580,6 +580,16 @@ CORE-006 no longer carry. The three host chains are independent.
   does not persist a pixel offset. Cover a 600-DIP row at 300/590 DIPs,
   sole visible rows, malformed offset state, old restoration data and native
   Debug/Release/installed checks. Keep this before WIN-003 release acceptance.
+- **WIN-003I — Diagnose Windows stale-load smoke failures with predicate evidence.**
+  After WIN-003H, add privacy-safe predicate diagnostics for Debug smoke
+  step 8's generic stale-load supersession failure (PR #119 first hosted
+  Windows attempt at `2c5debf`). Include title, typed error, expected/current
+  document title, serial/loading state and discard count using smoke-owned
+  fixtures; retain the assertions. Reproduce and fix any demonstrated
+  ordering defect in this separate reviewed task. Acceptance: diagnostics
+  identify the failed predicate without private paths/content; deterministic
+  stale-load tests and repeated Debug/Release/installed and hosted native
+  checks pass. Do not infer compiler causation or extend timeouts blindly.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -867,7 +877,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003H -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003H -> WIN-003I -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003

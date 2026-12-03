@@ -744,3 +744,26 @@ Python 3.14.9, SDK 10.0.403 and App SDK 2.5.1:
 Ignored local logs: `build/windows/win003g/native.log` and `all.log`.
 Independent read-only security/configuration review found no actionable
 defect in the final SDK, CI, lock and license-policy changes.
+
+Hosted evidence at `2c5debf`: [workflow 47042558507](https://github.com/awesomejt/markdown/actions/runs/47042558507)
+passes all hosts and required `complete`. Its first Windows attempt failed
+at the unchanged Debug smoke step 8, stale slow-load supersession, after
+all 22/23/25 unit suites passed. The generic assertion does not identify
+the failing predicate; its exact cause is unknown. Ten additional local
+Debug smokes passed. Two consecutive full hosted Windows reruns (jobs
+144039299021 and 144041988156) then passed, each with nine smokes, three
+render-suite passes at 25 tests, all full-profile GC guards and no NU1903.
+This establishes repeated passing evidence, not compiler causation or proof
+that an intermittent failure is impossible. WIN-003I tracks privacy-safe
+predicate diagnostics after WIN-003H and before release acceptance.
+
+The [owner-posted review](https://github.com/awesomejt/markdown/pull/119#issuecomment-7368928233)
+asked for those repeated hosted passes, confirmation of other SDK consumers
+and an explanation of project-state serialization. Only Windows CI invokes
+`dotnet`; other host jobs need no .NET SDK. The backend's fixed 100-response
+idempotency cache evicts its oldest entries on each new request, accounting
+for the removed keys; task creation also rejects duplicate task keys.
+UTF-8 semantic comparison preserves all 197 earlier passes and all phase
+records. YAML anchor renumbering is serialization-only. No state-file
+hand editing was used. The review lacks the configured Grok heading;
+its attribution and merge approval are recorded separately in the PR/handoff.
