@@ -391,6 +391,11 @@ public sealed class DocumentLoader : IDisposable
             return;
         }
 
+        // Cancelling an active load discards a result the core may already have accepted
+        // (or be parsing). The core then answers Unchanged or Pending for content that
+        // was never published here, so a superseding refresh always reads and publishes
+        // the current content instead of republishing the previous document (WIN-003I).
+        var supersedesLoad = IsLoading;
         CancelCurrent();
         var capability = Capability;
         var session = _session;
@@ -435,19 +440,16 @@ public sealed class DocumentLoader : IDisposable
                 return;
             }
 
-            if (disposition == CoreChangeDisposition.Unchanged)
+            if (!supersedesLoad &&
+                (disposition == CoreChangeDisposition.Unchanged || disposition == CoreChangeDisposition.Pending))
             {
                 PushCompleted(new CompletedLoad(serial, Document, Plan, null, _lastVolumeSerial, _lastVolumeRoot));
                 return;
             }
 
-            if (disposition == CoreChangeDisposition.Pending)
-            {
-                PushCompleted(new CompletedLoad(serial, Document, Plan, null, _lastVolumeSerial, _lastVolumeRoot));
-                return;
-            }
-
-            StartLoad(serial, capability, session, copyUnchanged: false);
+            // copyUnchanged lets the core return its accepted snapshot when the superseded
+            // load had already submitted identical content.
+            StartLoad(serial, capability, session, copyUnchanged: supersedesLoad);
         });
     }
 
