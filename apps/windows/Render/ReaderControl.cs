@@ -89,6 +89,7 @@ public sealed partial class ReaderControl : UserControl
     public nint WindowHandle { get; set; }
 
     public DocumentSelection? Selection { get; private set; }
+    internal bool HasPendingRowRestore => _pendingRowRestore is not null;
 
     public ReaderControl()
     {
@@ -458,7 +459,7 @@ public sealed partial class ReaderControl : UserControl
         _documentList.ItemsSource = new IndexList(plan.Fragments.Count);
         _documentList.UpdateLayout();
 
-        _scrollViewer ??= FindScrollViewer(_documentList);
+        _ = EnsureScrollViewer();
         if (savedPosition is not null && document is not null)
         {
             RestorePosition(savedPosition, document);
@@ -572,9 +573,25 @@ public sealed partial class ReaderControl : UserControl
 
     private void QueueRowViewportRestore(long operation, int fragmentIndex, RowViewportPosition position)
     {
+        // The plan is immutable during this operation. Validate the fingerprint
+        // once; timer ticks only need to project the fraction onto the row height.
+        if (_plan is null || fragmentIndex < 0 || fragmentIndex >= _plan.Fragments.Count ||
+            !position.TryOffset(1, _plan.Fragments[fragmentIndex].Text, out _)) return;
         _pendingRowRestore = new PendingRowRestore(operation, fragmentIndex, position);
         _positionRestoreTimer?.Start();
     }
+
+    private ScrollViewer? EnsureScrollViewer()
+    {
+        if (_scrollViewer is null && FindScrollViewer(_documentList) is { } viewer)
+        {
+            _scrollViewer = viewer;
+            viewer.DirectManipulationStarted += OnDirectManipulationStarted;
+        }
+        return _scrollViewer;
+    }
+
+    internal void OnDirectManipulationStarted(object? sender, object args) => CancelPendingPositionRestore();
 
     private void OnPositionRestoreTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
     {
@@ -595,16 +612,10 @@ public sealed partial class ReaderControl : UserControl
             try
             {
                 var top = row.TransformToVisual(_documentList).TransformPoint(default).Y;
-                if (!pending.Position.TryOffset(row.ActualHeight, _plan.Fragments[pending.FragmentIndex].Text, out var wantedTop))
-                {
-                    // A changed target or malformed visual state safely keeps the anchor start.
-                    _pendingRowRestore = null;
-                    _positionRestoreTimer?.Stop();
-                    return;
-                }
-                _scrollViewer ??= FindScrollViewer(_documentList);
-                if (double.IsFinite(top) && _scrollViewer is not null &&
-                    _scrollViewer.ViewportHeight > 0 && row.ActualHeight > 0)
+                var wantedTop = pending.Position.RowTopFraction * row.ActualHeight;
+                _ = EnsureScrollViewer();
+                if (double.IsFinite(top) && double.IsFinite(wantedTop) && _scrollViewer is not null &&
+                    _scrollViewer.ViewportHeight > 0 && double.IsFinite(row.ActualHeight) && row.ActualHeight > 0)
                 {
                     // ScrollIntoView is asynchronous. Require an intersecting target
                     // and stable native geometry across timer ticks, with a real scroll

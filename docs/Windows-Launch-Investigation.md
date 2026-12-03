@@ -869,3 +869,15 @@ the artifact records the then-uncommitted regression tests as a dirty build.
 This task does not rebaseline or waive D-016, whole-window memory, cold
 launch, Narrator, physical display or clean-machine release gaps. Those
 remain for WIN-003. PR review and hosted CI are recorded in the pass/handoff.
+
+[Grok review 1](https://github.com/awesomejt/markdown/pull/121#pullrequestreview-6176372886)
+of `7f791af` reports 0 blockers, 0 concerns and 3 nits. All three are fixed:
+direct-manipulation input cancels queued restoration; the immutable fragment
+fingerprint is checked once when queueing; and native fallback assertions wait
+until no adjustment is pending. A smoke also invokes the direct-manipulation
+handler with a queued restore and checks that it cannot move the row later.
+That is handler coverage, not a physical touchpad or mixed-DPI measurement.
+The full native suite is repeated after these fixes (`nits-native.log`),
+with the same test counts and nine passing smokes. The revised local Release
+SHA-256 is `873bfcb056b4727c03c1778e56f3fb152df904ddff969fc4a84998491dd71513`.
+No additional review is requested for these nits under the delivery workflow.

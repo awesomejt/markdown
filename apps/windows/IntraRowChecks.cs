@@ -59,7 +59,8 @@ internal static class IntraRowChecks
                     top = row.TransformToVisual(window.Reader.DocumentList).TransformPoint(default).Y;
                     var text = window.Loader.Plan!.Fragments[target].Text;
                     if (Math.Abs(top - expected) <= 2 && top < window.Reader.DocumentList.ActualHeight &&
-                        top + row.ActualHeight > 0 && row.ShownText == text && row.RenderedTextMatches(text)) return;
+                        top + row.ActualHeight > 0 && row.ShownText == text && row.RenderedTextMatches(text) &&
+                        !window.Reader.HasPendingRowRestore) return;
                 }
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { }
@@ -167,6 +168,15 @@ internal static class IntraRowChecks
         await AssertTop(window, lastTarget, -300, "last row offset");
         window.Reader.RestorePosition(lastSaved with { RowPosition = RowViewportPosition.Create(-590, 600, Marker) }, window.Loader.Document);
         await AssertTop(window, lastTarget, -400, "last row clamps to document end");
+        window.Reader.RestorePosition(lastSaved, window.Loader.Document);
+        if (!window.Reader.HasPendingRowRestore) throw new InvalidOperationException("direct manipulation test requires a queued restore");
+        window.Reader.OnDirectManipulationStarted(window.Reader.DocumentList, new object());
+        if (window.Reader.HasPendingRowRestore) throw new InvalidOperationException("direct manipulation did not cancel restoration");
+        // The native input event does not itself navigate to a different row;
+        // verify that its cancelled adjustment cannot later move the leading row.
+        await AssertTop(window, lastTarget, 0, "direct manipulation cancels adjustment");
+        await Task.Delay(100);
+        await AssertTop(window, lastTarget, 0, "direct manipulation remains cancelled");
         window.Reader.RestorePosition(lastSaved, window.Loader.Document);
         window.Reader.ScrollToFragment(0);
         await AssertTop(window, 0, 0, "navigation supersedes deferred restore");
