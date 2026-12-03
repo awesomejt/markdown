@@ -754,8 +754,8 @@ Debug smokes passed. Two consecutive full hosted Windows reruns (jobs
 144039299021 and 144041988156) then passed, each with nine smokes, three
 render-suite passes at 25 tests, all full-profile GC guards and no NU1903.
 This establishes repeated passing evidence, not compiler causation or proof
-that an intermittent failure is impossible. WIN-003I tracks privacy-safe
-predicate diagnostics after WIN-003H and before release acceptance.
+that an intermittent failure is impossible. WIN-003I, below, found and
+fixed the refresh supersession defect behind these failures.
 
 The [owner-posted review](https://github.com/awesomejt/markdown/pull/119#issuecomment-7368928233)
 asked for those repeated hosted passes, confirmation of other SDK consumers
@@ -767,3 +767,46 @@ UTF-8 semantic comparison preserves all 197 earlier passes and all phase
 records. YAML anchor renumbering is serialization-only. No state-file
 hand editing was used. The review lacks the configured Grok heading;
 its attribution and merge approval are recorded separately in the PR/handoff.
+
+## WIN-003I: stale-load smoke failures
+
+Hosted `windows-native` failed three of five full runs of PR #119 on
+identical application code. Debug smoke step 8 (`Stale slow-load
+supersession failed`) failed at `2c5debf`. Debug smoke step 5 (`Recovery
+reload after missing file failed`) failed on the closeout head, and the
+installed-app smoke failed at step 8 on its retry. Every unit suite passed
+in those jobs.
+
+Cause: `DocumentLoader.RefreshExternal`, run by the file watcher or window
+activation, cancels the current load before asking the core about the
+change. When the cancelled Reload or Open had already submitted its bytes,
+the core had accepted that content (`Unchanged`) or was still parsing it
+(`Pending`). The refresh then published the loader's previous document as
+a finished load. After Reload this left the old content on screen with no
+error, as in step 5. After Open no document existed, so the window reported
+a read failure, as in step 8. The cancelled load's result was discarded,
+so nothing later corrected the view until the file changed again. The
+smoke test writes and deletes its fixture right before each Reload or Open,
+which queues watcher refreshes; a hosted runner's slower plan preparation
+widens the window in which a refresh lands.
+
+The new document test `external_refresh_during_plan_preparation_publishes_current_content`
+holds a Reload, and then an Open, at the plan-preparation barrier, issues a
+refresh and releases the barrier. Built against the unfixed loader it failed
+in all four runs with `expected v2, got v1 (generation 1, discarded 1)`. Now a refresh that
+supersedes an active load always starts a new load with `copyUnchanged`,
+so the core returns its accepted snapshot even for identical content. A
+refresh with no active load keeps the `Unchanged`/`Pending` shortcuts.
+
+A superseding refresh legitimately publishes a later generation of the same
+content, so smoke steps 4 to 6 check content and generation order instead of
+the fixed generations 2 and 4. All other assertions are unchanged. Failure
+messages in steps 4, 5, 6 and 8 now report the window title, typed error,
+availability, loading state, generation, first heading, plan presence and
+discard count, using only smoke-owned fixture names.
+
+Local validation on Windows 11 Pro build 26300 x64, SDK 10.0.403:
+`python apps/windows/tools/check.py` passes Debug, Release and the relocated
+installed artifact (24 document and 25 render tests each, nine smokes,
+association, relaunch, probes and uninstall), and 20 further Debug smokes
+pass. `tools/check.py common` passes. Logs: `build/windows/win003i/`.
