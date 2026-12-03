@@ -107,8 +107,12 @@ Grok review, and failing CI on `develop`.
    faster core tier (D-028). Record exact commands,
    host/tool versions, results, limitations and evidence. An unavailable required
    runner/check keeps the PR unopened; an unrun check is not a pass.
-4. Prepare focused commits and push the phase branch to this repository's
-   configured remote. Create the phase PR, using the repository template,
+4. Commit as you go, and push the phase branch to this repository's
+   configured remote. Several focused commits are encouraged, not merely
+   allowed: each commit should be one atomic, related change set with a
+   Conventional Commit message, so the branch reads as a history of how the
+   phase was built and why (D-038). Do not squash or rewrite pushed history
+   to reduce the commit count. Create the phase PR, using the repository template,
    once the phase is reviewable. Describe the resulting behavior, acceptance
    criteria, validation, compatibility changes and residual risks.
 5. Creating the PR starts the review: the Grok GitHub integration (through
@@ -217,14 +221,20 @@ finding (step 8) or by the owner, the closeout travels in that PR, so
    accepted with the approval, and update `TODO.md`, `MEMORY.md` and
    `HANDOFF.md` so they describe the merged state and the next step. Re-inspect
    state: no live lease and no `working` task may remain.
-2. **Push the closeout.** Commit only these state and documentation files as
-   one `chore(state)` commit and push it to the PR branch. Run the common
-   checks first. This commit needs no new Grok review. A later commit that
+2. **Push the closeout.** Commit only these state and documentation files in
+   a `chore(state)` commit and push it to the PR branch. Run the common
+   checks first. The closeout records project status in the repository; it
+   is not a rule that the branch ends in a single commit, and splitting it
+   into more than one focused commit is fine (D-038). It needs no new Grok
+   review, and a push that touches only known prose and state paths on top
+   of a green head skips the native host jobs (D-028). A later commit that
    step 7 does not exempt needs a new review, and with it a new approval.
 3. **Merge and delete the remote branch.** Wait for the required CI on the new
-   head, then merge into `develop` with a merge commit and delete the remote
-   branch. Verify that the merged head is the approved head (step 8) followed
-   by exactly one closeout commit, and nothing after it.
+   head, then merge into `develop` with a standard merge commit (not a squash
+   or rebase merge, which would discard the branch history) and delete the
+   remote branch. Verify that every commit after the approved head (step 8)
+   is a closeout or another kind step 7 exempts from review, and that nothing
+   else follows it.
    If CI fails or the merge conflicts, stop and report instead of forcing it.
 4. **Return the local repository to `develop`.** Switch to `develop`, pull the latest
    from GitHub with a fast-forward, and delete the old local branch. Confirm a
