@@ -13,19 +13,23 @@ read.
   WIN-003J to N, then WIN-003O (residual disposition), then WIN-003. The
   agent shell is not elevated and Windows Sandbox is absent, so a system-wide
   cold series and a clean-machine install need the owner (WIN-003N). Next on
-  Windows: WIN-003K, then L and M. No D-016 target is waived; no platform
-  switch is needed.
-- WIN-003J is complete under D-029 in [PR #123](https://github.com/awesomejt/markdown/pull/123)
-  (Grok review 1 at `20ce04d`: 0 blockers, 1 concern, 0 nits; the concern is
-  fixed at `6d890b1`). `measure.py window-launch|external-launch --cache cold`
-  evicts the build directory and fixture without elevation: a write-access
-  open purges the image section, and a non-cached open purges the data
-  section. Either open alone leaves the launch warm. The probes report
-  `launch_io` hard faults. Application-cold `external-launch` stays within
-  700 ms at 1 MiB (max 504.47 ms) but misses prose 5 MiB (max 729.59 ms). Cold
-  adds about 160–190 ms. Read bytes include cache hits and do not tell cold
-  from warm. Run checks on this host with `.build/feasibility-venv` Python,
-  and run `tools/check.py common` from PowerShell, where `npm` is on PATH.
+  Windows: WIN-003L, then M. No D-016 target is waived; no platform switch is
+  needed.
+- WIN-003K is complete under D-029 in [PR #124](https://github.com/awesomejt/markdown/pull/124)
+  (Grok review 1 at `6b3cfc5`: 0 blockers, 0 concerns, 1 nit; the nit is
+  addressed at `da8979d`). `measure.py restore-launch(-trace)` seeds an
+  isolated restoration file (`restore-seed`, start/deep) and relaunches with no
+  document argument to the saved top row. 1 MiB profiles are within 400 ms
+  (max 340.82 ms); prose 5 MiB misses (~731–764 ms medians), as
+  `external-launch` does, so no restore prefetch was opened. Restoration starts
+  after window activation (~105 ms). Fixed: `RenderPlan.PositionAtSourceOffset`
+  mapped offsets in text nodes split across fragments to the node's first
+  fragment (long-line restore 1844 → 1793). WIN-003J (PR #123): application-cold
+  `external-launch` is within 700 ms at 1 MiB but misses prose 5 MiB (max
+  729.59 ms). Run checks on this host with `.build/feasibility-venv` Python,
+  SDK 10.0.403 and vswhere's VS Installer directory on PATH for a direct
+  `dotnet publish`; run `tools/check.py common` from PowerShell, where `npm` is
+  on PATH.
 
 - WIN-003G and WIN-003I ([PR #119](https://github.com/awesomejt/markdown/pull/119))
   are complete by owner approval (2026-12-02 for code `2c5debf`; re-approval

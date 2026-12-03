@@ -1,5 +1,43 @@
 # Agent Session and Platform Handoff
 
+## WIN-003K closeout (PR #124)
+
+Updated: 2026-12-03 (America/Denver). PR #123 was confirmed merged and
+`develop` was clean at `46fc2dc`. WIN-003K is implemented on
+`feat/win-003k-restored-session-relaunch` in
+[PR #124](https://github.com/awesomejt/markdown/pull/124). It is complete under
+D-029: [Grok review 1](https://github.com/awesomejt/markdown/pull/124#pullrequestreview-6179616171)
+at `6b3cfc5` reported 0 blockers, 0 concerns and 1 nit. The nit, an untested
+in-node fallback branch, is addressed at `da8979d` with a property test over
+every byte offset of the split text nodes. No finding is deferred. CI on
+`da8979d` is green.
+
+Results are in
+[Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md#win-003k-results).
+Restored sessions are within 400 ms on both 1 MiB profiles at both positions
+(max 340.82 ms). Prose 5 MiB misses at 763.80 / 730.84 ms medians (start /
+deep), and `external-launch` misses it too, so no prefetch change is opened.
+The measurement exposed a defect, now fixed: `RenderPlan.PositionAtSourceOffset`
+mapped offsets inside a text node split across fragments to the node's first
+fragment. Raw rows are in the ignored `build/windows/win003k/`.
+
+Host notes: a direct `dotnet publish` needs `.build/dotnet` and
+`%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` (vswhere) on PATH.
+`Copy-Item` keeps a file's old timestamp, so an incremental publish may skip a
+restored source file; touch it first.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+the authoritative state. Confirm that PR #124 merged and that `develop` is
+clean. On Windows, execute **WIN-003L** (whole-window retained memory, per
+[the scope](docs/Windows-Release-Evidence.md#win-003l--whole-window-memory-scope)),
+then WIN-003M. WIN-003N needs the owner. Keep SDK 10.0.403 on PATH and the
+full-profile Debug GC guards. Follow the normal workflow: atomic commits, a
+PR, all-channel Grok review, the three-review cap, a closeout commit with CI,
+a merge commit, branch deletion and a clean `develop`. Do not waive D-016,
+and do not merge `main`.
+
 ## WIN-003J closeout (PR #123)
 
 Updated: 2026-12-03 (America/Denver). PR #122 was confirmed merged and
