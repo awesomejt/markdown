@@ -1,15 +1,17 @@
 # Agent Session and Platform Handoff
 
-## WIN-003F substitute-review follow-up (PR #118)
+## WIN-003F closeout (PR #118)
 
-Updated: 2026-12-02 (America/Denver). Branch
-`fix/win-003f-external-edit-position`; [PR #118](https://github.com/awesomejt/markdown/pull/118).
-Grok produced no review after creation or the two fallback triggers at
-20:00/20:24 UTC. The owner reports Grok's weekly quota is unavailable until
-11pm tonight and supplied [Claude's review](https://github.com/awesomejt/markdown/pull/118#issuecomment-7362354271)
-instead: no high/critical findings, approval conditional on assessing two
-medium items. This is not a Grok review. Owner merge approval under the
-substitute review must be clear before closeout.
+Updated: 2026-12-02 (America/Denver). WIN-003F is complete by direct owner
+approval. [PR #118](https://github.com/awesomejt/markdown/pull/118) delivers the
+reading-position and restoration fixes. The owner supplied
+[Claude's review](https://github.com/awesomejt/markdown/pull/118#issuecomment-7362354271)
+of `3ad555f` while Grok's quota was exhausted: no high/critical findings, two
+medium items to assess. Both are addressed in `f087b5f`. After final code CI
+passed, the owner explicitly answered **Approve merge and closeout**, approving
+that head under the Claude substitute review plus its required state closeout
+and CI. This is PR-specific owner approval; zero Grok reviews were received,
+and no D-029 Grok approval or standing workflow change is claimed.
 
 Follow-up changes choose the nearest visible fragment boundary (with viewport
 filtering and deterministic ties) to avoid large snaps from nearly clipped
@@ -28,14 +30,23 @@ checks passed. Review also uncovered and fixed hidden-reader layout during
 restoration and repeated same-scale row rebinding. Independent inspection
 reports no actionable defect.
 
-The usage interruption expired pass 195; it was recovered before resuming.
-Await hosted CI for the follow-up commit and explicit owner approval to merge
-under the Claude substitute review. D-029 grants standing approval to Grok,
-so this substitution is not silently treated as a Grok approval. Once approved,
-resume WIN-003F through the state helper, finish completed with exact approval
-and CI evidence, push one closeout commit, wait its CI, merge/delete and return
-to clean develop. Do not request another Grok review while quota is exhausted.
-Valid Windows work remains; no platform switch is needed.
+Final source [CI run 47027516901](https://github.com/awesomejt/markdown/actions/runs/47027516901)
+is green, including Windows core, native and complete. Hosted logs confirm
+nine clipping smokes, three independent relaunch checks and three render-suite
+passes at 25 tests. The usage interruption expired pass 195; it was recovered
+before validated pass 196. Closeout pass 197 records completed state with no
+live lease or orphaned working task. This state/docs closeout accompanies
+the authorized merge after its required CI; the PR records the merge identity.
+
+### Next-task prompt
+
+Use a fresh context. Read required repository documents, Git status and
+authoritative project-state inspection. Confirm PR #118 merged and `develop`
+is current and clean. On Windows, execute **WIN-003G**: assess/remediate the
+ILCompiler 10.0.13 Brotli advisory with official evidence and locked package
+compatibility, retaining the full-profile Debug preinitialization/GC regression
+guards. Then WIN-003H (exact intra-row retention), then WIN-003. Do not waive
+D-016 or merge main. Valid Windows work remains; no platform switch is needed.
 
 ## WIN-003E closeout (PR #117)
 

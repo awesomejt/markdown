@@ -1420,3 +1420,12 @@ package layout; rebuild the development release before using `measure.py`.
   One unexplained 1,318 ms first-eviction sample is kept for LNX-003I. See
   [Linux release evidence](../docs/Linux-Release-Evidence.md) and the
   [Linux investigation](../docs/Linux-Launch-Investigation.md).
+
+## 2026-12-02: superseded Windows next-task posture
+
+Before WIN-003F closeout, the WIN-003D memory entry named the next Windows
+chain as WIN-003F (hosted smoke external-edit top-line drift, 224 versus 222,
+seen on PRs #115 and #116), then WIN-003. PR #118 completes WIN-003F under
+direct owner approval of the Claude substitute review and materializes
+WIN-003G (compiler advisory) and WIN-003H (intra-row retention) before WIN-003.
+The earlier performance measurements and unwaived release gaps remain valid.

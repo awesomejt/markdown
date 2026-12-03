@@ -594,6 +594,13 @@ after Loaded (WIN-003D). A precompleted explicit startup load has no restored
 session anchor. Independent inspection confirmed these current lifecycle
 contracts. Exact intra-row retention remains WIN-003H.
 
+The owner explicitly approved merging `f087b5f` under the Claude substitute
+review, including its required closeout commit and CI, on 2026-12-02
+(America/Denver). [Source CI](https://github.com/awesomejt/markdown/actions/runs/47027516901)
+passed with nine hosted clipping smokes and three independently verified
+relaunches. This is direct owner approval for PR #118, not a Grok review or
+a change to the standing D-029 policy. Remaining release gaps are unchanged.
+
 ## Validation
 
 Claude follow-up: `python apps/windows/tools/check.py` passed on the final
