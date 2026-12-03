@@ -394,3 +394,18 @@ The native checker exercises successful probes and deliberately wrong-target
 and timeout failures for every profile in Debug, Release and the installed
 development artifact, each on the full profiles. Probe output
 contains indices, counts and booleans, without document text.
+
+WIN-003J adds an application-cold series:
+`python apps/windows/tools/measure.py external-launch --cache cold --runs 5`
+(or `window-launch`). Before each run it evicts the build directory and the
+fixture without privilege: an open for write access, with no write, purges
+each unmapped image section, and a non-cached open purges the data section.
+No warm-up precedes the cold series. A warm series of the same build follows
+it. Every launch row reports `launch_io`, the process's hard page faults and
+read counters at the presented launch viewport. The tool also reports the
+system's storage page reads for each run, and it refuses a cold run that
+read nothing from storage. The read-byte counter includes cache hits, so the
+faults and page reads are what tell cold and warm apart. Shared system DLLs
+stay resident, so this is not a post-boot result, and `meets_target` stays
+null. Results are in
+[Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003j-results).
