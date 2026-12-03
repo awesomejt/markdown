@@ -232,9 +232,9 @@ finding (step 8) or by the owner, the closeout travels in that PR, so
 3. **Merge and delete the remote branch.** Wait for the required CI on the new
    head, then merge into `develop` with a standard merge commit (not a squash
    or rebase merge, which would discard the branch history) and delete the
-   remote branch. Verify that every commit after the approved head (step 8)
-   is a closeout or another kind step 7 exempts from review, and that nothing
-   else follows it.
+   remote branch. Verify that every commit after the last reviewed commit
+   (the one Grok or the owner approved) is a closeout or another kind step 7
+   exempts from review.
    If CI fails or the merge conflicts, stop and report instead of forcing it.
 4. **Return the local repository to `develop`.** Switch to `develop`, pull the latest
    from GitHub with a fast-forward, and delete the old local branch. Confirm a
