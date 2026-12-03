@@ -1280,6 +1280,24 @@ internal static class RenderTests
         var end = plan.SourceOffsetAt(new DocumentPosition(last, plan.Fragments[last].Text.Length), doc);
         var endBack = plan.PositionAtSourceOffset(end, doc);
         Assert(endBack.FragmentIndex == last, "the end of the last piece stays in the last fragment");
+
+        // Every byte inside each split text node, through the byte before its end, maps into
+        // a piece of that node, in non-decreasing order (PR #124 review).
+        foreach (var nodeId in plan.Fragments.SelectMany(f => f.Runs).Select(r => r.NodeId).Where(id => id >= 0).Distinct())
+        {
+            ref readonly var node = ref doc.Nodes[nodeId];
+            var previous = new DocumentPosition(0, 0);
+            for (var offset = (ulong)node.span_start; offset < node.span_end; offset++)
+            {
+                var position = plan.PositionAtSourceOffset(offset, doc);
+                Assert(plan.Fragments[position.FragmentIndex].Runs.Any(r => r.NodeId == nodeId),
+                    $"offset {offset} of node {nodeId} mapped outside its pieces");
+                Assert(position.FragmentIndex > previous.FragmentIndex ||
+                       (position.FragmentIndex == previous.FragmentIndex && position.CharOffset >= previous.CharOffset),
+                    $"offset {offset} of node {nodeId} mapped backwards");
+                previous = position;
+            }
+        }
     }
 
     private static void RestorationStoreSerializationAndTamperSafety()
