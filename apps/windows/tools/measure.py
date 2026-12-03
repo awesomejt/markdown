@@ -154,6 +154,92 @@ RESTORE_MODES = ("restore-launch", "restore-launch-trace")
 RESTORE_POSITIONS = ("start", "deep")
 
 
+# Whole-window retained memory (WIN-003L). Sampled at an idle point after forced collection.
+MEMORY_METRICS = ("private_bytes", "working_set_bytes", "gc_heap_bytes", "gc_committed_bytes",
+                  "handles", "gdi_objects", "user_objects")
+MEMORY_RELEASE = ("window_collected", "reader_collected", "loader_collected")
+MEMORY_CORE = ("core_sessions", "core_jobs", "core_snapshots")
+MEMORY_MIN_CYCLES, MEMORY_WARMUP = 20, 5
+# Least-squares growth per cycle after warm-up that counts as a leak. Working set and committed
+# GC memory follow trimming and GC segment policy, so they are reported without a verdict.
+MEMORY_SLOPE_LIMITS = {"private_bytes": 64 * 1024, "gc_heap_bytes": 8 * 1024,
+                       "handles": 0.5, "gdi_objects": 0.25, "user_objects": 0.25}
+
+
+def validate_memory_row(row: dict, cycles: int) -> None:
+    """Every idle point must have only the anchor window, no live core handles and every
+    closed window collected; each document cycle must have opened and reloaded."""
+    if row.get("mode") != "window-memory" or row.get("cycles") != cycles:
+        raise ValueError("window-memory row does not match the requested cycles")
+    if type(row.get("fragments")) is not int or row["fragments"] < 1:
+        raise ValueError("window-memory row has no fragments")
+
+    def sample(entry: dict, label: str, cycle: int, released: bool) -> None:
+        if entry.get("cycle") != cycle or entry.get("windows") != 1:
+            raise ValueError(f"{label}: idle point is not cycle {cycle} with only the anchor window")
+        if any(type(entry.get(name)) is not int or entry[name] < 0 for name in MEMORY_METRICS):
+            raise ValueError(f"{label}: missing or invalid memory counters")
+        if any(entry.get(name) != 0 for name in MEMORY_CORE):
+            raise ValueError(f"{label}: live core handles at an idle point")
+        if released and any(entry.get(name) is not True for name in MEMORY_RELEASE):
+            raise ValueError(f"{label}: a closed window was not collected")
+
+    sample(row.get("baseline", {}), "baseline", 0, released=False)
+    for series in ("document_cycles", "window_cycles"):
+        entries = row.get(series, [])
+        if len(entries) != cycles:
+            raise ValueError(f"{series}: expected {cycles} idle samples")
+        for cycle, entry in enumerate(entries, start=1):
+            sample(entry, f"{series} {cycle}", cycle, released=True)
+            if series == "document_cycles":
+                opened, reloaded = entry.get("open_generation"), entry.get("reload_generation")
+                if type(opened) is not int or type(reloaded) is not int or not 1 <= opened <= reloaded:
+                    raise ValueError(f"{series} {cycle}: no opened and reloaded generation")
+
+
+def slope(values: list[float]) -> float:
+    """Least-squares growth per cycle."""
+    n = len(values)
+    if n < 2:
+        raise ValueError("a slope needs at least two samples")
+    mean_x, mean_y = (n - 1) / 2, statistics.fmean(values)
+    return (sum((x - mean_x) * (y - mean_y) for x, y in enumerate(values)) /
+            sum((x - mean_x) ** 2 for x in range(n)))
+
+
+def memory_series(baseline: dict, entries: list[dict], warmup: int = MEMORY_WARMUP) -> dict:
+    """Baseline, first, final and post-warm-up slope per metric, with a growth verdict."""
+    if len(entries) < warmup + 2:
+        raise ValueError(f"need more than {warmup + 1} cycles for a post-warm-up slope")
+    out = {}
+    for name in MEMORY_METRICS:
+        values = [entry[name] for entry in entries]
+        growth = slope(values[warmup:])
+        # A step to a new high-water level raises the whole-series slope once; continued growth
+        # also shows in the second half.
+        metric = {"baseline": baseline[name], "first": values[0], "after_warmup": values[warmup],
+                  "final": values[-1], "max": max(values), "slope_per_cycle": round(growth, 2),
+                  "second_half_slope_per_cycle": round(slope(values[len(values) // 2:]), 2)}
+        if name in MEMORY_SLOPE_LIMITS:
+            metric["limit_per_cycle"] = MEMORY_SLOPE_LIMITS[name]
+            metric["growing"] = growth > MEMORY_SLOPE_LIMITS[name]
+        out[name] = metric
+    return out
+
+
+def memory_summary(profile: str, row: dict) -> dict:
+    series = {name: memory_series(row["baseline"], row[name]) for name in ("document_cycles", "window_cycles")}
+    return {
+        "profile": profile, "mode": "window-memory", "cycles": row["cycles"], "fragments": row["fragments"],
+        "warmup_cycles": MEMORY_WARMUP, "idle_point": row["idle_point"],
+        "closed_windows_collected": True, "live_core_handles_at_idle": 0,
+        "document_cycle_ms": spread([entry["cycle_ms"] for entry in row["document_cycles"]]),
+        "growing": sorted({name for summary in series.values() for name, metric in summary.items()
+                           if metric.get("growing")}),
+        **series,
+    }
+
+
 def app_binary(configuration: str) -> Path:
     path = REPO_ROOT / "build" / "windows" / configuration / "Markdown.Windows.exe"
     if not path.exists():
@@ -169,7 +255,7 @@ def profile_path(name: str) -> Path:
 
 
 def run_measure(binary: Path, mode: str, doc_path: Path | str, *, extra: tuple[str, ...] = (),
-                restoration: str | None = None) -> dict:
+                restoration: str | None = None, timeout: int = 120) -> dict:
     """One app process with isolated preferences, recents and restoration state.
 
     `restoration` seeds the restoration file before launch; a `restore-seed` row returns
@@ -186,7 +272,7 @@ def run_measure(binary: Path, mode: str, doc_path: Path | str, *, extra: tuple[s
             restoration_path.write_text(restoration, encoding="utf-8")
         before = ctypes.c_longlong()
         ctypes.windll.kernel32.QueryPerformanceCounter(ctypes.byref(before))
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120, env=env)
+        result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=timeout, env=env)
         saved = restoration_path.read_text(encoding="utf-8") if mode == "restore-seed" else None
     lines = [line for line in result.stdout.splitlines() if line.strip()]
     if not lines:
@@ -195,6 +281,9 @@ def run_measure(binary: Path, mode: str, doc_path: Path | str, *, extra: tuple[s
     row = json.loads(text)
     if mode == "restore-seed":
         row["restoration"] = validate_seed(row, saved, Path(doc_path), extra[0])
+        return row
+    if mode == "window-memory":
+        validate_memory_row(row, int(extra[0]))
         return row
     if mode in WINDOW_MODES:
         validate_window_row(row, mode)
@@ -412,7 +501,10 @@ def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
         else:
             raise RuntimeError(f"{profile}: {mode} incorrectly succeeded")
     check_restore_probes(binary, profile, doc)
-    print(f"{label} launch/trace/distant jumps, restored session and negative probes passed", flush=True)
+    # Regression guard: every closed window, with its reader and loader, must be collected.
+    run_measure(binary, "window-memory", doc, extra=("3",))
+    print(f"{label} launch/trace/distant jumps, restored session, closed-window release and negative probes passed",
+          flush=True)
 
 
 def check_restore_probes(binary: Path, profile: str, doc: Path) -> None:
@@ -435,12 +527,13 @@ def check_restore_probes(binary: Path, profile: str, doc: Path) -> None:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("mode", choices=["launch", "plan", "repeated", "interaction", "refresh", *WINDOW_MODES,
-                                         *RESTORE_MODES])
+                                         *RESTORE_MODES, "window-memory"])
     parser.add_argument("--configuration", choices=["Debug", "Release"], default="Release")
     parser.add_argument("--binary", type=Path, help="measure this Markdown.Windows.exe instead of the configuration's build")
     parser.add_argument("--profile", action="append", choices=PROFILES)
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
-    parser.add_argument("--count", type=int, default=20, help="repeated loads or refreshes")
+    parser.add_argument("--count", type=int, default=20,
+                        help="repeated loads or refreshes, or window-memory cycles of each kind (at least 20)")
     parser.add_argument("--position", action="append", choices=RESTORE_POSITIONS,
                         help="restored reading position for restore-launch (default: both)")
     parser.add_argument("--cache", choices=["warm", "cold"], default="warm",
@@ -450,6 +543,8 @@ def main():
         parser.error("--runs and --count must be positive")
     if args.cache == "cold" and args.mode not in ("window-launch", "external-launch"):
         parser.error("--cache cold applies to window-launch and external-launch")
+    if args.mode == "window-memory" and args.count < MEMORY_MIN_CYCLES:
+        parser.error(f"window-memory needs --count of at least {MEMORY_MIN_CYCLES}")
     if args.position and args.mode not in RESTORE_MODES:
         parser.error("--position applies to restore-launch and restore-launch-trace")
 
@@ -458,7 +553,14 @@ def main():
 
     for name in profiles:
         doc = profile_path(name)
-        if args.mode in RESTORE_MODES:
+        if args.mode == "window-memory":
+            row = run_measure(binary, "window-memory", doc, extra=(str(args.count),), timeout=60 + 30 * args.count)
+            out = memory_summary(name, row)
+            out["configuration"] = args.configuration
+            out["samples"] = {"baseline": row["baseline"], "document_cycles": row["document_cycles"],
+                              "window_cycles": row["window_cycles"]}
+            print(json.dumps(out, indent=2))
+        elif args.mode in RESTORE_MODES:
             for position in args.position or RESTORE_POSITIONS:
                 print(json.dumps(restore_launch(binary, args.mode, name, doc, position, args.runs), indent=2))
         elif args.cache == "cold":

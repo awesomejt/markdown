@@ -33,6 +33,7 @@ internal static class Program
     internal static string? WindowMeasureMode;
     internal static string? RestoreSeedPosition;
     internal static int? RestoreMeasureTop;
+    internal static int MemoryCycles;
     internal static bool Smoke;
     internal static bool AssociationSmoke;
     internal static string? AssociationPipeName;
@@ -71,6 +72,15 @@ internal static class Program
             LaunchTrace.Enabled = args[1] == "restore-launch-trace";
             LaunchTrace.Mark("main");
             args = [];
+        }
+        else if (args.Length == 4 && args[0] == "--measure" && args[1] == "window-memory" &&
+                 int.TryParse(args[3], NumberStyles.None, CultureInfo.InvariantCulture, out var memoryCycles) &&
+                 memoryCycles > 0)
+        {
+            // Whole-window retained memory across open/reload/close and New Window/Close cycles (WIN-003L).
+            WindowMeasureMode = args[1];
+            MemoryCycles = memoryCycles;
+            args = [args[2]];
         }
         if (args.SequenceEqual(["--version"]))
         {
@@ -490,6 +500,13 @@ public sealed partial class ReaderApp : Application
         // External and restored-session probes take the production startup paths below.
         var productionMeasure = Program.WindowMeasureMode is "external-launch" or "external-launch-trace"
             or "restore-launch" or "restore-launch-trace";
+        if (Program.WindowMeasureMode == "window-memory")
+        {
+            // The launch window stays empty as the anchor that keeps the app alive between cycles.
+            ((FrameworkElement)window.Content).Loaded += async (_, _) =>
+                await Measurement.RunWindowMemoryAsync(this, Program.StartupInputs[0], Program.MemoryCycles, CloseAll);
+            return;
+        }
         if (Program.WindowMeasureMode is { } mode && !productionMeasure)
         {
             // Fresh-document proxy: open only after the root is loaded (WIN-003A).
