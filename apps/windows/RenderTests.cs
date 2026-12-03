@@ -40,6 +40,8 @@ internal static class RenderTests
                 ("native_clipboard_roundtrip", NativeClipboardRoundtrip),
                 ("visible_row_geometry_keeps_clipped_headings_and_ignores_subdip_tails", VisibleRowGeometry),
                 ("reading_position_mapping_and_anchors", ReadingPositionMappingAndAnchors),
+                ("intra_row_geometry_reflow_and_invalid_offsets", IntraRowGeometry),
+                ("restoration_v3_visual_metadata_and_old_state", RestorationVisualMetadata),
                 ("restoration_store_serialization_and_tamper_safety", RestorationStoreSerializationAndTamperSafety),
                 ("restoration_store_v2_workspace_and_v1_backcompat", RestorationStoreV2WorkspaceAndV1Backcompat),
             };
@@ -1157,6 +1159,61 @@ internal static class RenderTests
         var emptyViewport = new VisibleRowSelection(0);
         emptyViewport.Consider(1, 0, 52);
         Assert(emptyViewport.FragmentIndex is null, "an empty viewport has no visible row");
+    }
+
+    private static void IntraRowGeometry()
+    {
+        foreach (var dip in new[] { 300.0, 590.0 })
+        {
+            var saved = RowViewportPosition.Create(-dip, 600, "Unchanged row")!;
+            Assert(saved.TryOffset(600, "Unchanged row", out var same) && Math.Abs(same + dip) < 0.001, "same layout retains DIPs");
+            Assert(saved.TryOffset(900, "Unchanged row", out var scaled) && Math.Abs(scaled + dip * 1.5) < 0.001, "reflow/scale retains fraction");
+            Assert(!saved.TryOffset(600, "Changed row", out _), "changed target rejects old visual offset");
+            Assert(!saved.TryOffset(double.NaN, "Unchanged row", out _), "invalid geometry rejects offset");
+        }
+        Assert(RowViewportPosition.Create(-600, 600, "row") is null, "fully clipped row cannot be saved");
+        Assert(RowViewportPosition.Create(10, 600, "row") is null, "row below viewport top uses anchor fallback");
+        Assert(RowViewportPosition.Create(double.NaN, 600, "row") is null, "NaN top rejected");
+        Assert(RowViewportPosition.Create(-300, 0, "row") is null, "empty row rejected");
+        foreach (var value in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity, -1.0, -2, 0.01, 10000 })
+        {
+            var invalid = new RowViewportPosition(value, RowViewportPosition.Fingerprint("row"));
+            Assert(!invalid.TryOffset(600, "row", out _), "untrusted offset rejected");
+        }
+        Assert(RowViewportPosition.FromSerialized(-0.5, "bad") is null, "malformed fingerprint rejected");
+    }
+
+    private static void RestorationVisualMetadata()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"restoration-visual-{Guid.NewGuid():N}.json");
+        try
+        {
+            var visual = RowViewportPosition.Create(-590, 600, "retained text")!;
+            var saved = new SavedPosition([1, 2, 3], [4, 5], [6], visual);
+            RestorationStore.Save([WindowRestorationState.Create("C:\\test\\file.md", saved, 1.25, true)], path);
+            var loaded = RestorationStore.Load(path);
+            Assert(loaded.Count == 1 && loaded[0].ToSavedPosition()?.RowPosition == visual, "v3 visual metadata survives save/load");
+            var original = File.ReadAllText(path);
+            foreach (var invalid in new[] { "\"bad\"", "null", "{}", "-2", "1e300", "0.5" })
+            {
+                var root = System.Text.Json.Nodes.JsonNode.Parse(original)!;
+                root["windows"]![0]!["row_top_fraction"] = System.Text.Json.Nodes.JsonNode.Parse(invalid);
+                File.WriteAllText(path, root.ToJsonString());
+                var entries = RestorationStore.Load(path);
+                Assert(entries.Count == 1 && entries[0].ToSavedPosition() is { RowPosition: null }, "bad optional offset keeps usable anchor");
+            }
+            foreach (var version in new[] { 1, 2 })
+            {
+                var root = System.Text.Json.Nodes.JsonNode.Parse(original)!;
+                root["version"] = version;
+                ((System.Text.Json.Nodes.JsonObject)root["windows"]![0]!).Remove("row_top_fraction");
+                ((System.Text.Json.Nodes.JsonObject)root["windows"]![0]!).Remove("row_text_sha256");
+                File.WriteAllText(path, root.ToJsonString());
+                var entries = RestorationStore.Load(path);
+                Assert(entries.Count == 1 && entries[0].ToSavedPosition() is { RowPosition: null }, "old state restores anchors without visual metadata");
+            }
+        }
+        finally { try { File.Delete(path); } catch { } }
     }
 
     private static void ReadingPositionMappingAndAnchors()

@@ -815,3 +815,57 @@ Hosted: [workflow 47063989091](https://github.com/awesomejt/markdown/actions/run
 at `7582d8a` is fully green, and `windows-native` passed three consecutive
 times (jobs 144106292280, 144112690695 and 144116593092), each with nine
 smokes. Before the fix, the same job failed three of five full runs.
+
+## WIN-003H: retain the position within a row
+
+`SavedPosition` now supplements the core top anchor with a bounded negative
+row-top fraction and a SHA-256 fingerprint of the rendered fragment text.
+Capture uses the row crossing the viewport top, including a sole visible tall
+row. Restore requires an `Exact` core anchor and matching fragment text;
+changed text, removed targets and malformed visual state keep the resolved
+anchor-start fallback. Selection anchors remain independent.
+
+The native adjustment waits for stable row/scroll geometry across 16 ms timer
+ticks, within a three-second elapsed bound. This avoids applying an offset
+to a ListView estimate before `ScrollIntoView` has produced a real scroll
+extent. It clamps at the document end and cancels on a new plan, restore,
+navigation, pointer, wheel or keyboard gesture. An unchanged layout retains
+the DIP displacement; reflow and text scaling retain the fraction of the new
+row height. That is proportional visual retention, not an exact text-line
+guarantee after reflow. Coordinates remain DIPs; no physical mixed-monitor
+DPI result is inferred.
+
+Restoration JSON v3 adds optional `row_top_fraction` and `row_text_sha256`.
+The reader still accepts v1/v2 anchor-only data. Invalid optional fractions
+and fingerprints are discarded without losing usable anchors. Older readers
+reject v3 state; downgrading therefore starts without the saved windows.
+The core ABI and anchor wire format are unchanged.
+
+Validation on the Windows 11 Pro build 26300.10075 x64 / Ryzen 9 5950X host,
+.NET SDK 10.0.403, Windows App SDK 2.5.1:
+
+- `python apps/windows/tools/check.py`: Debug and Release pass 22 core,
+  24 document and 27 render tests. Installed Release passes the document and
+  render suites and the zero-handle core probe. Nine native smokes pass.
+- Each smoke checks controlled 600-DIP rows at offsets 300 and 590, the sole
+  visible row in a 200-DIP viewport, changed-fingerprint fallback, external
+  insertion with a later generation and moved fragment, Reload, new-window
+  restoration, a 900-DIP row after reflow/text scaling, target removal,
+  end-of-document clamping and cancellation by later navigation. Existing
+  heading, selection, source-anchor and accessibility checks remain.
+- Both standard and new `--relaunch-check tall-prepare` / `tall-verify` pairs
+  pass in Debug, Release and the installed artifact. The latter closes the
+  process and restores the actual 590-DIP displacement in a fresh process.
+- All three full-profile positive/negative window probes pass in Debug,
+  Release and the installed artifact, preserving the WIN-003E GC guards.
+  Association, relocated installation and uninstall safety checks pass.
+- `python tools/check.py common` passes. Logs are ignored under
+  `build/windows/win003h/`. The final Debug rebuild repeats the unit suites,
+  three smokes and both relaunch pairs after the stable-success guard.
+
+Production implementation: `cad7a6c`. The locally tested Release executable
+SHA-256 is `49a7131e2cf521da9d6591ac3f0ff0285cb166896124392957b311a1e91106ef`;
+the artifact records the then-uncommitted regression tests as a dirty build.
+This task does not rebaseline or waive D-016, whole-window memory, cold
+launch, Narrator, physical display or clean-machine release gaps. Those
+remain for WIN-003. PR review and hosted CI are recorded in the pass/handoff.

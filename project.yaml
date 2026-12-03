@@ -1,11 +1,11 @@
 contract_version: project-state/v1
-revision: 1096
+revision: 1097
 project: &id003
   concurrency_limit: 1
   created_at: '2026-10-24T23:34:09.871478+00:00'
   project_ref: markdown-native
-  status: active
-  updated_at: '2026-12-03T17:24:18.369973+00:00'
+  status: working
+  updated_at: '2026-12-03T18:38:26.747181+00:00'
   workflow_id: native-app-development
   workflow_version: '2'
 phases: &id005
@@ -2920,11 +2920,11 @@ tasks:
       scaling, malformed offset state, old restoration data and relaunch. Keep heading, selection and
       anchor checks. Debug, Release, installed native and common checks plus reviewed CI pass before WIN-003
       release acceptance.
-    status: pending
-    active_pass_ref: null
+    status: working
+    active_pass_ref: c90e8589-bf36-460d-8859-4bfd73d8e1dd
     blockers: []
     created_at: '2026-12-02T23:51:19.911935+00:00'
-    updated_at: '2026-12-02T23:51:19.911935+00:00'
+    updated_at: '2026-12-03T18:38:26.747181+00:00'
     completed_at: null
   - &id055
     id: b4a24ef4-0b64-4650-8fcf-b3738825f8b2
@@ -11940,50 +11940,29 @@ passes:
     completed_at: '2026-12-03T17:24:18.369973+00:00'
     lease_expires_at: null
     lease_version: 1
+  - &id064
+    id: c90e8589-bf36-460d-8859-4bfd73d8e1dd
+    sequence: 204
+    task_ref: fed4400c-0543-465c-a295-796fe973e6a9
+    phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
+    actor: codex-windows
+    status: active
+    outcome: null
+    objective: Preserve bounded intra-row reading position across refresh, Reload and relaunch; validate
+      native, review and CI closeout
+    summary: null
+    handoff: null
+    validation_result: null
+    evidence: {}
+    participants: []
+    blocker: null
+    execution_record: {}
+    started_at: '2026-12-03T18:38:26.747181+00:00'
+    last_heartbeat_at: null
+    completed_at: null
+    lease_expires_at: '2026-12-03T22:38:26.747181+00:00'
+    lease_version: 1
 idempotency:
-  lnx003d-start-20261201:
-    fingerprint: 2571567033829721833199275879dde663dfbb1af0e8f200fe5b32a0f0f92964
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 997
-      data:
-        pass: *id001
-        task: *id002
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-12-01T20:17:16.590152+00:00'
-        revision: 997
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id002
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id001
-        stale_passes: []
-        blocked_tasks:
-          - *id006
-          - *id007
-        eligible_tasks:
-          - *id008
-          - *id009
-          - *id010
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 109
-            pending: 15
-            blocked: 2
-            working: 1
-          total: 127
-          active_passes: 1
-          stale_passes: 0
-          eligible: 3
-          blocked: 2
-        warnings: []
-        recommended_action: resume_active
   lnx003d-validated-review-wait:
     fingerprint: ee680b74d7eed9b624f5f4f7cc2b16a8eec02e290115e8a607e86b7be39f351c
     response:
@@ -16136,3 +16115,45 @@ idempotency:
           blocked: 1
         warnings: []
         recommended_action: select_new_task
+  win003h-start-20261203:
+    fingerprint: 2f0c9c445724049803e9ecdd8548392aec86902d967da7fd85a6075ee7ce76dc
+    response:
+      contract_version: project-state/v1
+      operation: start_pass
+      revision: 1097
+      data:
+        pass: *id064
+        task: *id050
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-03T18:38:26.747242+00:00'
+        revision: 1097
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id050
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id064
+        stale_passes: []
+        blocked_tasks:
+          - *id006
+        eligible_tasks:
+          - *id008
+          - *id009
+          - *id020
+        latest_pass: *id064
+        queue_counts:
+          by_status:
+            completed: 123
+            pending: 16
+            blocked: 1
+            working: 1
+          total: 141
+          active_passes: 1
+          stale_passes: 0
+          eligible: 3
+          blocked: 1
+        warnings: []
+        recommended_action: resume_active

@@ -20,6 +20,36 @@ internal static class RelaunchCheck
     {
         try
         {
+            if (phase is "tall-prepare" or "tall-verify")
+            {
+                var tallPath = filePath + ".tall.md";
+                IntraRowChecks.Configure(window.Reader);
+                if (phase == "tall-prepare")
+                {
+                    File.WriteAllText(tallPath, IntraRowChecks.Fixture);
+                    window.OpenCapability(DocumentCapability.FromPickerPath(tallPath));
+                    await IntraRowChecks.WaitLoaded(window);
+                    await IntraRowChecks.Place(window, 590);
+                    var saved = window.Reader.SavePosition(window.Loader.Document);
+                    if (saved?.RowPosition is null) throw new InvalidOperationException("tall relaunch metadata missing");
+                    RestorationStore.Save([WindowRestorationState.Create(tallPath, saved, window.Reader.TextScale, true)]);
+                    Console.WriteLine("relaunch-check: tall prepared");
+                }
+                else
+                {
+                    var states = RestorationStore.Load();
+                    if (states.Count != 1 || states[0].ToSavedPosition()?.RowPosition is null)
+                        throw new InvalidOperationException("tall relaunch state missing");
+                    window.RestoreFromState(states[0], DocumentCapability.FromPickerPath(tallPath), null);
+                    await IntraRowChecks.WaitLoaded(window);
+                    await IntraRowChecks.AssertTop(window, IntraRowChecks.Target(window), -590, "two-process tall relaunch");
+                    RestorationStore.Clear();
+                    Console.WriteLine("relaunch-check: tall pass (590-DIP offset restored)");
+                }
+                app.CloseAll();
+                Program.Result = 0;
+                return 0;
+            }
             if (phase == "prepare")
             {
                 if (!DocumentCapability.TryFromUserInput(filePath, out var cap, out var err) || cap is null)
