@@ -139,6 +139,8 @@ mixed-DPI moves, pacing and clean second-machine/SmartScreen installation
 remain open for WIN-003 and DESK-002. The existing
 [Windows MVP acceptance](Windows-MVP-Acceptance.md) retains functional evidence
 and its original measurements.
+[Windows-Release-Evidence.md](Windows-Release-Evidence.md) holds the gap
+register and splits this remaining work into WIN-003J to WIN-003O.
 
 ## WIN-003B: verified viewport and off-screen jump evidence
 

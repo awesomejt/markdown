@@ -166,7 +166,9 @@ and Markdown lint. No core dependency or ABI change is included.
 The later [WIN-003A investigation](Windows-Launch-Investigation.md) records
 a native warm-launch rebaseline after CORE-007/008, opt-in stage timings
 and bounded follow-up phases. Its findings do not replace this functional
-aggregate's original evidence or waive the remaining release gaps.
+aggregate's original evidence or waive the remaining release gaps. The
+[Windows release evidence](Windows-Release-Evidence.md) register tracks
+those gaps through WIN-003J to WIN-003O.
 
 The existing in-process `repeated --count 20` harness reports final RSS of
 51.18 MiB (1 MiB prose), 199.70 MiB (5 MiB prose) and 17.27 MiB (long lines),
