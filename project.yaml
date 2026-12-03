@@ -1,11 +1,11 @@
 contract_version: project-state/v1
-revision: 1119
+revision: 1121
 project: &id003
   concurrency_limit: 1
   created_at: '2026-10-24T23:34:09.871478+00:00'
   project_ref: markdown-native
   status: active
-  updated_at: '2026-12-03T20:32:53.925065+00:00'
+  updated_at: '2026-12-03T22:18:15.176220+00:00'
   workflow_id: native-app-development
   workflow_version: '2'
 phases: &id005
@@ -3018,11 +3018,11 @@ tasks:
     validation_expectations: Five-run spreads per profile and position with verified restored top fragment,
       positive and negative probes (wrong restored target, timeout), measure tool tests, native Windows
       checks and common checks.
-    status: pending
+    status: working
     active_pass_ref: null
     blockers: []
     created_at: '2026-12-03T19:40:33.119109+00:00'
-    updated_at: '2026-12-03T19:40:33.119109+00:00'
+    updated_at: '2026-12-03T22:18:15.176220+00:00'
     completed_at: null
   - &id052
     id: c5adf3eb-e732-40bf-a5d1-6336da4be510
@@ -12273,92 +12273,45 @@ passes:
     completed_at: '2026-12-03T20:32:53.925065+00:00'
     lease_expires_at: null
     lease_version: 1
+  - &id064
+    id: 6dcad628-bcf1-498b-be77-7d4ba9db62c2
+    sequence: 209
+    task_ref: fec84328-0b68-44f5-b9e2-86e4aa92149b
+    phase_ref: 1c2f7cf2-feeb-4b8d-b741-2aaaa890bbaa
+    actor: claude-windows
+    status: completed
+    outcome: partial
+    objective: Measure Windows warm relaunch of a restored session (no document argument, seeded isolated
+      restoration state, start and deep positions, three D-016 profiles, five runs) to the first frame
+      showing the restored top fragment as first visible row; report against 400 ms beside external-launch
+      with restore-launch-trace stage marks
+    summary: 'WIN-003K restored-session relaunch measured and ready for Grok review. restore-launch warm
+      (start/deep): prose 1 MiB 321.45/323.84/336.81 and 322.01/327.79/340.82, long lines 304.99/306.62/312.15
+      and 291.48/304.26/310.03 within 400 ms; prose 5 MiB 762.07/763.80/798.74 and 712.40/730.84/746.01
+      miss, as external-launch does (~600 ms), so no prefetch change. Fixed RenderPlan.PositionAtSourceOffset
+      mapping offsets in split text nodes to the node''s first fragment (long-line restore 1844->1793).
+      meets_target null; no target waived.'
+    handoff: 'Branch feat/win-003k-restored-session-relaunch; open the PR, monitor all review channels
+      for Grok, fix serious findings within the three-review cap, then finish completed, closeout commit,
+      CI, merge commit, delete branch, return to clean develop. Next: WIN-003L.'
+    validation_result: apps/windows/tools/test_measure.py 33 OK; apps/windows/tools/check.py (venv, SDK
+      10.0.403) exit 0 at fdc9e6c incl. Debug/Release/installed artifact, 28 render tests (new split-node
+      test fails on old mapping), smokes, full-profile probes with deep restore relaunch and wrong-top
+      negative; tools/check.py common exit 0 (markdownlint 0 errors).
+    evidence:
+      code_head: fdc9e6c
+      results_doc: docs/Windows-Release-Evidence.md#win-003k-results
+      raw_rows: ignored build/windows/win003k/restore-launch*.json
+      exe_sha256: 46f9ca8de7528a1f5794ac9ebabedc63be62ac38340cb912fccdccd6a8514d36
+    participants: []
+    blocker: null
+    execution_record: {}
+    started_at: '2026-12-03T22:00:11.753678+00:00'
+    last_heartbeat_at: null
+    completed_at: '2026-12-03T22:18:15.176220+00:00'
+    lease_expires_at: null
+    lease_version: 1
 idempotency:
-  core008-start-20261201:
-    fingerprint: e74ad42b9cdea156f8ab19f486fdaccb937dc267a67acd302f0d8f293b0f04dc
-    response:
-      contract_version: project-state/v1
-      operation: start_pass
-      revision: 1020
-      data:
-        pass: *id001
-        task: *id002
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-12-01T22:33:02.765480+00:00'
-        revision: 1020
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id002
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id001
-        stale_passes: []
-        blocked_tasks:
-          - *id006
-          - *id007
-        eligible_tasks:
-          - *id008
-          - *id009
-          - *id010
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 113
-            pending: 16
-            blocked: 2
-            working: 1
-          total: 132
-          active_passes: 1
-          stale_passes: 0
-          eligible: 3
-          blocked: 2
-        warnings: []
-        recommended_action: resume_active
-  core008-heartbeat1-20261201:
-    fingerprint: d4b18c6281b72d36944c95f3b9a3ea2556358477c233cbe0ef13875d3d3e510b
-    response:
-      contract_version: project-state/v1
-      operation: heartbeat_pass
-      revision: 1021
-      data:
-        pass: *id001
-      snapshot:
-        contract_version: project-state/v1
-        snapshot_at: '2026-12-01T23:16:16.686783+00:00'
-        revision: 1021
-        project: *id003
-        current_phase: *id004
-        phases: *id005
-        active_tasks:
-          - *id002
-        working_tasks_without_active_lease: []
-        active_passes:
-          - *id001
-        stale_passes: []
-        blocked_tasks:
-          - *id006
-          - *id007
-        eligible_tasks:
-          - *id008
-          - *id009
-          - *id010
-        latest_pass: *id001
-        queue_counts:
-          by_status:
-            completed: 113
-            pending: 16
-            blocked: 2
-            working: 1
-          total: 132
-          active_passes: 1
-          stale_passes: 0
-          eligible: 3
-          blocked: 2
-        warnings: []
-        recommended_action: resume_active
   core008-closeout-20261201:
     fingerprint: 2831c22692392018e0ba96913a2f347630e7a3f9ecec2545d4780aa1eef8b5fa
     response:
@@ -16499,3 +16452,92 @@ idempotency:
           blocked: 1
         warnings: []
         recommended_action: select_new_task
+  win003k-start-20261203:
+    fingerprint: 6a4fcf962c14adb6cf1149f9b4f7ada9cc66ea61abf1240dea5296fd9d5cac84
+    response:
+      contract_version: project-state/v1
+      operation: start_pass
+      revision: 1120
+      data:
+        pass: *id064
+        task: *id051
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-03T22:00:11.753733+00:00'
+        revision: 1120
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks:
+          - *id051
+        working_tasks_without_active_lease: []
+        active_passes:
+          - *id064
+        stale_passes: []
+        blocked_tasks:
+          - *id006
+        eligible_tasks:
+          - *id008
+          - *id009
+          - *id010
+          - *id052
+          - *id053
+          - *id054
+        latest_pass: *id064
+        queue_counts:
+          by_status:
+            completed: 125
+            pending: 20
+            blocked: 1
+            working: 1
+          total: 147
+          active_passes: 1
+          stale_passes: 0
+          eligible: 6
+          blocked: 1
+        warnings: []
+        recommended_action: resume_active
+  win003k-partial-20261203:
+    fingerprint: 62acb2f712c0918edd9af0015d73ce4d40ac577dd115e710501ad56407f58bdd
+    response:
+      contract_version: project-state/v1
+      operation: finish_pass
+      revision: 1121
+      data:
+        pass: *id064
+        task: *id051
+      snapshot:
+        contract_version: project-state/v1
+        snapshot_at: '2026-12-03T22:18:15.176248+00:00'
+        revision: 1121
+        project: *id003
+        current_phase: *id004
+        phases: *id005
+        active_tasks: []
+        working_tasks_without_active_lease:
+          - *id051
+        active_passes: []
+        stale_passes: []
+        blocked_tasks:
+          - *id006
+        eligible_tasks:
+          - *id008
+          - *id009
+          - *id010
+          - *id052
+          - *id053
+          - *id054
+        latest_pass: *id064
+        queue_counts:
+          by_status:
+            completed: 125
+            pending: 20
+            blocked: 1
+            working: 1
+          total: 147
+          active_passes: 0
+          stale_passes: 0
+          eligible: 6
+          blocked: 1
+        warnings: []
+        recommended_action: recover_stale_task
