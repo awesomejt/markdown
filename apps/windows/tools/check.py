@@ -136,6 +136,8 @@ def main() -> None:
             for phase, marker in (
                 ("prepare", "relaunch-check: prepared"),
                 ("verify", "relaunch-check: pass (restored window, document, top line and selection)"),
+                ("tall-prepare", "relaunch-check: tall prepared"),
+                ("tall-verify", "relaunch-check: tall pass (590-DIP offset restored)"),
             ):
                 result = subprocess.run(
                     [exe, "--relaunch-check", phase, str(relaunch_doc)],

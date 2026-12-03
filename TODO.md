@@ -595,6 +595,9 @@ CORE-006 no longer carry. The three host chains are independent.
   does not persist a pixel offset. Cover a 600-DIP row at 300/590 DIPs,
   sole visible rows, malformed offset state, old restoration data and native
   Debug/Release/installed checks. Keep this before WIN-003 release acceptance.
+  [Implementation and native evidence](docs/Windows-Launch-Investigation.md#win-003h-retain-the-position-within-a-row)
+  records proportional retention after reflow, end clamping, cancellation and
+  restoration v3 compatibility with v1/v2.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the

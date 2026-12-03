@@ -25,9 +25,11 @@ public sealed record WindowRestorationState(
     bool WorkspaceSidebarVisible = true,
     IReadOnlyList<string>? ExpandedRelativePaths = null,
     bool ShowAllFiles = false,
-    bool ShowHidden = false)
+    bool ShowHidden = false,
+    double? RowTopFraction = null,
+    string? RowTextFingerprint = null)
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public SavedPosition? ToSavedPosition()
     {
@@ -44,7 +46,8 @@ public sealed record WindowRestorationState(
             var end = !string.IsNullOrEmpty(SelectionEndAnchorBase64)
                 ? Convert.FromBase64String(SelectionEndAnchorBase64)
                 : null;
-            return new SavedPosition(top, start, end);
+            return new SavedPosition(top, start, end,
+                RowViewportPosition.FromSerialized(RowTopFraction, RowTextFingerprint));
         }
         catch
         {
@@ -74,7 +77,9 @@ public sealed record WindowRestorationState(
             workspaceSidebarVisible,
             expandedRelativePaths,
             showAllFiles,
-            showHidden);
+            showHidden,
+            position?.RowPosition?.RowTopFraction,
+            position?.RowPosition?.TextFingerprint);
     }
 }
 
@@ -141,6 +146,8 @@ public static class RestorationStore
                         ["expanded_paths"] = expandedArr,
                         ["show_all_files"] = win.ShowAllFiles,
                         ["show_hidden"] = win.ShowHidden,
+                        ["row_top_fraction"] = win.RowTopFraction,
+                        ["row_text_sha256"] = win.RowTextFingerprint,
                     });
                 }
                 root["windows"] = arr;
@@ -173,7 +180,7 @@ public static class RestorationStore
                 using var doc = JsonDocument.Parse(stream);
                 if (doc.RootElement.TryGetProperty("version", out var v) &&
                     v.TryGetInt32(out var version) &&
-                    version is 1 or WindowRestorationState.CurrentVersion &&
+                    version is 1 or 2 or WindowRestorationState.CurrentVersion &&
                     doc.RootElement.TryGetProperty("windows", out var arr) &&
                     arr.ValueKind == JsonValueKind.Array)
                 {
@@ -240,6 +247,18 @@ public static class RestorationStore
                         var showHidden = item.TryGetProperty("show_hidden", out var sh) &&
                                          sh.ValueKind is JsonValueKind.True or JsonValueKind.False &&
                                          sh.GetBoolean();
+                        var rowTopFraction = version >= 3 && item.TryGetProperty("row_top_fraction", out var rtf) && rtf.ValueKind == JsonValueKind.Number && rtf.TryGetDouble(out var fraction)
+                            ? fraction
+                            : (double?)null;
+                        var rowTextFingerprint = version >= 3 && item.TryGetProperty("row_text_sha256", out var rtfp) && rtfp.ValueKind == JsonValueKind.String
+                            ? rtfp.GetString()
+                            : null;
+                        // Retain the anchor when optional visual metadata is malformed.
+                        if (RowViewportPosition.FromSerialized(rowTopFraction, rowTextFingerprint) is null)
+                        {
+                            rowTopFraction = null;
+                            rowTextFingerprint = null;
+                        }
 
                         List<string>? expandedPaths = null;
                         if (version >= 2 &&
@@ -271,7 +290,9 @@ public static class RestorationStore
                             sidebarVisible,
                             expandedPaths,
                             showAllFiles,
-                            showHidden));
+                            showHidden,
+                            rowTopFraction,
+                            rowTextFingerprint));
                     }
                 }
             }

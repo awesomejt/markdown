@@ -366,6 +366,8 @@ def verify(archive: Path, *, env: dict[str, str]) -> None:
         for phase, marker in (
             ("prepare", "relaunch-check: prepared"),
             ("verify", "relaunch-check: pass (restored window, document, top line and selection)"),
+            ("tall-prepare", "relaunch-check: tall prepared"),
+            ("tall-verify", "relaunch-check: tall pass (590-DIP offset restored)"),
         ):
             out = run_app(
                 [str(exe), "--relaunch-check", phase, str(relaunch_doc)],

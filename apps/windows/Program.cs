@@ -1625,6 +1625,8 @@ public sealed partial class ReaderApp : Application
             garbageWin.CloseCommand();
             await Task.Delay(50);
 
+            await IntraRowChecks.Run(this, tempDir);
+
             // 12b. WIN-002A: Folder capability grants, recents, Close Folder revocation, moved-folder recovery, and Recent Items window.
             Console.WriteLine("smoke: 12b. WIN-002A: Folder capability grants, recents, Close Folder revocation, moved-folder recovery, and Recent Items window.");
             Console.Out.Flush();

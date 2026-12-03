@@ -127,10 +127,18 @@ generation, first heading and discard count, without paths or document text.
 Position assertions
 wait up to three seconds for WinUI layout without relaxing their position or
 selection checks. WIN-003F also clips a heading deliberately and verifies that
-its saved anchor identifies the mostly visible heading. Position capture
-chooses the visible fragment start nearest the viewport top, avoiding both
-successor drift and large snaps from nearly exhausted row tails. Exact
-intra-row offset restoration remains WIN-003H. Debug, Release and
+its saved anchor identifies the mostly visible heading. WIN-003H captures the
+row intersecting the viewport top and retains its displacement as a bounded
+fraction of row height. Unchanged layouts retain the same DIP offset; reflow,
+text scaling and DPI changes use the corresponding fraction of the new height.
+This preserves a visual proportion, rather than promising the same text line
+after reflow. An exact core anchor and matching fragment text fingerprint are
+required; changed or removed text uses the resolved anchor start. Pending
+adjustments are bounded and yield to navigation and reading gestures.
+Restoration JSON v3 adds optional `row_top_fraction` and `row_text_sha256`;
+v1/v2 files keep their anchor-only behavior, and malformed visual metadata is
+ignored without losing usable anchors. Older applications do not read v3 files.
+Debug, Release and
 installed-artifact validation each run three fresh smoke processes. The smoke
 arms its failure watchdog before closing the last
 window and uses the existing smoke-only process-detach bypass immediately after
