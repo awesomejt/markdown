@@ -573,23 +573,26 @@ CORE-006 no longer carry. The three host chains are independent.
   (including full-profile Debug preinitialization guards), common checks and
   hosted CI for tooling changes. Do not silently suppress the warning; any
   residual exposure needs owner disposition.
-- **WIN-003H — Preserve intra-row reading position.** After WIN-003G,
+- **WIN-003I — Diagnose and fix Windows stale-load smoke failures.**
+  After WIN-003G, inside PR #119 by owner direction (2026-12-03). Hosted
+  `windows-native` failed three of five full runs on identical code: smoke
+  step 8 `Stale slow-load supersession failed` (Debug, then installed) and
+  step 5 `Recovery reload after missing file failed` (Debug). Add
+  privacy-safe predicate diagnostics (title, typed error, generation, loading
+  state, discard count) while keeping the assertions. Leading hypothesis:
+  `DocumentLoader.RefreshExternal` cancels the active load before asking the
+  core, and an `Unchanged`/`Pending` answer then republishes the previous
+  document (or none) as finished. Acceptance: a deterministic regression test
+  fails before and passes after the fix; Debug/Release/installed and repeated
+  hosted native checks pass; the owner re-approves PR #119. Do not extend
+  timeouts blindly or infer compiler causation.
+- **WIN-003H — Preserve intra-row reading position.** After WIN-003I,
   preserve the visible position inside tall code/image rows across external
   edits, Reload and relaunch, including reflow, scaling and changed targets.
   PR #118's nearest-visible-boundary rule minimizes fragment-start snap but
   does not persist a pixel offset. Cover a 600-DIP row at 300/590 DIPs,
   sole visible rows, malformed offset state, old restoration data and native
   Debug/Release/installed checks. Keep this before WIN-003 release acceptance.
-- **WIN-003I — Diagnose Windows stale-load smoke failures with predicate evidence.**
-  After WIN-003H, add privacy-safe predicate diagnostics for Debug smoke
-  step 8's generic stale-load supersession failure (PR #119 first hosted
-  Windows attempt at `2c5debf`). Include title, typed error, expected/current
-  document title, serial/loading state and discard count using smoke-owned
-  fixtures; retain the assertions. Reproduce and fix any demonstrated
-  ordering defect in this separate reviewed task. Acceptance: diagnostics
-  identify the failed predicate without private paths/content; deterministic
-  stale-load tests and repeated Debug/Release/installed and hosted native
-  checks pass. Do not infer compiler causation or extend timeouts blindly.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -887,7 +890,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003H -> WIN-003I -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003I -> WIN-003H -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
