@@ -598,6 +598,33 @@ CORE-006 no longer carry. The three host chains are independent.
   [Implementation and native evidence](docs/Windows-Launch-Investigation.md#win-003h-retain-the-position-within-a-row)
   records proportional retention after reflow, end clamping, cancellation and
   restoration v3 compatibility with v1/v2.
+- **WIN-003J — Measure Windows application-cold launch.** Five runs per
+  D-016 profile with `external-launch` and `window-launch`, no warm-up, after
+  an unprivileged eviction of the app's file set. Per-run hard faults and
+  read bytes beside a warm series must show that the treatment worked;
+  otherwise defer to the owner series in WIN-003N. Measure against 700 ms.
+  See [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md#win-003j--cold-launch-scope).
+- **WIN-003K — Measure Windows restored-session relaunch.** Add a mode that
+  relaunches from saved restoration state without a document argument. Time
+  it to the verified restored top fragment, at near-start and deep positions,
+  against 400 ms. Restored sessions are not prefetched today.
+- **WIN-003L — Measure Windows whole-window retained memory.** Run at least
+  20 open/reload/close and New Window/Close cycles in one process. Sample
+  private bytes, working set, GC heap, handles, GDI/USER objects and core
+  handles. Give a leak verdict and propose a budget for WIN-003O.
+- **WIN-003M — Measure Windows scroll frame-pacing proxy.** Measure page and
+  smooth-wheel scrolling on each profile: frame-time percentiles, counts over
+  16.7 and 33.3 ms, and row churn. This is a compositor-side proxy only.
+- **WIN-003N — Collect Windows manual release evidence.** Owner checklist:
+  physical keyboard, window controls, About, a full Narrator pass (including
+  the properties expander), mixed-DPI moves (CAP-14), a clean second machine
+  or Sandbox install with Mark of the Web and SmartScreen, and an optional
+  elevated system-wide cold series.
+- **WIN-003O — Reconcile residual Windows D-016, memory and display gaps.**
+  After J to N, take each open gap to a focused task or an owner decision:
+  which probe is warm-launch evidence, the D-012 frame proxy, the prose 5 MiB
+  warm miss and any cold miss, the memory budget, pacing and mixed DPI.
+  Rebaseline warm launch first. This enables WIN-003 closeout.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -640,9 +667,10 @@ CORE-006 no longer carry. The three host chains are independent.
   macOS is split into MAC-003E→F→G then MAC-003; see
   [macOS-Release-Evidence.md](docs/macOS-Release-Evidence.md). Linux is
   split into LNX-003G, LNX-003H and CORE-008, then LNX-003I and LNX-003; see
-  [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md). Windows still
-  has a [host-local investigation](docs/Windows-Launch-Investigation.md)
-  (WIN-003A), with probe, plan, startup and Debug-stall follow-ups in WIN-003B–E.
+  [Linux-Release-Evidence.md](docs/Linux-Release-Evidence.md). Windows
+  closed its [investigation](docs/Windows-Launch-Investigation.md) in
+  WIN-003A–I and is split into WIN-003J, K, L, M and N, then WIN-003O and
+  WIN-003; see [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -905,6 +933,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
 WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003I -> WIN-003H -> WIN-003
+WIN-003J/K/L/M/N -> WIN-003O -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
