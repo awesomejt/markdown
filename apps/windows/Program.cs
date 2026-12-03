@@ -612,24 +612,31 @@ public sealed partial class ReaderApp : Application
     {
         var window = new ReaderWindow(this, Preferences, startupLoader);
         windows.Add(window);
-        window.Closed += (_, _) =>
-        {
-            if (windows.Count == 1 && windows.Contains(window) && !_shuttingDown)
-            {
-                SaveRestorationState();
-            }
-            windows.Remove(window);
-            if (windows.Count == 0)
-            {
-                SettingsWindow?.Close();
-                RecentItemsWindow?.Close();
-                CleanupSmokeRecents();
-                Volatile.Write(ref _shuttingDown, true);
-            }
-        };
+        // Capturing the window here would root it after Close (WIN-003L); use the sender.
+        window.Closed += OnReaderWindowClosed;
         ApplyPreferences(window);
         window.Activate();
         return window;
+    }
+
+    private void OnReaderWindowClosed(object sender, WindowEventArgs args)
+    {
+        if (sender is not ReaderWindow window)
+        {
+            return;
+        }
+        if (windows.Count == 1 && windows.Contains(window) && !_shuttingDown)
+        {
+            SaveRestorationState();
+        }
+        windows.Remove(window);
+        if (windows.Count == 0)
+        {
+            SettingsWindow?.Close();
+            RecentItemsWindow?.Close();
+            CleanupSmokeRecents();
+            Volatile.Write(ref _shuttingDown, true);
+        }
     }
 
     internal static bool ShouldRestoreSessionOnLaunch(
@@ -2079,42 +2086,11 @@ internal sealed class ReaderWindow : Window
         {
             _ = DispatcherQueue?.TryEnqueue(SyncFromLoader);
         };
-        Activated += (_, args) =>
-        {
-            // A refresh would cancel and restart the startup load, which already reads the current
-            // file; its armed watcher reports later edits. Activation inside NewWindow and any
-            // activation before the load settles therefore skip it.
-            if (!_isClosing && !_startupLoadPending && !app.IsShuttingDown && args.WindowActivationState != WindowActivationState.Deactivated && Loader.HasFile)
-            {
-                Loader.RefreshExternal();
-                SyncFromLoader();
-            }
-        };
-
-        Closed += (_, _) =>
-        {
-            _isClosing = true;
-            ActiveFolder?.Revoke();
-            ActiveFolder = null;
-            _watcher?.Dispose();
-            _watcher = null;
-            _workspaceWatcher?.Dispose();
-            _workspaceWatcher = null;
-            _findCts?.Cancel();
-            _findCts?.Dispose();
-            _findCts = null;
-            _workspaceCts?.Cancel();
-            _workspaceCts?.Dispose();
-            _workspaceCts = null;
-            _workspaceSearchRunner.Dispose();
-            _pendingSearchHit = null;
-            var oldDoc = _displayedDoc;
-            _displayedDoc = null;
-            oldDoc?.Dispose();
-            Loader.Close();
-            Reader.Clear();
-            WorkspaceSidebar.Clear();
-        };
+        // Window is not reference-tracked: a handler that captured this window would let the
+        // native window root it after Close, with its document and rows (WIN-003L). These
+        // handlers capture nothing and take the window from the sender.
+        Activated += static (sender, args) => (sender as ReaderWindow)?.OnActivated(args);
+        Closed += static (sender, _) => (sender as ReaderWindow)?.OnClosed();
 
         FindBar.Visibility = Visibility.Collapsed;
         FindBar.QueryChanged += (_, _, _) => ExecuteFind();
@@ -2972,6 +2948,43 @@ internal sealed class ReaderWindow : Window
         }
         Loader.Reload();
         SyncFromLoader();
+    }
+
+    private void OnActivated(WindowActivatedEventArgs args)
+    {
+        // A refresh would cancel and restart the startup load, which already reads the current
+        // file; its armed watcher reports later edits. Activation inside NewWindow and any
+        // activation before the load settles therefore skip it.
+        if (!_isClosing && !_startupLoadPending && !_app.IsShuttingDown && args.WindowActivationState != WindowActivationState.Deactivated && Loader.HasFile)
+        {
+            Loader.RefreshExternal();
+            SyncFromLoader();
+        }
+    }
+
+    private void OnClosed()
+    {
+        _isClosing = true;
+        ActiveFolder?.Revoke();
+        ActiveFolder = null;
+        _watcher?.Dispose();
+        _watcher = null;
+        _workspaceWatcher?.Dispose();
+        _workspaceWatcher = null;
+        _findCts?.Cancel();
+        _findCts?.Dispose();
+        _findCts = null;
+        _workspaceCts?.Cancel();
+        _workspaceCts?.Dispose();
+        _workspaceCts = null;
+        _workspaceSearchRunner.Dispose();
+        _pendingSearchHit = null;
+        var oldDoc = _displayedDoc;
+        _displayedDoc = null;
+        oldDoc?.Dispose();
+        Loader.Close();
+        Reader.Clear();
+        WorkspaceSidebar.Clear();
     }
 
     internal void SyncFromLoader()

@@ -277,13 +277,8 @@ public sealed partial class WorkspaceSearchPanel : UserControl
         ToolTipService.SetToolTip(_stopButton, "Stop workspace search");
         AutomationProperties.SetName(_resultsList, "Workspace search results");
 
-        _debounceTimer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()?.CreateTimer();
-        if (_debounceTimer is not null)
-        {
-            _debounceTimer.Interval = TimeSpan.FromMilliseconds(180);
-            _debounceTimer.IsRepeating = false;
-            _debounceTimer.Tick += (_, _) => RequestSearch();
-        }
+        _debounceTimer = WeakTimer.Create(this, TimeSpan.FromMilliseconds(180), repeating: false,
+            static (panel, _, _) => panel.RequestSearch());
 
         _queryBox.TextChanged += (_, _) =>
         {
