@@ -119,6 +119,8 @@ public static partial class Measurement
             }
             Console.Error.WriteLine("window-measure: frame");
             var (launchViewport, presented) = await WaitForCorrectViewportAsync(window.Reader, 0, "launch viewport", TimeSpan.FromSeconds(5));
+            // Storage reads up to the presented launch viewport (WIN-003J), before any jump.
+            var launchIo = ProcessIoEvidence.Report();
             Console.Error.WriteLine("window-measure: presented");
             var jumps = new JsonArray();
             var jumpTimes = new JsonArray();
@@ -167,6 +169,7 @@ public static partial class Measurement
                 ["realized_rows"] = window.Reader.BoundRows.Count,
                 ["launch_viewport"] = ViewportReport("launch", launchViewport, launchViewport, offscreenBefore: null, elapsedMs: null),
                 ["peak_rss_mib"] = Process.GetCurrentProcess().PeakWorkingSet64 / (1024.0 * 1024.0),
+                ["launch_io"] = launchIo,
                 ["jumps"] = jumps,
                 ["jump_ms"] = jumpTimes,
                 ["proxy"] = "WinUI layout + two CompositionTarget.Rendering callbacks + DwmFlush; not physical display latency",
