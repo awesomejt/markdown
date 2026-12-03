@@ -13,8 +13,19 @@ read.
   WIN-003J to N, then WIN-003O (residual disposition), then WIN-003. The
   agent shell is not elevated and Windows Sandbox is absent, so a system-wide
   cold series and a clean-machine install need the owner (WIN-003N). Next on
-  Windows: WIN-003L, then M. No D-016 target is waived; no platform switch is
+  Windows: WIN-003M. No D-016 target is waived; no platform switch is
   needed.
+- WIN-003L adds `measure.py window-memory`. It found that every closed window
+  was retained with its document and rows. `DispatcherQueueTimer` and
+  `Window` are not XAML reference-tracked, so a Tick/`Closed`/`Activated`
+  handler that captures its owner roots it through the native delegate.
+  Use `Render/WeakTimer.cs` for timers and capture-free, sender-based window
+  handlers. Worker loops (file thread, core worker) run each item in a
+  non-inlined frame so a waiting loop does not hold the last job's window.
+  `check.py` fails if a closed window, reader or loader survives.
+  After the fix, private bytes plateau (prose 5 MiB 173.4 MiB at 80 cycles).
+  About 2 KiB of GC heap and 2 handles (WinUI's own) per closed window
+  remain. The proposed budget awaits the owner in WIN-003O.
 - WIN-003K is complete under D-029 in [PR #124](https://github.com/awesomejt/markdown/pull/124)
   (Grok review 1 at `6b3cfc5`: 0 blockers, 0 concerns, 1 nit; the nit is
   addressed at `da8979d`). `measure.py restore-launch(-trace)` seeds an
