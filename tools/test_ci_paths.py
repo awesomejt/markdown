@@ -70,8 +70,18 @@ class HostSelectionTests(unittest.TestCase):
         self.assertFalse(any(classify(["README.md", "docs/Guide.md", "project.yaml",
                                        "agents/Decisions.md"]).values()))
         self.assertTrue(all(classify(["core/README.md"]).values()))
-        self.assertEqual(classify(["apps/windows/README.md"]),
+        # A known app's top-level README is prose (D-038); nested app Markdown,
+        # fixtures and specs remain build inputs.
+        for path in ("apps/windows/README.md", "apps/macos/README.md",
+                     "apps/linux/README.md", "apps/ios/README.md"):
+            self.assertFalse(any(classify([path]).values()), path)
+        self.assertEqual(classify(["apps/windows/README.md", "apps/windows/App.cs"]),
                          dict(linux=False, windows=True, macos=False))
+        self.assertEqual(classify(["apps/windows/docs/Notes.md"]),
+                         dict(linux=False, windows=True, macos=False))
+        for path in ("apps/new-platform/README.md", "fixtures/markdown/a.md",
+                     "specs/search/README.md"):
+            self.assertTrue(all(classify([path]).values()), path)
 
     def test_event_full_runs_do_not_attempt_a_diff(self):
         with mock.patch("ci_paths.subprocess.check_output", side_effect=AssertionError("unexpected diff")):

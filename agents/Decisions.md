@@ -836,3 +836,33 @@ No numeric target is waived and production release readiness is not implied.
 launch, real Finder installation, quarantined second-Mac launch, VoiceOver
 properties and About appearance checks recorded in
 [macOS MVP acceptance](../docs/macOS-MVP-Acceptance.md).
+
+## D-038 — Multi-commit task branches, merge commits and prose-only closeouts
+
+**Date:** 2026-12-02 (America/Denver)
+
+**Status:** accepted by owner (TOOL-004)
+
+**Context:** Delivery-Workflow.md required the merged head to be the approved
+head followed by exactly one closeout commit. That turned the closeout, which
+only records project status in the repository, into a history constraint: a
+follow-up fix after a closeout seemed to need a force push. PR #119's
+closeout also touched `apps/windows/README.md`, which `tools/ci_paths.py`
+treated as Windows code, so the state-only push reran the full Windows and
+macOS native jobs instead of taking the D-028 skip.
+
+**Decision:** The owner directed that multiple commits are not only allowed
+but encouraged: each commit is an atomic, related change set, and together
+they give a durable history of how the work changed over time. Task PRs keep
+standard merge commits into `develop`; squash and rebase merges are not used.
+The closeout remains a `chore(state)` commit on the task branch, but the
+branch may contain any number of focused commits before or after it; the
+merge check is that everything after the approved head is a closeout or
+another review-exempt kind (Delivery-Workflow step 7). `tools/ci_paths.py`
+treats each known app's top-level `README.md` as non-build prose.
+
+**Consequences:** Pushed branch history is not rewritten to reduce commit
+count. A state/docs closeout on a green head skips native host jobs even when
+it updates an app README. Fixtures, specs, core prose and nested app Markdown
+stay conservative build inputs. Milestone merges into `main` are unchanged
+(D-030).

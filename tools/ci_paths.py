@@ -10,18 +10,24 @@ HOST_PATHS = {"linux": ("apps/linux/",), "windows": ("apps/windows/",),
               "macos": ("apps/macos/", "apps/ios/")}
 
 
+APP_READMES = frozenset(f"{root}README.md" for roots in HOST_PATHS.values() for root in roots)
+
+
 def non_build(path: str) -> bool:
     # Only explicitly known prose/operational state can bypass host checks.
-    # core/ (even its docs) and unknown app/platform roots remain conservative.
+    # A known app's top-level README is prose no build reads (D-038); other
+    # app files, core/ (even its docs), specs, fixtures and unknown roots stay
+    # conservative.
     return (path.startswith(("docs/", "agents/", ".agents/"))
             or path == "project.yaml"
+            or path in APP_READMES
             or (path.endswith(".md") and "/" not in path))
 
 
 def classify(paths: list[str], full: bool = False) -> dict[str, bool]:
     native_roots = tuple(prefix for roots in HOST_PATHS.values() for prefix in roots)
     shared = full or any(not non_build(p) and not p.startswith(native_roots) for p in paths)
-    return {host: shared or any(p.startswith(roots) for p in paths)
+    return {host: shared or any(p.startswith(roots) and not non_build(p) for p in paths)
             for host, roots in HOST_PATHS.items()}
 
 

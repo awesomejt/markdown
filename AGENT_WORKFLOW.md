@@ -140,7 +140,10 @@ unowned `working` task.
   owner-approved milestone reviews from `review/<milestone>` (D-030).
   Use the platform-focused catalog in `docs/Implementation-Plan.md`, not one
   branch for an entire aggregate roadmap milestone.
-- Use focused Conventional Commits. Open the PR only when it is reviewable:
+- Use focused Conventional Commits. Multiple commits per branch are
+  encouraged: make each one an atomic, related change set so the history
+  explains how the work evolved. Task PRs merge into `develop` with a standard
+  merge commit, never a squash (D-038). Open the PR only when it is reviewable:
   creating it starts the Grok review. Monitor the PR until the review
   arrives, assess actual feedback and fix valid findings. Request another
   review with a `/grok review` comment after fixing high or critical

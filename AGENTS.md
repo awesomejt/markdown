@@ -53,7 +53,9 @@ resolve it before changing implementation.
   resolve feedback before merging. Unreviewed housekeeping uses a `patch/`
   branch, which Grok ignores and green CI merges (D-033). A PR gets at most three Grok
   reviews; if the third still has a serious finding, stop and wait for the
-  owner. `main` receives only
+  owner. Commit in focused, atomic change sets; several commits per branch
+  are encouraged, and task PRs merge with a standard merge commit, not a
+  squash (D-038). `main` receives only
   owner-approved milestone reviews (D-030); never commit to `main` or
   `develop` directly.
 - Do not claim cross-platform behavior without evidence on the named platform.

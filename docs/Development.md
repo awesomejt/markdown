@@ -121,7 +121,10 @@ Renames count both source and destination. Manual, missing-base and initial-push
 events select all hosts. A PR push skips the host steps when the previous head is
 an ancestor, its `Checks / complete` run by GitHub Actions succeeded, and the
 commits since then touch only those prose/operational paths, such as a
-`chore(state)` closeout. Force pushes, missing commits and red or cancelled
+`chore(state)` closeout. Those paths are `docs/`, `agents/`, `.agents/`,
+`project.yaml`, root Markdown files and each known app's top-level
+`README.md` (D-038); other app, core, spec and fixture Markdown stays a build
+input. Force pushes, missing commits and red or cancelled
 previous runs fall back to the full rule. Host jobs cache Rust builds with
 `Swatinem/rust-cache`. Task PRs run `core`; pushes, manual runs and milestone
 PRs into `main` also run `core-extended` (D-028, D-030). Only PR runs share a
