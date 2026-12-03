@@ -810,3 +810,8 @@ Local validation on Windows 11 Pro build 26300 x64, SDK 10.0.403:
 installed artifact (24 document and 25 render tests each, nine smokes,
 association, relaunch, probes and uninstall), and 20 further Debug smokes
 pass. `tools/check.py common` passes. Logs: `build/windows/win003i/`.
+
+Hosted: [workflow 47063989091](https://github.com/awesomejt/markdown/actions/runs/47063989091)
+at `7582d8a` is fully green, and `windows-native` passed three consecutive
+times (jobs 144106292280, 144112690695 and 144116593092), each with nine
+smokes. Before the fix, the same job failed three of five full runs.

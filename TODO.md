@@ -574,6 +574,8 @@ CORE-006 no longer carry. The three host chains are independent.
   hosted CI for tooling changes. Do not silently suppress the warning; any
   residual exposure needs owner disposition.
 - **WIN-003I — Diagnose and fix Windows stale-load smoke failures.**
+  Closed in PR #119 (2026-12-03): `RefreshExternal` supersession fix,
+  deterministic regression test and smoke predicate diagnostics.
   After WIN-003G, inside PR #119 by owner direction (2026-12-03). Hosted
   `windows-native` failed three of five full runs on identical code: smoke
   step 8 `Stale slow-load supersession failed` (Debug, then installed) and
@@ -674,6 +676,15 @@ CORE-006 no longer carry. The three host chains are independent.
 - **Follow-up:** Revisit persistent cross-revision node identity (see D-021).
 
 ## Deferred review findings
+
+- **WIN-003I / PR #119, Grok review of `7582d8a` (2026-12-03), nit:**
+  `IsLoading` is also true while an earlier `RefreshExternal` is still
+  checking with the core, so in a burst of watcher or activation events every
+  later refresh is treated as superseding a load and forces a full read and
+  submit, even for unchanged content. This is correct but costs extra work on
+  5 MiB documents. If watcher bursts show up in traces, track whether a load
+  was actually submitted, or carry over the cancelled refresh's own
+  `supersedesLoad`.
 
 - **WIN-003F / PR #118, owner-supplied Claude review (2026-12-02):** the two
   medium findings are handled by nearest-visible-boundary geometry (including

@@ -8,23 +8,21 @@ read.
 
 ## Current posture
 
-- WIN-003G ([PR #119](https://github.com/awesomejt/markdown/pull/119), code
-  `2c5debf`) is complete by explicit owner **Approve merge and closeout**
-  under the supplied owner-posted review. This is PR-specific approval;
-  zero Grok reviews arrived and no D-029 approval is claimed.
-  It has green all-host CI and two consecutive full hosted Windows
-  passes after one unknown-predicate Debug stale-load smoke failure.
-  Ten additional local Debug smokes pass. Review requests are addressed;
-  the first failure's exact predicate is unknown and retained as WIN-003I.
-  SDK 10.0.403 is pinned at the repository root
-  and installed locally in `.build/dotnet`; prepend that directory to
-  PowerShell `PATH` on this host (the system SDK is still 10.0.402).
-  Compiler/linker packages and license inventory now resolve 10.0.14 for
-  CVE-2026-111497. Local locked restore, NuGet vulnerable-package scan,
-  full Debug/Release/installed native checks and common/all checks pass.
-  Debug full-profile GC regression guards remain. Next Windows chain:
-  WIN-003H, WIN-003I (separate smoke predicate diagnostics), then WIN-003;
-  no release gap is waived. A fresh context is recommended for WIN-003H.
+- WIN-003G and WIN-003I ([PR #119](https://github.com/awesomejt/markdown/pull/119))
+  are complete by owner approval (2026-12-02 for code `2c5debf`; re-approval
+  on 2026-12-03 for the combined PR). WIN-003G pins SDK 10.0.403 at the
+  repository root for the CVE-2026-111497 Native AOT packs (10.0.14). It is
+  installed locally in `.build/dotnet`; prepend that directory to PowerShell
+  `PATH` on this host (the system SDK is still 10.0.402). WIN-003I found that
+  `DocumentLoader.RefreshExternal` republished the previous document (or none)
+  when it cancelled a Reload/Open the core had already accepted. That caused
+  3 of 5 hosted smoke failures. A superseding refresh now always reloads with
+  `copyUnchanged`. A deterministic document test covers it. Smoke failures
+  report loader state, and steps 4-6 check content and generation order.
+  Three consecutive hosted Windows runs pass. D-038 (TOOL-004, PR #120):
+  multiple atomic commits per branch are encouraged, task PRs use standard
+  merge commits, and app READMEs are CI prose. Next Windows chain: WIN-003H,
+  then WIN-003. No release gap is waived.
 - WIN-003F (PR #118) is complete by direct owner approval of `f087b5f`
   under the supplied Claude review while Grok's quota was exhausted. This
   is an explicit PR-specific approval, not a claimed D-029 Grok review.

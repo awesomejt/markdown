@@ -1,5 +1,43 @@
 # Agent Session and Platform Handoff
 
+## WIN-003I closeout (PR #119)
+
+Updated: 2026-12-03 (America/Denver). PR #119 now carries WIN-003G (Native
+AOT advisory, below) and WIN-003I by owner direction. TOOL-004
+([PR #120](https://github.com/awesomejt/markdown/pull/120), merge `ada32ee`,
+D-038) was merged into `develop` first and then into this branch. Its state
+closeout is on this branch because project state here was ahead of `develop`.
+
+WIN-003I cause: a watcher or activation `RefreshExternal` cancelled an
+active Reload/Open before asking the core. If the core had already accepted
+the cancelled load's content, it answered `Unchanged`/`Pending`, and the
+loader republished its previous document (or none) as finished. A superseding
+refresh now always reloads with `copyUnchanged` (`4fc3371`). The new
+`external_refresh_during_plan_preparation_publishes_current_content` test
+failed 4/4 on the old loader. Smoke steps 4/5/6/8 report loader state and
+compare content and generation order (`f8db185`). See
+[the investigation](docs/Windows-Launch-Investigation.md#win-003i-stale-load-smoke-failures).
+
+Validation: local Debug/Release/installed native checks, 20 extra Debug
+smokes and common checks pass. [Workflow 47063989091](https://github.com/awesomejt/markdown/actions/runs/47063989091)
+on `7582d8a` is fully green, and `windows-native` passed three consecutive
+times (jobs 144106292280, 144112690695, 144116593092). The Grok review of
+`7582d8a` found 0 blockers. Its concern (PR description/approval scope) is
+addressed; its nit is deferred in TODO.md. The owner re-approved the merge.
+The implementation pass lease expired while waiting for that answer and was
+recovered; a closeout pass records completion at state revision 1096.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+authoritative project-state inspection. Confirm PR #119 merged and `develop`
+is current and clean. On Windows, execute **WIN-003H** (exact intra-row
+reading-position retention), then WIN-003. Keep SDK 10.0.403 on PATH and
+preserve the full-profile Debug GC guards. Follow the normal workflow:
+focused, atomic commits (D-038), PR review, closeout and merge commit. Do
+not waive D-016 or other release gaps, and do not merge `main`. No platform
+switch is needed.
+
 ## WIN-003G closeout (PR #119)
 
 Updated: 2026-12-02 (America/Denver). Branch
@@ -51,18 +89,6 @@ Closeout pass 200 records completed WIN-003G with no live lease or orphaned
 working task. This single state/docs closeout follows approved code `2c5debf`;
 its required CI gates the authorized merge/delete and return to clean `develop`.
 The PR records the eventual closeout CI and merge identities.
-
-### Next-task prompt
-
-Use a fresh context. Read required repository documents, Git status and
-authoritative project-state inspection. Confirm PR #119 merged and `develop`
-is current and clean. On Windows, execute **WIN-003H** (exact intra-row
-reading-position retention), then WIN-003I (smoke predicate diagnostics), then
-WIN-003. Keep SDK 10.0.403 on PATH and preserve the full-profile Debug GC
-guards. Follow the normal validation/review/closeout workflow; PR #119's
-direct owner approval creates no standing review exception. Do not waive
-D-016 or other release gaps, and do not merge `main`. Valid Windows work
-remains; no platform switch is needed.
 
 ## WIN-003F closeout (PR #118)
 
