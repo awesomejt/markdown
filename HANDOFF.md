@@ -1,5 +1,95 @@
 # Agent Session and Platform Handoff
 
+## WIN-003I closeout (PR #119)
+
+Updated: 2026-12-03 (America/Denver). PR #119 now carries WIN-003G (Native
+AOT advisory, below) and WIN-003I by owner direction. TOOL-004
+([PR #120](https://github.com/awesomejt/markdown/pull/120), merge `ada32ee`,
+D-038) was merged into `develop` first and then into this branch. Its state
+closeout is on this branch because project state here was ahead of `develop`.
+
+WIN-003I cause: a watcher or activation `RefreshExternal` cancelled an
+active Reload/Open before asking the core. If the core had already accepted
+the cancelled load's content, it answered `Unchanged`/`Pending`, and the
+loader republished its previous document (or none) as finished. A superseding
+refresh now always reloads with `copyUnchanged` (`4fc3371`). The new
+`external_refresh_during_plan_preparation_publishes_current_content` test
+failed 4/4 on the old loader. Smoke steps 4/5/6/8 report loader state and
+compare content and generation order (`f8db185`). See
+[the investigation](docs/Windows-Launch-Investigation.md#win-003i-stale-load-smoke-failures).
+
+Validation: local Debug/Release/installed native checks, 20 extra Debug
+smokes and common checks pass. [Workflow 47063989091](https://github.com/awesomejt/markdown/actions/runs/47063989091)
+on `7582d8a` is fully green, and `windows-native` passed three consecutive
+times (jobs 144106292280, 144112690695, 144116593092). The Grok review of
+`7582d8a` found 0 blockers. Its concern (PR description/approval scope) is
+addressed; its nit is deferred in TODO.md. The owner re-approved the merge.
+The implementation pass lease expired while waiting for that answer and was
+recovered; a closeout pass records completion at state revision 1096.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+authoritative project-state inspection. Confirm PR #119 merged and `develop`
+is current and clean. On Windows, execute **WIN-003H** (exact intra-row
+reading-position retention), then WIN-003. Keep SDK 10.0.403 on PATH and
+preserve the full-profile Debug GC guards. Follow the normal workflow:
+focused, atomic commits (D-038), PR review, closeout and merge commit. Do
+not waive D-016 or other release gaps, and do not merge `main`. No platform
+switch is needed.
+
+## WIN-003G closeout (PR #119)
+
+Updated: 2026-12-02 (America/Denver). Branch
+`fix/win-003g-native-aot-advisory` from clean `develop` at `4d29743`;
+PRs #117 and #118 are confirmed merged. No stale pass required recovery.
+The advisory remediation is in [PR #119](https://github.com/awesomejt/markdown/pull/119)
+at code head `2c5debf`; full hosted CI is green after two consecutive
+passing Windows native reruns. The owner explicitly answered **Approve merge
+and closeout**, approving that code plus the required state/docs closeout
+and CI under the supplied owner-posted review. This is PR-specific direct
+owner approval, not a Grok/D-029 approval or standing workflow change.
+
+SDK 10.0.403 replaces 10.0.402, with the exact pin moved from the Windows
+project to root `global.json` so artifact metadata and project publish agree.
+CI installs that file. The lock and license policy resolve all three
+compiler/linker packages at 10.0.14. No warning suppression or runtime
+reachability exemption is used. Independent security/configuration review
+found no actionable defect. See
+[assessment and validation](docs/Windows-Launch-Investigation.md#win-003g-native-aot-brotli-advisory).
+
+Local `python apps/windows/tools/check.py` passes Debug/Release 22 core,
+23 document and 25 render tests, nine smokes across builds/artifact,
+associations, actual-viewport relaunch and all full-profile positive/negative
+probes, including Debug 5 MiB GC guards. Installed artifact, zero-handle core
+probe and uninstall pass. `python tools/check.py all`, final common checks,
+locked restore and NuGet vulnerable-package scan pass. Ignored logs are in
+`build/windows/win003g/`. Historical measurement identities are unchanged.
+
+The first hosted Windows attempt failed unchanged Debug smoke step 8 with
+an unknown predicate. Ten extra local Debug smokes and two full hosted Windows
+reruns passed; each hosted pass contains nine smokes and full-profile guards.
+[CI run 47042558507](https://github.com/awesomejt/markdown/actions/runs/47042558507)
+is green, including all three hosts and `complete`. WIN-003I now tracks
+privacy-safe smoke predicate diagnostics after WIN-003H, before WIN-003.
+
+The [owner-posted review](https://github.com/awesomejt/markdown/pull/119#issuecomment-7368928233)
+conditionally approves once Windows CI is understood and green. Its requests
+for repeated hosted passes, other SDK consumers, state idempotency and README
+wrapping are addressed. The exact first failure cause remains unknown and is
+retained as a limitation. The review has no configured Grok heading; no formal
+Grok review or inline thread has arrived. One `/grok review` trigger was sent;
+zero actual Grok reviews are counted. The owner's explicit task-chat approval
+resolves the approval wait while retaining the unknown first-failure predicate
+as a documented follow-up, without a release waiver.
+
+On this host, prepend `$PWD/.build/dotnet` to PowerShell `PATH` for SDK
+10.0.403; it was installed locally, and system `dotnet` is still 10.0.402.
+Closeout pass 200 records completed WIN-003G with no live lease or orphaned
+working task. This single state/docs closeout follows approved code `2c5debf`;
+its required CI gates the authorized merge/delete and return to clean `develop`.
+The PR records the eventual closeout CI and merge identities.
+
 ## WIN-003F closeout (PR #118)
 
 Updated: 2026-12-02 (America/Denver). WIN-003F is complete by direct owner

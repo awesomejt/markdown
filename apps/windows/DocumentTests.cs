@@ -33,6 +33,7 @@ internal static class DocumentTests
                 ("busy_admission_retry_recovers_when_slot_releases", TestBusyAdmissionRetryRecoversWhenSlotReleases),
                 ("document_watcher_modification_deletion_and_reappearance", TestDocumentWatcherModificationDeletionAndReappearance),
                 ("external_refresh_dispositions_and_stale_retention", TestExternalRefreshDispositionsAndStaleRetention),
+                ("external_refresh_during_plan_preparation_publishes_current_content", TestExternalRefreshDuringPlanPreparationPublishesCurrentContent),
                 ("startup_open_loads_before_window_and_latches_early_changes", TestStartupOpenLoadsBeforeWindowAndLatchesEarlyChanges),
                 ("folder_capability_containment_grant_revocation_and_rejection", TestFolderCapabilityContainmentGrantRevocationAndRejection),
                 ("folder_acl_denial_revocation_and_move_recovery", TestFolderAclDenialRevocationAndMoveRecovery),
@@ -930,6 +931,66 @@ internal static class DocumentTests
         finally
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    // WIN-003I: a watcher or activation refresh that arrives while a Reload or Open is
+    // preparing its plan cancels that load. The core has already accepted the new
+    // content, so it answers Unchanged; the refresh must still publish that content
+    // rather than the previous document (Reload) or no document at all (Open).
+    private static void TestExternalRefreshDuringPlanPreparationPublishesCurrentContent()
+    {
+        using var temp = new TempDir();
+        var path = temp.WriteFile("plan-race.md", "# v1\n\nInitial text.\n");
+        var otherPath = temp.WriteFile("plan-race-other.md", "# Other\n\nReplacement file.\n");
+
+        void RefreshDuringPlan(DocumentLoader loader, Action startLoad)
+        {
+            using var entered = new ManualResetEventSlim(false);
+            using var release = new ManualResetEventSlim(false);
+            var once = 0;
+            loader.PlanBarrier = () =>
+            {
+                if (Interlocked.CompareExchange(ref once, 1, 0) == 0)
+                {
+                    entered.Set();
+                    release.Wait(TimeSpan.FromSeconds(5));
+                }
+            };
+            try
+            {
+                startLoad();
+                Assert(entered.Wait(TimeSpan.FromSeconds(5)), "load did not reach its plan barrier");
+                loader.RefreshExternal();
+            }
+            finally
+            {
+                loader.PlanBarrier = null;
+                release.Set();
+            }
+            WaitForIdle(loader);
+        }
+
+        using (var loader = new DocumentLoader())
+        {
+            loader.Open(DocumentCapability.FromPickerPath(path));
+            WaitForIdle(loader);
+            Assert(loader.Document?.OutlineTitle(0) == "v1", "expected initial v1 document");
+
+            File.WriteAllText(path, "# v2\n\nUpdated text.\n", new UTF8Encoding(false));
+            RefreshDuringPlan(loader, loader.Reload);
+            Assert(loader.Error is null, $"reload superseded by refresh: unexpected error {loader.Error}");
+            Assert(loader.Document?.OutlineTitle(0) == "v2",
+                $"reload superseded by refresh: expected v2, got {loader.Document?.OutlineTitle(0) ?? "<none>"} " +
+                $"(generation {loader.Document?.Generation}, discarded {loader.DiscardedResults})");
+            Assert(loader.Plan is not null, "reload superseded by refresh: expected a published plan");
+
+            RefreshDuringPlan(loader, () => loader.Open(DocumentCapability.FromPickerPath(otherPath)));
+            Assert(loader.Error is null, $"open superseded by refresh: unexpected error {loader.Error}");
+            Assert(loader.Document?.OutlineTitle(0) == "Other",
+                $"open superseded by refresh: expected Other, got {loader.Document?.OutlineTitle(0) ?? "<none>"}");
+            Assert(loader.Plan is not null, "open superseded by refresh: expected a published plan");
+            loader.CloseAndWait();
         }
     }
 

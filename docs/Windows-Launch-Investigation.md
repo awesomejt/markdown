@@ -683,3 +683,135 @@ performance series.
 default/all-feature/model-v2 and Release core tests, goldens, conformance,
 dependency/advisory checks and C ABI/header smoke. An independent read-only
 inspection found no trace correctness defect and confirmed the jump gap.
+
+## WIN-003G: Native AOT Brotli advisory
+
+Assessment date: 2026-12-02 (America/Denver). The
+[Microsoft advisory](https://github.com/dotnet/announcements/issues/494)
+for CVE-2026-111497 / GHSA-p3jp-9v83-76w9 lists Native AOT compiler/runtime
+versions before 10.0.14 as affected and SDK 10.0.403 as patched. Exposure
+requires decoding untrusted Brotli data. Updating an installed shared runtime
+does not replace code linked into a Native AOT executable; the application
+must be republished with patched packs.
+
+The old lock resolved ILCompiler, its Windows x64 compiler/runtime package
+and ILLink at 10.0.13. Application C# sources have no Brotli, compression or
+HTTP client use, and file input is read as bounded Markdown bytes. That
+supports low apparent reachability, but does not prove absence from the
+linked artifact or justify retaining affected packages.
+
+The SDK pin moves from `apps/windows/global.json` to the repository root
+and advances to 10.0.403, with roll-forward disabled and previews excluded.
+This makes root-invoked artifact metadata and project-directory publish use
+the same SDK. CI installs the root pin. Regenerated locked dependencies
+resolve `Microsoft.DotNet.ILCompiler`,
+`runtime.win-x64.Microsoft.DotNet.ILCompiler` and `Microsoft.NET.ILLink.Tasks`
+to 10.0.14; the other 16 NuGet package/version pairs are unchanged.
+The SDK's bundled-version metadata also selects 10.0.14 for the .NET
+targeting, app-host and runtime packs. The Windows x64 compiler package
+provides this build's Native AOT runtime libraries; there is no separate
+NativeAOT runtime package in the resolved Windows lock. The reviewed
+license allowlist and dependency inventory advance with those three packages.
+
+The conditional Debug `--preinitstatics` option is retained. The full-profile
+Debug window probes remain the guard against WIN-003E's GC deadlock after
+this compiler update. Historical launch measurements above retain their
+original SDK/runtime and binary identity; this servicing change does not
+re-measure or waive D-016 or any release-evidence gap.
+
+Validation on Windows 11 Pro build 26300 x64 / Ryzen 9 5950X, Rust 1.99.1,
+Python 3.14.9, SDK 10.0.403 and App SDK 2.5.1:
+
+- Locked restore succeeds without NU1903. `dotnet list
+  apps/windows/Markdown.Windows.csproj package --vulnerable
+  --include-transitive --no-restore` reports no vulnerable packages from the
+  configured sources. Both root and project-directory SDK selection report
+  10.0.403.
+- `python apps/windows/tools/check.py` passes Debug and Release: 22 core,
+  23 document and 25 render tests each, three fresh smokes each, association,
+  actual-viewport relaunch and positive/negative probes on all three full
+  document profiles, including Debug prose 5 MiB.
+- The relocated installed Release artifact passes document/render suites,
+  three smokes, association, relaunch, full-profile probes, zero-handle core
+  probe and uninstall. Its generated inventory retains 43 Rust and 19 NuGet
+  entries, including all three 10.0.14 packages; published output has no
+  `coreclr.dll`. `BuildInfo.json` records SDK 10.0.403.
+- `python tools/check.py all` passes common checks, formatting, Clippy,
+  default/all-feature/model-v2 and Release core tests, dependency/advisory
+  policy and required MSVC C ABI smoke. Final common checks and
+  `git diff --check` pass.
+
+Ignored local logs: `build/windows/win003g/native.log` and `all.log`.
+Independent read-only security/configuration review found no actionable
+defect in the final SDK, CI, lock and license-policy changes.
+
+Hosted evidence at `2c5debf`: [workflow 47042558507](https://github.com/awesomejt/markdown/actions/runs/47042558507)
+passes all hosts and required `complete`. Its first Windows attempt failed
+at the unchanged Debug smoke step 8, stale slow-load supersession, after
+all 22/23/25 unit suites passed. The generic assertion does not identify
+the failing predicate; its exact cause is unknown. Ten additional local
+Debug smokes passed. Two consecutive full hosted Windows reruns (jobs
+144039299021 and 144041988156) then passed, each with nine smokes, three
+render-suite passes at 25 tests, all full-profile GC guards and no NU1903.
+This establishes repeated passing evidence, not compiler causation or proof
+that an intermittent failure is impossible. WIN-003I, below, found and
+fixed the refresh supersession defect behind these failures.
+
+The [owner-posted review](https://github.com/awesomejt/markdown/pull/119#issuecomment-7368928233)
+asked for those repeated hosted passes, confirmation of other SDK consumers
+and an explanation of project-state serialization. Only Windows CI invokes
+`dotnet`; other host jobs need no .NET SDK. The backend's fixed 100-response
+idempotency cache evicts its oldest entries on each new request, accounting
+for the removed keys; task creation also rejects duplicate task keys.
+UTF-8 semantic comparison preserves all 197 earlier passes and all phase
+records. YAML anchor renumbering is serialization-only. No state-file
+hand editing was used. The review lacks the configured Grok heading;
+its attribution and merge approval are recorded separately in the PR/handoff.
+
+## WIN-003I: stale-load smoke failures
+
+Hosted `windows-native` failed three of five full runs of PR #119 on
+identical application code. Debug smoke step 8 (`Stale slow-load
+supersession failed`) failed at `2c5debf`. Debug smoke step 5 (`Recovery
+reload after missing file failed`) failed on the closeout head, and the
+installed-app smoke failed at step 8 on its retry. Every unit suite passed
+in those jobs.
+
+Cause: `DocumentLoader.RefreshExternal`, run by the file watcher or window
+activation, cancels the current load before asking the core about the
+change. When the cancelled Reload or Open had already submitted its bytes,
+the core had accepted that content (`Unchanged`) or was still parsing it
+(`Pending`). The refresh then published the loader's previous document as
+a finished load. After Reload this left the old content on screen with no
+error, as in step 5. After Open no document existed, so the window reported
+a read failure, as in step 8. The cancelled load's result was discarded,
+so nothing later corrected the view until the file changed again. The
+smoke test writes and deletes its fixture right before each Reload or Open,
+which queues watcher refreshes; a hosted runner's slower plan preparation
+widens the window in which a refresh lands.
+
+The new document test `external_refresh_during_plan_preparation_publishes_current_content`
+holds a Reload, and then an Open, at the plan-preparation barrier, issues a
+refresh and releases the barrier. Built against the unfixed loader it failed
+in all four runs with `expected v2, got v1 (generation 1, discarded 1)`. Now a refresh that
+supersedes an active load always starts a new load with `copyUnchanged`,
+so the core returns its accepted snapshot even for identical content. A
+refresh with no active load keeps the `Unchanged`/`Pending` shortcuts.
+
+A superseding refresh legitimately publishes a later generation of the same
+content, so smoke steps 4 to 6 check content and generation order instead of
+the fixed generations 2 and 4. All other assertions are unchanged. Failure
+messages in steps 4, 5, 6 and 8 now report the window title, typed error,
+availability, loading state, generation, first heading, plan presence and
+discard count, using only smoke-owned fixture names.
+
+Local validation on Windows 11 Pro build 26300 x64, SDK 10.0.403:
+`python apps/windows/tools/check.py` passes Debug, Release and the relocated
+installed artifact (24 document and 25 render tests each, nine smokes,
+association, relaunch, probes and uninstall), and 20 further Debug smokes
+pass. `tools/check.py common` passes. Logs: `build/windows/win003i/`.
+
+Hosted: [workflow 47063989091](https://github.com/awesomejt/markdown/actions/runs/47063989091)
+at `7582d8a` is fully green, and `windows-native` passed three consecutive
+times (jobs 144106292280, 144112690695 and 144116593092), each with nine
+smokes. Before the fix, the same job failed three of five full runs.

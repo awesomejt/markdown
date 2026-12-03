@@ -573,7 +573,22 @@ CORE-006 no longer carry. The three host chains are independent.
   (including full-profile Debug preinitialization guards), common checks and
   hosted CI for tooling changes. Do not silently suppress the warning; any
   residual exposure needs owner disposition.
-- **WIN-003H — Preserve intra-row reading position.** After WIN-003G,
+- **WIN-003I — Diagnose and fix Windows stale-load smoke failures.**
+  Closed in PR #119 (2026-12-03): `RefreshExternal` supersession fix,
+  deterministic regression test and smoke predicate diagnostics.
+  After WIN-003G, inside PR #119 by owner direction (2026-12-03). Hosted
+  `windows-native` failed three of five full runs on identical code: smoke
+  step 8 `Stale slow-load supersession failed` (Debug, then installed) and
+  step 5 `Recovery reload after missing file failed` (Debug). Add
+  privacy-safe predicate diagnostics (title, typed error, generation, loading
+  state, discard count) while keeping the assertions. Leading hypothesis:
+  `DocumentLoader.RefreshExternal` cancels the active load before asking the
+  core, and an `Unchanged`/`Pending` answer then republishes the previous
+  document (or none) as finished. Acceptance: a deterministic regression test
+  fails before and passes after the fix; Debug/Release/installed and repeated
+  hosted native checks pass; the owner re-approves PR #119. Do not extend
+  timeouts blindly or infer compiler causation.
+- **WIN-003H — Preserve intra-row reading position.** After WIN-003I,
   preserve the visible position inside tall code/image rows across external
   edits, Reload and relaunch, including reflow, scaling and changed targets.
   PR #118's nearest-visible-boundary rule minimizes fragment-start snap but
@@ -661,6 +676,15 @@ CORE-006 no longer carry. The three host chains are independent.
 - **Follow-up:** Revisit persistent cross-revision node identity (see D-021).
 
 ## Deferred review findings
+
+- **WIN-003I / PR #119, Grok review of `7582d8a` (2026-12-03), nit:**
+  `IsLoading` is also true while an earlier `RefreshExternal` is still
+  checking with the core, so in a burst of watcher or activation events every
+  later refresh is treated as superseding a load and forces a full read and
+  submit, even for unchanged content. This is correct but costs extra work on
+  5 MiB documents. If watcher bursts show up in traces, track whether a load
+  was actually submitted, or carry over the cancelled refresh's own
+  `supersedesLoad`.
 
 - **WIN-003F / PR #118, owner-supplied Claude review (2026-12-02):** the two
   medium findings are handled by nearest-visible-boundary geometry (including
@@ -753,6 +777,16 @@ when it is resolved.
   review. It recurred on 2026-11-01 for PR #49
   ([run 41266613674](https://github.com/awesomejt/markdown/actions/runs/41266613674)),
   a Linux-only change that selects macOS through shared `tools/`.
+  TOOL-004 (PR #120) fixed the toolchain part: `macos-native` now installs
+  `rustfmt` and `clippy` in the toolchain step, and passed on run 47055870944
+  after two `cargo-fmt`/`cargo-clippy` conflicts on image 20261123.0387.2.
+  The smoke and disk-image diagnostics remain open.
+
+- **TOOL-004 / PR #120, Grok follow-up review nit (2026-12-03):**
+  `windows-native` also leaves `rustfmt`/`clippy` to the lazy
+  `rust-toolchain.toml` install. It passes today; add
+  `components: rustfmt, clippy` there in a later reviewed CI change so all
+  four Rust jobs match.
 
 Before MAC-001C, none were open after CORE-001 (PR #33). The two TOOL-003 findings from PR #23,
 Grok review 5692910610, are resolved: forced color and non-UTF-8 problem
@@ -867,7 +901,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003H -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003I -> WIN-003H -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003

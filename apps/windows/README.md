@@ -62,8 +62,9 @@ navigation, and safe link activation. Global multi-fragment selection across vir
 
 ## Build and check
 
-Install .NET SDK 10.0.402, Rust 1.99.1 (`x86_64-pc-windows-msvc`), Visual
-Studio C++ x64 build tools and the Windows SDK (26100 or newer), plus native
+Install .NET SDK 10.0.403 (pinned in the root `global.json`), Rust 1.99.1
+(`x86_64-pc-windows-msvc`), Visual Studio C++ x64 build tools and the Windows
+SDK (26100 or newer), plus native
 Python with `tools/requirements-fixtures.txt`. The project targets Windows 11
 build 22000 or later; actual older-OS compatibility is unverified. NuGet
 package versions and hashes are in `packages.lock.json`; restore uses locked
@@ -115,7 +116,15 @@ The smoke logs each stage and reports captured output on timeout. Its stale-load
 supersession check uses a bounded worker rendezvous without pumping the UI
 dispatcher, so a queued watcher/activation refresh cannot cancel the controlled
 reload before its read barrier is entered. This synchronization applies only to
-`--smoke`; normal reading and refresh remain asynchronous. Position assertions
+`--smoke`; normal reading and refresh remain asynchronous. A watcher or
+activation refresh that cancels a Reload or Open still in progress always
+re-reads the file and publishes its current content (WIN-003I). Before this
+fix, a core `Unchanged` or `Pending` answer could republish the previous
+document, or none, as a finished load. The smoke therefore checks
+recovered content and generation order rather than fixed generation numbers.
+Its failure messages report title, typed error, availability, loading state,
+generation, first heading and discard count, without paths or document text.
+Position assertions
 wait up to three seconds for WinUI layout without relaxing their position or
 selection checks. WIN-003F also clips a heading deliberately and verifies that
 its saved anchor identifies the mostly visible heading. Position capture

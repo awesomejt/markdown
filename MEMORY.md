@@ -8,6 +8,21 @@ read.
 
 ## Current posture
 
+- WIN-003G and WIN-003I ([PR #119](https://github.com/awesomejt/markdown/pull/119))
+  are complete by owner approval (2026-12-02 for code `2c5debf`; re-approval
+  on 2026-12-03 for the combined PR). WIN-003G pins SDK 10.0.403 at the
+  repository root for the CVE-2026-111497 Native AOT packs (10.0.14). It is
+  installed locally in `.build/dotnet`; prepend that directory to PowerShell
+  `PATH` on this host (the system SDK is still 10.0.402). WIN-003I found that
+  `DocumentLoader.RefreshExternal` republished the previous document (or none)
+  when it cancelled a Reload/Open the core had already accepted. That caused
+  3 of 5 hosted smoke failures. A superseding refresh now always reloads with
+  `copyUnchanged`. A deterministic document test covers it. Smoke failures
+  report loader state, and steps 4-6 check content and generation order.
+  Three consecutive hosted Windows runs pass. D-038 (TOOL-004, PR #120):
+  multiple atomic commits per branch are encouraged, task PRs use standard
+  merge commits, and app READMEs are CI prose. Next Windows chain: WIN-003H,
+  then WIN-003. No release gap is waived.
 - WIN-003F (PR #118) is complete by direct owner approval of `f087b5f`
   under the supplied Claude review while Grok's quota was exhausted. This
   is an explicit PR-specific approval, not a claimed D-029 Grok review.
@@ -18,8 +33,8 @@ read.
   redundant same-scale row rebinding. Debug/Release pass 22 core, 23 document
   and 25 render tests; nine local and nine hosted smokes, full-profile probes,
   installed artifact and 15 extra Debug + 15 Release relaunch pairs pass.
-  Code CI run 47027516901 is green. Next Windows chain: WIN-003G (ILCompiler
-  Brotli advisory), WIN-003H (exact intra-row retention), WIN-003. No D-016 or
+  Code CI run 47027516901 is green. Exact intra-row retention remains
+  WIN-003H. No D-016 or
   manual/memory/display/clean-machine release gap is waived. No platform
   switch is needed.
 - WIN-003D (PR #116) is closed under D-029 (Grok review 1: 0/0/1; the nit

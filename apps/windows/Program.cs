@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
@@ -957,7 +958,7 @@ public sealed partial class ReaderApp : Application
 
             if (first.Loader.Error is not null ||
                 first.Loader.Document is null ||
-                first.Loader.Document.Generation != 2 ||
+                first.Loader.Document.Generation < 2 ||
                 first.Loader.Document.OutlineTitle(0) != "Windows Smoke v2" ||
                 first.Loader.Plan is null ||
                 first.Reader.Visibility != Visibility.Visible ||
@@ -968,8 +969,14 @@ public sealed partial class ReaderApp : Application
                 !first.Loader.Plan.Fragments.Any(f => f.Kind == FragmentKind.TableRow) ||
                 !first.Loader.Plan.Fragments.Any(f => f.Runs.Any(r => (r.Style & RunStyle.TaskChecked) != 0)))
             {
-                throw new InvalidOperationException("Reload after edit with rich blocks (tables, tasks, images) failed.");
+                throw new InvalidOperationException(
+                    $"Reload after edit with rich blocks (tables, tasks, images) failed: {SmokeState(first)}.");
             }
+
+            // A watcher refresh that supersedes a reload re-reads the file and may publish a
+            // later generation of the same content (WIN-003I), so later steps compare with
+            // the generation actually published rather than a fixed number.
+            var reloadedGeneration = first.Loader.Document.Generation;
 
             first.Reader.ActivateOutline(0);
 
@@ -983,25 +990,27 @@ public sealed partial class ReaderApp : Application
             if (first.Loader.Error != DocumentError.NotFound ||
                 first.Loader.Availability() != CoreAvailability.Unavailable(CoreUnavailability.Deleted) ||
                 first.Loader.Document is null ||
-                first.Loader.Document.Generation != 2 ||
+                first.Loader.Document.Generation != reloadedGeneration ||
                 !first.ErrorBanner.IsOpen ||
                 first.Welcome.Text.Contains(smokeDocPath, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("Missing-file reload error handling failed.");
+                throw new InvalidOperationException($"Missing-file reload error handling failed: {SmokeState(first)}.");
             }
 
             File.WriteAllText(smokeDocPath, "# Windows Smoke v3\n\nRecovered body.\n", new UTF8Encoding(false));
             first.ReloadCommand();
             await WaitWindowIdleAsync(first);
 
-            // Generation 3 was recorded by RecordUnavailable(Deleted); recovered document is Generation 4.
+            // RecordUnavailable(Deleted) consumed the next generation; the recovered document is newer.
             if (first.Loader.Error is not null ||
                 first.Loader.Document is null ||
-                first.Loader.Document.Generation != 4 ||
+                first.Loader.Document.Generation <= reloadedGeneration + 1 ||
+                first.Loader.Document.OutlineTitle(0) != "Windows Smoke v3" ||
                 first.Loader.Availability() != CoreAvailability.Available)
             {
-                throw new InvalidOperationException("Recovery reload after missing file failed.");
+                throw new InvalidOperationException($"Recovery reload after missing file failed: {SmokeState(first)}.");
             }
+            var recoveredGeneration = first.Loader.Document.Generation;
 
             // 6. Withdraw OS read permission via NTFS discretionary ACL -> Reload reports AccessRevoked, then recovers.
             Console.WriteLine("smoke: 6. Withdraw OS read permission via NTFS discretionary ACL -> Reload reports AccessRevoked, then recovers.");
@@ -1015,9 +1024,9 @@ public sealed partial class ReaderApp : Application
                 if (first.Loader.Error != DocumentError.AccessRevoked ||
                     first.Loader.Availability() != CoreAvailability.Unavailable(CoreUnavailability.AccessRevoked) ||
                     first.Loader.Document is null ||
-                    first.Loader.Document.Generation != 4)
+                    first.Loader.Document.Generation != recoveredGeneration)
                 {
-                    throw new InvalidOperationException("ACL withdrawal AccessRevoked handling failed.");
+                    throw new InvalidOperationException($"ACL withdrawal AccessRevoked handling failed: {SmokeState(first)}.");
                 }
             }
             finally
@@ -1092,7 +1101,7 @@ public sealed partial class ReaderApp : Application
                 first.Loader.Document.OutlineTitle(0) != "Second Smoke" ||
                 first.Loader.DiscardedResults < 1)
             {
-                throw new InvalidOperationException("Stale slow-load supersession failed.");
+                throw new InvalidOperationException($"Stale slow-load supersession failed: {SmokeState(first)}.");
             }
 
             // 9. Document find, text scale, theme switching, and Settings window.
@@ -1887,6 +1896,19 @@ public sealed partial class ReaderApp : Application
             }
             await Task.Delay(10);
         }
+    }
+
+    // Smoke failure diagnostics: loader state and smoke-owned fixture names only, never
+    // directory paths or document bodies (WIN-003I).
+    private static string SmokeState(ReaderWindow window)
+    {
+        var loader = window.Loader;
+        var document = loader.Document;
+        var outline = document is not null && document.OutlineCount > 0 ? document.OutlineTitle(0) : "<none>";
+        return $"title='{window.Title}', error={loader.Error?.ToString() ?? "none"}, " +
+            $"availability={loader.Availability()?.ToString() ?? "none"}, loading={loader.IsLoading}, " +
+            $"generation={document?.Generation.ToString(CultureInfo.InvariantCulture) ?? "none"}, outline='{outline}', " +
+            $"plan={loader.Plan is not null}, discarded={loader.DiscardedResults}";
     }
 
     private static async Task WaitWindowIdleAsync(ReaderWindow window, int timeoutMs = 5000)
