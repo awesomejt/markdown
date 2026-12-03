@@ -67,6 +67,8 @@ class GitChecks(unittest.TestCase):
         prev = self.git("rev-parse", "HEAD")
         self.write("project.yaml", "state\n")
         self.write("HANDOFF.md", "handoff\n")
+        # PR #119's closeout also updated an app README (D-038).
+        self.write("apps/windows/README.md", "readme\n")
         self.commit()
         self.assertFalse(any(self.pr_push(prev).values()))
         # The PR as a whole still changed core: a red or unknown previous run checks it.
