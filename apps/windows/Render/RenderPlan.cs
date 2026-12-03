@@ -456,6 +456,9 @@ public sealed class RenderPlan
 
         (int FragIdx, int CharOffset)? nearestAfter = null;
         ulong nearestAfterOffset = ulong.MaxValue;
+        // End of the last earlier piece of the node holding the offset, used only when no
+        // later piece of that node starts at or contains it.
+        (int FragIdx, int CharOffset)? pieceEnd = null;
 
         for (var f = 0; f < Fragments.Count; f++)
         {
@@ -483,7 +486,15 @@ public sealed class RenderPlan
                     var nodeBytes = document.Source.AsSpan((int)node.span_start, (int)(node.span_end - node.span_start));
                     var charInNode = Utf8ByteOffsetToCharOffset(nodeBytes, byteInNode);
 
-                    var localChar = Math.Clamp(charInNode - run.NodeCharOffset, 0, run.Text.Length);
+                    // A long text node is split across fragments; each piece covers
+                    // NodeCharOffset..+Length. Map into the piece that holds the offset,
+                    // not the node's first piece (WIN-003K).
+                    if (charInNode >= run.NodeCharOffset + run.Text.Length)
+                    {
+                        pieceEnd = (f, runStart + run.Text.Length);
+                        continue;
+                    }
+                    var localChar = Math.Max(charInNode - run.NodeCharOffset, 0);
                     return new DocumentPosition(f, runStart + localChar);
                 }
 
@@ -493,6 +504,11 @@ public sealed class RenderPlan
                     nearestAfter = (f, runStart);
                 }
             }
+        }
+
+        if (pieceEnd.HasValue)
+        {
+            return new DocumentPosition(pieceEnd.Value.FragIdx, pieceEnd.Value.CharOffset);
         }
 
         if (nearestAfter.HasValue)
