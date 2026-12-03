@@ -49,6 +49,7 @@ internal static class RelaunchCheck
 
                 var plan = window.Loader.Plan ?? throw new InvalidOperationException("plan is null");
                 var startFrag = plan.Outline[headingIndex].Fragment;
+                await WaitForVisiblePositionAsync(window.Reader, startFrag);
                 var foundFrag = -1;
                 var wordStart = -1;
                 for (var f = startFrag; f < Math.Min(startFrag + 10, plan.Fragments.Count); f++)
@@ -160,6 +161,7 @@ internal static class RelaunchCheck
 
                 var plan = window.Loader.Plan ?? throw new InvalidOperationException("restored plan is null");
                 var targetFrag = plan.Outline[headingIndex].Fragment;
+                await WaitForVisiblePositionAsync(window.Reader, targetFrag);
                 var firstVisible = window.Reader.FirstVisibleFragmentIndex();
 
                 if (Math.Abs(firstVisible - targetFrag) > 1)
@@ -210,6 +212,19 @@ internal static class RelaunchCheck
             Program.Result = 1;
             return 1;
         }
+    }
+
+    private static async Task WaitForVisiblePositionAsync(ReaderControl reader, int target)
+    {
+        var wait = Stopwatch.StartNew();
+        MeasurementViewportEvidence evidence = default;
+        while (wait.ElapsedMilliseconds < 3000)
+        {
+            evidence = reader.MeasurementViewportEvidence(target);
+            if (evidence.IsCorrectlyVisible && Math.Abs(evidence.VisibleFirstIndex - target) <= 1) return;
+            await Task.Delay(20);
+        }
+        throw new TimeoutException($"restored target not presented: target={target}, bound={evidence.RowBound}, text={evidence.TextMatches}, visible={evidence.IntersectsViewport}, range={evidence.VisibleFirstIndex}..{evidence.VisibleLastIndex}");
     }
 
     private static async Task WaitSettledAsync(ReaderWindow window, int timeoutMs = 10000)

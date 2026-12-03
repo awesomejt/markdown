@@ -118,8 +118,10 @@ reload before its read barrier is entered. This synchronization applies only to
 `--smoke`; normal reading and refresh remain asynchronous. Position assertions
 wait up to three seconds for WinUI layout without relaxing their position or
 selection checks. WIN-003F also clips a heading deliberately and verifies that
-its saved anchor identifies the partially visible row, preventing successive
-refreshes from advancing to the next fully visible row. Debug, Release and
+its saved anchor identifies the mostly visible heading. Position capture
+chooses the visible fragment start nearest the viewport top, avoiding both
+successor drift and large snaps from nearly exhausted row tails. Exact
+intra-row offset restoration remains WIN-003H. Debug, Release and
 installed-artifact validation each run three fresh smoke processes. The smoke
 arms its failure watchdog before closing the last
 window and uses the existing smoke-only process-detach bypass immediately after

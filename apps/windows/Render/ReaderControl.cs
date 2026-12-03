@@ -138,10 +138,11 @@ public sealed partial class ReaderControl : UserControl
 
     public int FirstVisibleFragmentIndex()
     {
-        if (_lastScrolledFragmentIndex > 0)
+        var recentScroll = _lastScrolledTimestamp != 0 &&
+            (Stopwatch.GetTimestamp() - _lastScrolledTimestamp) * 1000.0 / Stopwatch.Frequency < 1000;
+        if (recentScroll)
         {
-            var elapsedMs = (Stopwatch.GetTimestamp() - _lastScrolledTimestamp) * 1000.0 / Stopwatch.Frequency;
-            if (elapsedMs < 1000 && !_boundRows.Any(r => Math.Abs(r.ItemIndex - _lastScrolledFragmentIndex) <= 1))
+            if (!_boundRows.Any(r => Math.Abs(r.ItemIndex - _lastScrolledFragmentIndex) <= 1))
             {
                 return _lastScrolledFragmentIndex;
             }
@@ -152,8 +153,7 @@ public sealed partial class ReaderControl : UserControl
             return Math.Max(0, _lastScrolledFragmentIndex);
         }
 
-        RowItem? topRow = null;
-        var minDistance = double.MaxValue;
+        var visibleRows = new VisibleRowSelection(_documentList.ActualHeight);
         foreach (var row in _boundRows)
         {
             if (row.ItemIndex < 0) continue;
@@ -162,30 +162,29 @@ public sealed partial class ReaderControl : UserControl
                 var transform = row.TransformToVisual(_documentList);
                 var top = transform.TransformPoint(default).Y;
                 var height = row.ActualHeight;
-                // Keep the first intersecting row, even when its top is clipped.
-                // Choosing the first fully visible row advances the saved anchor on refresh.
-                if (height > 0 && top + height > 0 && top < minDistance)
-                {
-                    minDistance = top;
-                    topRow = row;
-                }
+                visibleRows.Consider(row.ItemIndex, top, height);
             }
             catch
             {
             }
         }
 
-        if (topRow is not null)
+        if (visibleRows.FragmentIndex is { } firstVisible)
         {
-            return topRow.ItemIndex;
+            return firstVisible;
         }
 
+        // Bound is not laid out: a requested row can still have an estimated position
+        // thousands of DIPs offscreen. Do not save an arbitrary cached row meanwhile.
+        if (recentScroll) return _lastScrolledFragmentIndex;
         return Math.Max(0, _boundRows.Min(r => r.ItemIndex));
     }
 
     public void SetTextScale(double scale)
     {
-        TextScale = Markdown.Windows.Render.TextScale.Clamped(scale);
+        var clamped = Markdown.Windows.Render.TextScale.Clamped(scale);
+        if (clamped == TextScale) return;
+        TextScale = clamped;
         if (_plan is null) return;
         foreach (var row in _boundRows)
         {
@@ -423,12 +422,13 @@ public sealed partial class ReaderControl : UserControl
         }
         _outlineList.ItemsSource = titles;
 
+        // Measure the newly installed rows in a visible viewport before restoring
+        // an anchor; a collapsed ListView can accept a scroll without realizing it.
+        Visibility = Visibility.Visible;
         _documentList.ItemsSource = new IndexList(plan.Fragments.Count);
         _documentList.UpdateLayout();
 
         _scrollViewer ??= FindScrollViewer(_documentList);
-        Visibility = Visibility.Visible;
-
         if (savedPosition is not null && document is not null)
         {
             RestorePosition(savedPosition, document);

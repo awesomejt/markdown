@@ -1439,12 +1439,19 @@ public sealed partial class ReaderApp : Application
             {
                 // Reacquire after every dispatcher turn: virtualized containers are recycled.
                 var headingRow = first.Reader.BoundRows.FirstOrDefault(row => row.ItemIndex == part80Frag);
-                if (headingRow is not null && headingRow.ActualHeight > 0)
+                try
                 {
-                    headingTop = headingRow.TransformToVisual(first.Reader.DocumentList).TransformPoint(default).Y;
-                    if (partialScrollRequested && headingTop < 0 && headingTop + headingRow.ActualHeight > 0) break;
-                    partialScrollRequested = true;
-                    liveScroll.ChangeView(null, liveScroll.VerticalOffset + headingTop + 8, null, disableAnimation: true);
+                    if (headingRow is not null && headingRow.ActualHeight > 0)
+                    {
+                        headingTop = headingRow.TransformToVisual(first.Reader.DocumentList).TransformPoint(default).Y;
+                        if (partialScrollRequested && headingTop < 0 && Math.Abs(headingTop) < headingTop + headingRow.ActualHeight) break;
+                        partialScrollRequested = true;
+                        liveScroll.ChangeView(null, liveScroll.VerticalOffset + headingTop + 8, null, disableAnimation: true);
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+                {
+                    // A recycled/detached visual is transient; reacquire on the next tick.
                 }
                 if (partialSettle.ElapsedMilliseconds >= 3000)
                 {

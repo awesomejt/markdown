@@ -38,6 +38,7 @@ internal static class RenderTests
                 ("document_find_unicode_mappings_and_wrapping", DocumentFindUnicodeMappingsAndWrapping),
                 ("global_selection_and_text_between", GlobalSelectionAndTextBetween),
                 ("native_clipboard_roundtrip", NativeClipboardRoundtrip),
+                ("visible_row_geometry_keeps_clipped_headings_and_ignores_subdip_tails", VisibleRowGeometry),
                 ("reading_position_mapping_and_anchors", ReadingPositionMappingAndAnchors),
                 ("restoration_store_serialization_and_tamper_safety", RestorationStoreSerializationAndTamperSafety),
                 ("restoration_store_v2_workspace_and_v1_backcompat", RestorationStoreV2WorkspaceAndV1Backcompat),
@@ -1126,6 +1127,36 @@ internal static class RenderTests
 
         Assert(readText == testText, $"clipboard plain text roundtrip expected '{testText}', got '{readText}'");
         Assert(readMarkdown is not null && readMarkdown.SequenceEqual(testMarkdown), "clipboard markdown bytes roundtrip failed");
+    }
+
+    private static void VisibleRowGeometry()
+    {
+        static int? Pick(params (int Index, double Top, double Height)[] rows)
+        {
+            var forward = new VisibleRowSelection(700);
+            var reverse = new VisibleRowSelection(700);
+            foreach (var row in rows) forward.Consider(row.Index, row.Top, row.Height);
+            foreach (var row in rows.Reverse()) reverse.Consider(row.Index, row.Top, row.Height);
+            Assert(forward.FragmentIndex == reverse.FragmentIndex, "visible choice is enumeration-order independent");
+            return forward.FragmentIndex;
+        }
+
+        Assert(Pick((222, -0.2, 52), (223, 51.8, 32)) == 222, "clipped heading keeps its anchor");
+        Assert(Pick((223, 0, 32), (222, 0, 52)) == 222, "equal tops prefer document order");
+        Assert(Pick((223, -51.9, 52), (222, -51.9, 52)) == 222, "equal sole tails prefer document order");
+        Assert(Pick((222, -51.9, 52), (223, 0.1, 32)) == 223, "sub-DIP tail does not displace readable successor");
+        Assert(Pick((222, -51, 52), (223, 1, 32)) == 223, "nearest boundary minimizes the fragment-start snap");
+        Assert(Pick((222, -590, 600), (223, 10, 32)) == 223, "tall-row tail does not snap back 590 DIPs");
+        Assert(Pick((222, -300, 600), (223, 300, 32)) == 222, "equidistant boundaries prefer the preceding fragment");
+        Assert(Pick((222, -9000, 10000), (223, 1000, 32)) == 222, "an offscreen successor cannot displace the visible tall row");
+        Assert(Pick((222, -51.9, 52)) == 222, "sole intersecting tail stays available as fallback");
+        Assert(Pick((222, -300, 600)) == 222, "a tall visible row remains a fragment anchor");
+        Assert(Pick((222, 0, 0.5), (223, 0.5, 32)) == 222, "fully visible short row is retained");
+        Assert(Pick((-1, 0, 10), (1, -10, 10), (2, 0, 0), (3, double.NaN, 10), (4, 0, double.PositiveInfinity)) is null,
+            "invalid, zero-height and fully clipped rows cannot become anchors");
+        var emptyViewport = new VisibleRowSelection(0);
+        emptyViewport.Consider(1, 0, 52);
+        Assert(emptyViewport.FragmentIndex is null, "an empty viewport has no visible row");
     }
 
     private static void ReadingPositionMappingAndAnchors()

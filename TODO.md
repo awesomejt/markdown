@@ -573,6 +573,13 @@ CORE-006 no longer carry. The three host chains are independent.
   (including full-profile Debug preinitialization guards), common checks and
   hosted CI for tooling changes. Do not silently suppress the warning; any
   residual exposure needs owner disposition.
+- **WIN-003H — Preserve intra-row reading position.** After WIN-003G,
+  preserve the visible position inside tall code/image rows across external
+  edits, Reload and relaunch, including reflow, scaling and changed targets.
+  PR #118's nearest-visible-boundary rule minimizes fragment-start snap but
+  does not persist a pixel offset. Cover a 600-DIP row at 300/590 DIPs,
+  sole visible rows, malformed offset state, old restoration data and native
+  Debug/Release/installed checks. Keep this before WIN-003 release acceptance.
 - **LNX-003B — Correct Linux measurement target reporting.** Cover D-016
   profiles in Python and Rust and distinguish pipeline proxies from launch evidence.
 - **LNX-003C — Attribute Linux 5 MiB presentation latency.** Instrument the
@@ -654,6 +661,18 @@ CORE-006 no longer carry. The three host chains are independent.
 - **Follow-up:** Revisit persistent cross-revision node identity (see D-021).
 
 ## Deferred review findings
+
+- **WIN-003F / PR #118, owner-supplied Claude review (2026-12-02):** the two
+  medium findings are handled by nearest-visible-boundary geometry (including
+  tall-row tails) and bounded retries for detached smoke visuals. Exact
+  intra-row restoration remains WIN-003H before release acceptance. Keep the
+  existing +/-1 post-layout fragment assertion: it is a coarse layout check,
+  while the new saved-anchor regression is exact. The precise hosted 224/222
+  timing was not reproduced; retain the recent-scroll fallback as a diagnostic
+  suspect if it recurs. Geometry decisions now have pure render-unit coverage.
+  Stable YAML anchor naming is deferred: changing the state backend is outside
+  this UI fix; semantic comparison confirmed unchanged historical passes and
+  phases. Three smokes per configuration remain intentional regression coverage.
 
 - **State helper idempotency snapshots (PR #97):** Grok observed that cached
   response snapshots may alias live project data, changing replayed responses
@@ -848,7 +867,7 @@ DESK-001 -> each host 002A -> ... -> 002F -> platform 002 aggregate
   (002B also needs CORE-005D; 002C also needs CORE-005B, CORE-005B2, CORE-005C)
 MAC-003A -> MAC-003B -> CORE-007 -> MAC-003; MAC-003A -> MAC-003C -> MAC-003D -> MAC-003
 MAC-003E -> MAC-003G; MAC-003F -> MAC-003G -> MAC-003
-WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003
+WIN-003A -> WIN-003B -> WIN-003C -> WIN-003D -> WIN-003E -> WIN-003F -> WIN-003G -> WIN-003H -> WIN-003
 LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003

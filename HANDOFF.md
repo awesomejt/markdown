@@ -1,29 +1,41 @@
 # Agent Session and Platform Handoff
 
-## WIN-003F review-ready handoff
+## WIN-003F substitute-review follow-up (PR #118)
 
 Updated: 2026-12-02 (America/Denver). Branch
-`fix/win-003f-external-edit-position` is ready for its task PR into `develop`.
-After creating the PR, monitor all review channels (including the owner's
-Grok-heading review) and CI. No Grok review has been requested or completed
-yet. Resume this task for approved closeout; do not mark it complete before
-review. Use `gh pr view fix/win-003f-external-edit-position` to find its PR.
+`fix/win-003f-external-edit-position`; [PR #118](https://github.com/awesomejt/markdown/pull/118).
+Grok produced no review after creation or the two fallback triggers at
+20:00/20:24 UTC. The owner reports Grok's weekly quota is unavailable until
+11pm tonight and supplied [Claude's review](https://github.com/awesomejt/markdown/pull/118#issuecomment-7362354271)
+instead: no high/critical findings, approval conditional on assessing two
+medium items. This is not a Grok review. Owner merge approval under the
+substitute review must be clear before closeout.
 
-The first-visible calculation skipped partially clipped rows, advancing saved
-anchors. A deterministic smoke clips Part 80 and requires its saved anchor to
-resolve to that exact fragment: old calculation fails (162 vs 161), fixed
-calculation passes. The existing top-line and selection assertions remain.
-Native Debug/Release pass 22 core, 23 document and 24 render tests each;
-three fresh smokes per Debug/Release/installed artifact, associations,
-restoration, full-profile positive/negative probes and relocated artifact
-checks pass. Ten additional Release smokes passed. `tools/check.py all`
-passed; final documentation/common checks are run before the commit.
-Independent read-only review is clear.
+Follow-up changes choose the nearest visible fragment boundary (with viewport
+filtering and deterministic ties) to avoid large snaps from nearly clipped
+tall rows, add pure geometry unit coverage, and retry transient detached
+visual exceptions in the smoke. The exact saved-anchor assertion remains.
+Exact intra-row retention is WIN-003H before release acceptance; compiler
+advisory remediation remains WIN-003G. Chain: WIN-003F -> WIN-003G ->
+WIN-003H -> WIN-003. No release gap is waived.
 
-WIN-003G was materialized through the state helper after native validation
-reported NU1903 for the existing ILCompiler 10.0.13 pin. It tracks the Brotli
-advisory before WIN-003. No compiler/runtime changes or warning suppression
-are part of WIN-003F. Valid Windows work remains; no platform switch needed.
+Original `3ad555f` local native/all checks and hosted CI run 46957383447
+passed, including nine hosted clipping smokes. Final follow-up native checks
+passed Debug/Release 22 core, 23 document and 25 render tests, nine smokes across
+builds/artifact, actual relaunch viewport proof and full-profile probes.
+Fifteen additional Debug and fifteen Release relaunch pairs passed. All/common
+checks passed. Review also uncovered and fixed hidden-reader layout during
+restoration and repeated same-scale row rebinding. Independent inspection
+reports no actionable defect.
+
+The usage interruption expired pass 195; it was recovered before resuming.
+Await hosted CI for the follow-up commit and explicit owner approval to merge
+under the Claude substitute review. D-029 grants standing approval to Grok,
+so this substitution is not silently treated as a Grok approval. Once approved,
+resume WIN-003F through the state helper, finish completed with exact approval
+and CI evidence, push one closeout commit, wait its CI, merge/delete and return
+to clean develop. Do not request another Grok review while quota is exhausted.
+Valid Windows work remains; no platform switch is needed.
 
 ## WIN-003E closeout (PR #117)
 
