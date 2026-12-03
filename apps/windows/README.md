@@ -410,3 +410,17 @@ faults and page reads are what tell cold and warm apart. Shared system DLLs
 stay resident, so this is not a post-boot result, and `meets_target` stays
 null. Results are in
 [Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003j-results).
+
+WIN-003K adds `python apps/windows/tools/measure.py restore-launch --runs 5`
+(or `restore-launch-trace`, with stage marks). For each profile and for a
+reading position near the start and deep in the document (`--position start`
+or `deep`), a `restore-seed` process opens the document. It scrolls the
+target fragment to the top and checks that fragment is the first visible row.
+Then it saves the session as the app does on exit. Each measured process starts
+with a copy of that isolated restoration file and no document argument, so the
+document opens through session restoration. It is timed to the first frame
+whose first visible row is the saved top fragment, with verified text. A warm
+`external-launch` series of the same build follows for comparison. The native
+checker relaunches a deep session in every profile, and checks that a wrong
+expected top row fails. Results are in
+[Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003k-results).

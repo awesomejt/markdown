@@ -26,7 +26,7 @@ splits.
 | WIN-003I | Stale-load smoke failures | Done (PR #119) |
 | WIN-003H | Intra-row reading position | Done (PR #121) |
 | WIN-003J | Application-cold launch measurement (D-016 700 ms) | Done ([results](#win-003j-results)) |
-| **WIN-003K** | **Warm relaunch of a restored session** | Pending |
+| WIN-003K | Warm relaunch of a restored session (D-016 400 ms) | Done ([results](#win-003k-results)) |
 | **WIN-003L** | **Whole-window retained memory across repeated sessions** | Pending |
 | **WIN-003M** | **Scroll frame-pacing proxy** | Pending |
 | **WIN-003N** | **Owner manual, Narrator, display and clean-machine checklist** | Pending (owner) |
@@ -58,7 +58,7 @@ viewport text. It is not physical display latency.
 | Warm launch, prose 5 MiB | D-016 ≤ 400 ms | `external-launch` 603.79 / 611.87 / 622.58; `window-launch` 816.38 / 821.33 / 833.47; both miss (WIN-003D) | WIN-003O |
 | Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | `external-launch` 284.58 / 288.02 / 296.76; `window-launch` 312.25 / 318.90 / 330.36; within (WIN-003D) | WIN-003O (confirm) |
 | Which probe is warm-launch release evidence | Owner decision | `external-launch` follows the production input path; `window-launch` opens from root `Loaded` | WIN-003O (owner) |
-| Warm relaunch of a restored session | D-016 ≤ 400 ms | Not measured. Restored sessions open after window construction and are not prefetched (WIN-003D). Smoke and relaunch checks verify position only | WIN-003K |
+| Warm relaunch of a restored session | D-016 ≤ 400 ms | `restore-launch` (WIN-003K), start / deep: prose 1 MiB 321.45 / 323.84 / 336.81 and 322.01 / 327.79 / 340.82, long lines 304.99 / 306.62 / 312.15 and 291.48 / 304.26 / 310.03, within; prose 5 MiB 762.07 / 763.80 / 798.74 and 712.40 / 730.84 / 746.01, misses, as `external-launch` does. Fixed a long-line restore position bug | WIN-003O (5 MiB miss) |
 | Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | WIN-003O (confirm) |
 | Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. Not post-boot; `meets_target` null | WIN-003O (5 MiB miss, proxy), WIN-003N (optional system-wide series) |
 | Whole-window retained memory | Repeated-session acceptance (D-016: no numeric budget yet) | In-process `repeated --count 20` only. Per-launch peak working set 165.2 / 391.1 / 118.5 MiB (WIN-003D). Not a whole-window or leak proof | WIN-003L, then WIN-003O |
@@ -184,6 +184,79 @@ start and deep in the document. Report the time against 400 ms, with five
 runs and their spread, plus the same stage marks as `external-launch-trace`.
 If the restored session misses where `external-launch` passes, scope how to
 read restoration state before WinUI starts, as a separate change.
+
+### WIN-003K results
+
+Measured 2026-12-03 on the WIN-003J host and software stack. The Release
+Native AOT build that `apps/windows/tools/check.py` published from `fdc9e6c`
+(the README edit was uncommitted) has `Markdown.Windows.exe` SHA-256
+`46f9ca8de7528a1f5794ac9ebabedc63be62ac38340cb912fccdccd6a8514d36`;
+`markdown_ffi.dll` and the fixtures are unchanged from WIN-003J.
+
+```sh
+python apps/windows/tools/measure.py restore-launch --runs 5
+python apps/windows/tools/measure.py restore-launch-trace --runs 5
+```
+
+For each profile and position, `restore-seed` opened the document and
+scrolled the target fragment to the top: about 1% into the document (start)
+or 90% (deep). It checked that fragment was the first visible row, then saved
+the session. Each measured process started with a copy of that isolated
+restoration file and no document argument. It was timed to the first frame
+whose first visible row was the saved fragment, with verified text. Every
+series had one warm-up. A warm `external-launch` series of the same build
+followed each one. Cells are min / median / max ms from process spawn to the
+frame proxy; no sample was removed.
+
+| Profile | Position (top fragment / fragments) | `restore-launch` | `external-launch` | Restore within 400 ms |
+| --- | --- | --- | --- | --- |
+| Prose 1 MiB | Start (242 / 24,272) | 321.45 / 323.84 / 336.81 | 300.06 / 302.08 / 315.60 | yes |
+| Prose 1 MiB | Deep (21,844 / 24,272) | 322.01 / 327.79 / 340.82 | 301.43 / 316.12 / 319.88 | yes |
+| Prose 5 MiB | Start (1,213 / 121,362) | 762.07 / 763.80 / 798.74 | 603.66 / 605.34 / 618.69 | no |
+| Prose 5 MiB | Deep (109,225 / 121,362) | 712.40 / 730.84 / 746.01 | 585.62 / 595.00 / 604.72 | no |
+| Long lines 1 MiB | Start (20 / 2,049) | 304.99 / 306.62 / 312.15 | 288.34 / 292.22 / 293.65 | yes |
+| Long lines 1 MiB | Deep (1,844 / 2,049) | 291.48 / 304.26 / 310.03 | 285.91 / 290.54 / 293.48 | yes |
+
+The `restore-launch-trace` series agreed: medians 324.79 / 327.95 ms for
+prose 1 MiB, 750.43 / 749.81 for prose 5 MiB, and 298.19 / 295.55 for long
+lines (start / deep). Median stage marks from process spawn:
+
+| Profile, start | Window activated | Restore open | Read done | Core callback | Plan done | Root `Loaded` | Install done |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | 103.41 | 105.12 | 122.21 | 193.09 | 211.53 | 244.54 | 291.06 |
+| Prose 5 MiB | 103.98 | 105.59 | 135.14 | 482.83 | 625.86 | 249.84 | 690.51 |
+| Long lines 1 MiB | 103.00 | 104.73 | 123.95 | 130.51 | 137.38 | 246.82 | 273.40 |
+
+Deep positions had the same stages within about 20 ms.
+
+**Reading.** A restored session opens its document in `OnLaunched` after the
+first window is activated, at about 105 ms. `external-launch` starts reading
+right after core validation (WIN-003D). At 1 MiB the plan is ready before
+root `Loaded` either way, so restoration costs only 5–25 ms and both 1 MiB
+profiles stay within 400 ms at both positions. On prose 5 MiB, parsing and
+plan construction (about 520 ms after the open) set the time, so the later
+start adds about 135–160 ms. Both paths miss 400 ms there. The scope's
+condition, a restored-session miss where `external-launch` passes, did not
+occur, so no prefetch change is opened. Reading restoration state before
+WinUI starts could recover at most that 135–160 ms on prose 5 MiB, which
+would still miss by about 200 ms, as `external-launch` does. WIN-003O takes
+that miss with the warm-launch one.
+
+**Defect found and fixed.** The first long-lines runs never presented the
+saved row: a session saved at fragment 1844 restored at 1793, and one saved
+at 20 restored at 1. The core anchor kept the exact intra-paragraph offset.
+`RenderPlan.PositionAtSourceOffset`, however, returned the first fragment
+holding any part of the text node and clamped the offset into it. The
+fixture's 128 KiB source lines are each one text node split across 256
+fragments, so restored sessions, selections and positions kept across a
+refresh jumped back to the start of the source line. The mapping now picks
+the piece that holds the offset. A render test round-trips every piece
+through offsets and exact anchors, and fails on the old mapping.
+
+**Limits.** These are warm launches through the in-process frame proxy, so
+`meets_target` stays null. One window with one document was restored; a
+restored folder workspace or several windows are not timed. No D-016 target
+is waived. Raw rows are in the ignored `build/windows/win003k/`.
 
 ## WIN-003L — Whole-window memory scope
 
