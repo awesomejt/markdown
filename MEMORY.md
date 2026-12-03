@@ -8,15 +8,23 @@ read.
 
 ## Current posture
 
+- WIN-003 remaining release evidence is split (2026-12-03, `patch/` PR) in
+  [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md), into
+  WIN-003J (application-cold launch), K (restored-session relaunch), L
+  (whole-window memory), M (scroll-pacing proxy) and N (owner checklist:
+  Narrator, mixed DPI, clean machine/SmartScreen, optional elevated cold
+  series). All five lead to WIN-003O (residual disposition), then WIN-003. The
+  agent shell is not elevated and Windows Sandbox is absent, so a system-wide
+  cold series and a clean-machine install need the owner. Next on Windows:
+  WIN-003J, then K, L and M. No D-016 target is waived; no platform switch is
+  needed.
 - WIN-003H is complete under D-029 in [PR #121](https://github.com/awesomejt/markdown/pull/121).
   All three Grok nits are fixed at `29edcd7`, with green CI 47180514996.
   Review 1 at `7f791af` has 0 blockers and 0 concerns. Core anchors carry bounded
   row fractions and rendered-text fingerprints; restoration v3 reads v1/v2.
   Native Debug/Release/installed, exact 300/590-DIP and two-process relaunch
   regressions, full-profile guards and common checks pass again after the nits.
-  No live pass or working task remains. WIN-003 is next on Windows, with D-016
-  and manual/memory/display/clean-machine gaps open. Use a fresh context to
-  reconcile and split that remaining release-evidence scope; no switch is needed.
+  No live pass or working task remained at closeout.
 
 - WIN-003G and WIN-003I ([PR #119](https://github.com/awesomejt/markdown/pull/119))
   are complete by owner approval (2026-12-02 for code `2c5debf`; re-approval

@@ -1,5 +1,36 @@
 # Agent Session and Platform Handoff
 
+## WIN-003 release-evidence split
+
+Updated: 2026-12-03 (America/Denver). PR #121 was confirmed merged
+(`f2e9bc4`), and `develop` was clean and current. No stale pass or orphaned
+working task existed. WIN-003 was eligible, and its description requires a
+split before any implementation. Following the Linux split (PR #110, D-033),
+this unreviewed housekeeping branch `patch/win-003-release-evidence-split`
+adds [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md). It
+holds the gap register, the scope of each phase and the owner checklist. It
+also creates WIN-003J to WIN-003O through `tools/project_state.py`, with
+edges `J/K/L/M/N → O → WIN-003`, and updates TODO.md. It changes no behavior
+and waives no target.
+
+Host limits found: the shell is not elevated, so it has no standby-list
+purge. Windows Sandbox is absent, and turning it on needs elevation. Three
+2560 × 1440 displays are attached, and their scale factors are the owner's
+to set.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+the authoritative state. Confirm that the split PR merged and that `develop`
+is clean. On Windows, execute **WIN-003J** (application-cold launch, using
+the unprivileged eviction proof in
+[the scope](docs/Windows-Release-Evidence.md#win-003j--cold-launch-scope)),
+then WIN-003K, L and M. WIN-003N needs the owner. Keep SDK 10.0.403 on PATH
+and keep the full-profile Debug GC guards. Follow the normal workflow:
+atomic commits, a PR, all-channel Grok review, the three-review cap, a
+closeout commit with CI, a merge commit, branch deletion and a clean
+`develop`. Do not waive D-016, and do not merge `main`.
+
 ## WIN-003H closeout (PR #121)
 
 Updated: 2026-12-03 (America/Denver). PRs #119 and #120 are confirmed merged;
