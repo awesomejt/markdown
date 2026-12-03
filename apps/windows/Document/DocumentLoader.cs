@@ -186,25 +186,34 @@ internal static class FileWorkDispatcher
     {
         while (true)
         {
-            QueuedJob job;
-            lock (s_lock)
-            {
-                while (s_queue.First is null)
-                {
-                    Monitor.Wait(s_lock);
-                }
-                job = s_queue.First.Value;
-                s_queue.RemoveFirst();
-            }
+            RunNextJob();
+        }
+    }
 
-            try
+    // Each job runs in its own frame, so the finished job (and the loader and window its
+    // closure captures) is not kept reachable while the thread waits for the next one;
+    // unoptimized code reports a loop local as live across that wait (WIN-003L).
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void RunNextJob()
+    {
+        QueuedJob job;
+        lock (s_lock)
+        {
+            while (s_queue.First is null)
             {
-                job.Work();
+                Monitor.Wait(s_lock);
             }
-            catch (Exception ex)
-            {
-                CoreRuntime.ReportCallbackException(ex);
-            }
+            job = s_queue.First.Value;
+            s_queue.RemoveFirst();
+        }
+
+        try
+        {
+            job.Work();
+        }
+        catch (Exception ex)
+        {
+            CoreRuntime.ReportCallbackException(ex);
         }
     }
 }

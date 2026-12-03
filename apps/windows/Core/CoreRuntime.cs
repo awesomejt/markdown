@@ -428,16 +428,26 @@ public static unsafe class CoreRuntime
     private static void WorkerLoop()
     {
         s_onWorker = true;
-        foreach (var work in s_queue.GetConsumingEnumerable())
+        while (true)
         {
-            try
-            {
-                work();
-            }
-            catch (Exception ex)
-            {
-                ReportCallbackException(ex);
-            }
+            RunNextWork();
+        }
+    }
+
+    // Takes and runs one item in its own frame, so nothing keeps the finished item (and the
+    // loader or window its closure captures) reachable while the worker waits for the next.
+    // The consuming enumerator held its current item across the wait (WIN-003L).
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void RunNextWork()
+    {
+        var work = s_queue.Take();
+        try
+        {
+            work();
+        }
+        catch (Exception ex)
+        {
+            ReportCallbackException(ex);
         }
     }
 
