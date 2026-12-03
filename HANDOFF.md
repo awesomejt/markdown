@@ -1,5 +1,42 @@
 # Agent Session and Platform Handoff
 
+## WIN-003J closeout (PR #123)
+
+Updated: 2026-12-03 (America/Denver). PR #122 was confirmed merged and
+`develop` was clean at `8f8de47`. WIN-003J is implemented on
+`feat/win-003j-application-cold-launch` in
+[PR #123](https://github.com/awesomejt/markdown/pull/123). It is complete under
+D-029: [Grok review 1](https://github.com/awesomejt/markdown/pull/123#pullrequestreview-6177794483)
+at `20ce04d` reported 0 blockers, 1 concern and 0 nits. The concern was that
+cold runs were gated only on non-zero faults. It is fixed at `6d890b1`, where
+a cold run must fault more than ten times the warm maximum, and at least
+100. No finding is deferred. CI on `6d890b1` is green.
+
+Results and the eviction proof are in
+[Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md#win-003j-results).
+Application-cold `external-launch` cold medians are 502.55 ms for prose
+1 MiB and 479.48 ms for long lines, both within 700 ms. Prose 5 MiB misses
+at 688.06 / 698.82 / 729.59 ms. `window-launch` misses prose 5 MiB at about
+984 ms. Every cold run read 40–44 MiB from storage. `meets_target` stays null,
+and no target is waived. Raw rows are in the ignored `build/windows/win003j/`.
+
+Host notes: the full native check needs `.build/feasibility-venv` Python
+(the system Python has no `yaml`) and SDK 10.0.403 from `.build/dotnet`
+first on PATH. Run `tools/check.py common` from PowerShell, where `npm` is
+on PATH; Git Bash does not have it.
+
+### Next-task prompt
+
+Use a fresh context. Read the required repository documents, Git status and
+the authoritative state. Confirm that PR #123 merged and that `develop` is
+clean. On Windows, execute **WIN-003K** (restored-session relaunch, per
+[the scope](docs/Windows-Release-Evidence.md#win-003k--restored-session-relaunch-scope)),
+then WIN-003L and M. WIN-003N needs the owner. Keep SDK 10.0.403 on PATH and
+the full-profile Debug GC guards. Follow the normal workflow: atomic commits,
+a PR, all-channel Grok review, the three-review cap, a closeout commit with
+CI, a merge commit, branch deletion and a clean `develop`. Do not waive
+D-016, and do not merge `main`.
+
 ## WIN-003 release-evidence split
 
 Updated: 2026-12-03 (America/Denver). PR #121 was confirmed merged

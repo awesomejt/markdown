@@ -10,21 +10,22 @@ read.
 
 - WIN-003 remaining release evidence is split (2026-12-03, `patch/` PR) in
   [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md), into
-  WIN-003J (application-cold launch), K (restored-session relaunch), L
-  (whole-window memory), M (scroll-pacing proxy) and N (owner checklist:
-  Narrator, mixed DPI, clean machine/SmartScreen, optional elevated cold
-  series). All five lead to WIN-003O (residual disposition), then WIN-003. The
+  WIN-003J to N, then WIN-003O (residual disposition), then WIN-003. The
   agent shell is not elevated and Windows Sandbox is absent, so a system-wide
-  cold series and a clean-machine install need the owner. Next on Windows:
-  WIN-003J, then K, L and M. No D-016 target is waived; no platform switch is
-  needed.
-- WIN-003H is complete under D-029 in [PR #121](https://github.com/awesomejt/markdown/pull/121).
-  All three Grok nits are fixed at `29edcd7`, with green CI 47180514996.
-  Review 1 at `7f791af` has 0 blockers and 0 concerns. Core anchors carry bounded
-  row fractions and rendered-text fingerprints; restoration v3 reads v1/v2.
-  Native Debug/Release/installed, exact 300/590-DIP and two-process relaunch
-  regressions, full-profile guards and common checks pass again after the nits.
-  No live pass or working task remained at closeout.
+  cold series and a clean-machine install need the owner (WIN-003N). Next on
+  Windows: WIN-003K, then L and M. No D-016 target is waived; no platform
+  switch is needed.
+- WIN-003J is complete under D-029 in [PR #123](https://github.com/awesomejt/markdown/pull/123)
+  (Grok review 1 at `20ce04d`: 0 blockers, 1 concern, 0 nits; the concern is
+  fixed at `6d890b1`). `measure.py window-launch|external-launch --cache cold`
+  evicts the build directory and fixture without elevation: a write-access
+  open purges the image section, and a non-cached open purges the data
+  section. Either open alone leaves the launch warm. The probes report
+  `launch_io` hard faults. Application-cold `external-launch` stays within
+  700 ms at 1 MiB (max 504.47 ms) but misses prose 5 MiB (max 729.59 ms). Cold
+  adds about 160–190 ms. Read bytes include cache hits and do not tell cold
+  from warm. Run checks on this host with `.build/feasibility-venv` Python,
+  and run `tools/check.py common` from PowerShell, where `npm` is on PATH.
 
 - WIN-003G and WIN-003I ([PR #119](https://github.com/awesomejt/markdown/pull/119))
   are complete by owner approval (2026-12-02 for code `2c5debf`; re-approval
