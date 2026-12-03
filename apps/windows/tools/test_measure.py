@@ -356,5 +356,100 @@ class ColdLaunchTests(unittest.TestCase):
         self.assertEqual(files[-1], doc)
 
 
+def restore_marks() -> dict[str, int]:
+    """Restored session: the load starts in OnLaunched, after window activation."""
+    marks = {name: 100 + i for i, name in enumerate(STARTUP_MARKS)}  # window_activated = 108
+    marks.update({name: 109 + i for i, name in enumerate(LOAD_MARKS)})  # install_finished = 117
+    marks.update(on_launched_returned=110, root_size_changed=111, root_loaded=112, first_rendering=113)
+    return marks
+
+
+class RestoreLaunchTests(unittest.TestCase):
+    """WIN-003K restored-session relaunch: seeded state, verified top row and paired reporting."""
+
+    def setUp(self):
+        self.doc = Path("fixture.md").resolve()
+        self.state = json.dumps({"version": 3, "windows": [{"file_path": str(self.doc), "top_anchor": "AAE="}]})
+        self.seed = {"mode": "restore-seed", "position": "deep", "fragments": 1000, "top_index": 900,
+                     "seed_viewport": dict(ViewportTests.viewport(900), visible_first_index=900)}
+
+    def test_restored_load_follows_window_activation(self):
+        row = trace_row(restore_marks())
+        self.assertEqual(trace_offsets(row, 90, "restore-launch-trace")["read_started"], 20)
+        for name, value in (("open_requested", 107), ("read_started", 108)):
+            marks = restore_marks()
+            marks[name] = value
+            with self.assertRaisesRegex(ValueError, "causal order"):
+                trace_offsets(trace_row(marks), 90, "restore-launch-trace")
+
+    def test_restored_top_fragment_must_be_the_first_visible_row(self):
+        row = {"fragments": 1000, "launch_viewport": dict(ViewportTests.viewport(900), visible_first_index=900),
+               "launch_io": {"hard_faults": 0, "read_bytes": 0, "read_operations": 0}}
+        validate_window_row(row, "restore-launch", 900)
+        row["launch_viewport"]["visible_first_index"] = 899
+        with self.assertRaisesRegex(ValueError, "top row"):
+            validate_window_row(row, "restore-launch", 900)
+        # Visible but not at the top is enough for a fresh launch only.
+        row["launch_viewport"] = ViewportTests.viewport(0)
+        with self.assertRaisesRegex(ValueError, "fragment 900"):
+            validate_window_row(row, "restore-launch", 900)
+
+    def test_seed_must_verify_and_save_one_window_for_the_document(self):
+        self.assertEqual(measure.validate_seed(self.seed, self.state, self.doc, "deep"), self.state)
+        bad_rows = [dict(self.seed, top_index=100), dict(self.seed, position="start"),
+                    dict(self.seed, top_index=1000),
+                    dict(self.seed, seed_viewport=dict(self.seed["seed_viewport"], visible_first_index=899))]
+        for row in bad_rows:
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                measure.validate_seed(row, self.state, self.doc, "deep")
+        other = json.dumps({"windows": [{"file_path": str(Path("other.md").resolve()), "top_anchor": "AAE="}]})
+        for saved in (None, other, json.dumps({"windows": [{"file_path": str(self.doc), "top_anchor": ""}]}),
+                      json.dumps({"windows": []})):
+            with self.subTest(saved=saved), self.assertRaises(ValueError):
+                measure.validate_seed(self.seed, saved, self.doc, "deep")
+
+    def run_restore(self, argv):
+        calls = []
+
+        def sample(binary, mode, arg, *, extra=(), restoration=None):
+            calls.append((mode, str(arg), extra, restoration))
+            if mode == "restore-seed":
+                return dict(self.seed, position=extra[0], restoration=self.state)
+            return {"launch_to_frame_ms": 300 + len(calls), "peak_rss_mib": 160, "realized_rows": 12,
+                    "proxy": "frame proxy"}
+
+        output = io.StringIO()
+        with patch("sys.argv", ["measure.py", *argv]), patch.object(measure, "app_binary"),                 patch.object(measure, "profile_path", return_value=self.doc),                 patch.object(measure, "run_measure", side_effect=sample), redirect_stdout(output):
+            measure.main()
+        decoder, text, rows = json.JSONDecoder(), output.getvalue(), []
+        while text.strip():
+            row, end = decoder.raw_decode(text.lstrip())
+            rows.append(row)
+            text = text.lstrip()[end:]
+        return calls, rows
+
+    def test_seeded_relaunch_runs_beside_external_launch_without_a_document_argument(self):
+        calls, rows = self.run_restore(["restore-launch", "--profile", "prose-1mib", "--runs", "2",
+                                        "--position", "deep"])
+        self.assertEqual(calls[0], ("restore-seed", str(self.doc), ("deep",), None))
+        self.assertEqual(calls[1:4], [("restore-launch", "900", (), self.state)] * 3)
+        self.assertEqual(calls[4:], [("external-launch", str(self.doc), (), None)] * 3)
+        (row,) = rows
+        self.assertEqual(row["restored_top_index"], 900)
+        self.assertEqual(row["samples_ms"], [303, 304])
+        self.assertEqual(row["external_samples_ms"], [306, 307])
+        self.assertEqual(row["warm_launch_target_ms"], 400)
+        self.assertTrue(row["frame_proxy_within_warm_target"])
+        self.assertIsNone(row["meets_target"])
+
+    def test_both_positions_are_measured_by_default(self):
+        _, rows = self.run_restore(["restore-launch", "--profile", "prose-1mib", "--runs", "1"])
+        self.assertEqual([row["position"] for row in rows], ["start", "deep"])
+
+    def test_position_applies_only_to_restore_modes(self):
+        with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
+            self.run_restore(["external-launch", "--position", "deep"])
+
+
 if __name__ == "__main__":
     unittest.main()

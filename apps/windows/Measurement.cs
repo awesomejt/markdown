@@ -118,12 +118,23 @@ public static partial class Measurement
                 await Task.Delay(25);
             }
             Console.Error.WriteLine("window-measure: frame");
-            var (launchViewport, presented) = await WaitForCorrectViewportAsync(window.Reader, 0, "launch viewport", TimeSpan.FromSeconds(5));
+            // A restored session must present its saved top fragment as the first visible row (WIN-003K).
+            var launchTarget = Program.RestoreMeasureTop ?? 0;
+            var (launchViewport, presented) = await WaitForCorrectViewportAsync(
+                window.Reader, launchTarget, "launch viewport", TimeSpan.FromSeconds(5),
+                requireTop: Program.RestoreMeasureTop is not null);
             // Storage reads up to the presented launch viewport (WIN-003J), before any jump.
             var launchIo = ProcessIoEvidence.Report();
             Console.Error.WriteLine("window-measure: presented");
             var jumps = new JsonArray();
             var jumpTimes = new JsonArray();
+            if (mode == "restore-seed")
+            {
+                await SeedRestorationAsync(window, Program.RestoreSeedPosition!, close);
+                completed.Set();
+                Program.TerminateNow(0);
+                return;
+            }
             if (mode == "jump-frame")
             {
                 var plan = window.Reader.CurrentPlan!;
@@ -192,6 +203,40 @@ public static partial class Measurement
         }
     }
 
+    /// <summary>
+    /// Scrolls a saved-position target to the top, saves the session as the app does on exit,
+    /// and reports the fragment restore-launch must present first (WIN-003K).
+    /// </summary>
+    private static async Task SeedRestorationAsync(ReaderWindow window, string position, Action close)
+    {
+        var count = window.Reader.CurrentPlan!.Fragments.Count;
+        var target = position == "deep" ? count * 9 / 10 : Math.Min(count - 1, Math.Max(1, count / 100));
+        window.Reader.ScrollToFragment(target);
+        var (evidence, _) = await WaitForCorrectViewportAsync(window.Reader, target, $"seed {position}",
+            TimeSpan.FromSeconds(5), requireTop: true);
+        var document = window.Loader.Document!;
+        var saved = window.Reader.SavePosition(document)
+            ?? throw new InvalidOperationException("seed: no reading position to save");
+        var state = WindowRestorationState.Create(window.Loader.Capability!.FullPath, saved,
+            window.Preferences.TextScaleValue, window.Reader.IsOutlineVisible);
+        close();
+        if (!Program.WaitZeroLiveHandles(2000)) throw new InvalidOperationException("Measurement leaked core handles");
+        // Closing saved the same session; write the verified one explicitly and read it back.
+        RestorationStore.Save([state]);
+        var stored = RestorationStore.Load();
+        if (stored.Count != 1 || stored[0].ToSavedPosition() is null)
+            throw new InvalidOperationException("seed: restoration state did not round-trip");
+        Console.WriteLine(new JsonObject
+        {
+            ["mode"] = "restore-seed",
+            ["position"] = position,
+            ["fragments"] = count,
+            ["top_index"] = target,
+            ["seed_viewport"] = ViewportReport("seed", evidence, evidence, offscreenBefore: null, elapsedMs: null),
+        }.ToJsonString());
+        Console.Out.Flush();
+    }
+
     private static async Task PresentedFrameAsync()
     {
         // Two rendering turns ensure layout has been submitted before the compositor flush.
@@ -221,7 +266,7 @@ public static partial class Measurement
     /// any later frames are not charged to the measured interval.
     /// </summary>
     private static async Task<(MeasurementViewportEvidence Evidence, long PresentedQpc)> WaitForCorrectViewportAsync(
-        ReaderControl reader, int target, string label, TimeSpan timeout)
+        ReaderControl reader, int target, string label, TimeSpan timeout, bool requireTop = false)
     {
         var wait = Stopwatch.StartNew();
         MeasurementViewportEvidence last = default;
@@ -230,7 +275,7 @@ public static partial class Measurement
             await PresentedFrameAsync();
             var presented = Qpc();
             last = reader.MeasurementViewportEvidence(target);
-            if (last.IsCorrectlyVisible) return (last, presented);
+            if (last.IsCorrectlyVisible && (!requireTop || last.VisibleFirstIndex == target)) return (last, presented);
         }
         throw new TimeoutException($"{label}: timed out waiting for target {target} (bound={last.RowBound}, textMatches={last.TextMatches}, visible={last.IntersectsViewport}, viewport={last.VisibleFirstIndex}..{last.VisibleLastIndex})");
     }

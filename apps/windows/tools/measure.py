@@ -44,6 +44,8 @@ TRACE_ORDERS = {
         ("core_validated",) + LOAD_MARKS,
         ("window_activated", "install_started"),
     ),
+    # A restored session opens from OnLaunched, after the first window is activated (WIN-003K).
+    "restore-launch-trace": (STARTUP_MARKS, ("window_activated",) + LOAD_MARKS),
 }
 # Observed once between window activation and the presented frame, in any order
 # relative to the load chain.
@@ -104,7 +106,7 @@ def ui_cpu_ms(row: dict) -> dict[str, float]:
     return out
 
 
-def validate_window_row(row: dict, mode: str) -> None:
+def validate_window_row(row: dict, mode: str, launch_target: int = 0) -> None:
     """Require observed viewport/target evidence before aggregating frame proxies."""
     count = row.get("fragments")
     if type(count) is not int or count < 1:
@@ -124,7 +126,10 @@ def validate_window_row(row: dict, mode: str) -> None:
                 evidence.get("text_matches") is not True):
             raise ValueError(f"window probe did not verify visible text for fragment {expected}")
 
-    viewport(row.get("launch_viewport", {}), 0)
+    launch = row.get("launch_viewport", {})
+    viewport(launch, launch_target)
+    if mode in RESTORE_MODES and launch.get("visible_first_index") != launch_target:
+        raise ValueError(f"restored session did not present fragment {launch_target} as its top row")
     launch_io = row.get("launch_io", {})
     if any(type(launch_io.get(name)) is not int or launch_io[name] < 0
            for name in ("hard_faults", "read_bytes", "read_operations")):
@@ -144,6 +149,9 @@ def validate_window_row(row: dict, mode: str) -> None:
 
 
 WINDOW_MODES = ("window-launch", "window-launch-trace", "external-launch", "external-launch-trace", "jump-frame")
+# Relaunch with no document argument from a seeded restoration state (WIN-003K).
+RESTORE_MODES = ("restore-launch", "restore-launch-trace")
+RESTORE_POSITIONS = ("start", "deep")
 
 
 def app_binary(configuration: str) -> Path:
@@ -160,29 +168,62 @@ def profile_path(name: str) -> Path:
     return path
 
 
-def run_measure(binary: Path, mode: str, doc_path: Path) -> dict:
-    cmd = [str(binary), "--measure", mode, str(doc_path)]
+def run_measure(binary: Path, mode: str, doc_path: Path | str, *, extra: tuple[str, ...] = (),
+                restoration: str | None = None) -> dict:
+    """One app process with isolated preferences, recents and restoration state.
+
+    `restoration` seeds the restoration file before launch; a `restore-seed` row returns
+    the file it saved as `restoration`.
+    """
+    cmd = [str(binary), "--measure", mode, str(doc_path), *extra]
     with tempfile.TemporaryDirectory(prefix="markdown-window-measure-") as directory:
         env = dict(os.environ)
         for key in ("PREFERENCES", "RESTORATION", "RECENTS"):
             env[f"MARKDOWN_{key}_PATH"] = str(Path(directory) / f"{key.lower()}.json")
         env["MARKDOWN_INSTANCE_KEY"] = f"measure-{uuid.uuid4().hex}"
+        restoration_path = Path(env["MARKDOWN_RESTORATION_PATH"])
+        if restoration is not None:
+            restoration_path.write_text(restoration, encoding="utf-8")
         before = ctypes.c_longlong()
         ctypes.windll.kernel32.QueryPerformanceCounter(ctypes.byref(before))
         result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=120, env=env)
+        saved = restoration_path.read_text(encoding="utf-8") if mode == "restore-seed" else None
     lines = [line for line in result.stdout.splitlines() if line.strip()]
     if not lines:
         raise SystemExit(f"No output from: {' '.join(cmd)}")
     text = "\n".join(lines)
     row = json.loads(text)
+    if mode == "restore-seed":
+        row["restoration"] = validate_seed(row, saved, Path(doc_path), extra[0])
+        return row
     if mode in WINDOW_MODES:
         validate_window_row(row, mode)
+    if mode in RESTORE_MODES:
+        validate_window_row(row, mode, int(doc_path))
     if "presented_qpc" in row:
         row["launch_to_frame_ms"] = (row["presented_qpc"] - before.value) * 1000 / row["qpc_frequency"]
     if mode in TRACE_ORDERS:
         row["stages_ms"] = trace_offsets(row, before.value, mode)
         row["ui_cpu_ms"] = ui_cpu_ms(row)
     return row
+
+
+def validate_seed(row: dict, saved: str | None, doc: Path, position: str) -> str:
+    """The seed must report its top fragment and leave one saved window for that document."""
+    top, count = row.get("top_index"), row.get("fragments")
+    if (row.get("position") != position or type(count) is not int or type(top) is not int or
+            not 0 <= top < count or (position == "deep" and top < count // 2)):
+        raise ValueError(f"restore seed reported no valid {position} top fragment")
+    seed = row.get("seed_viewport", {})
+    if seed.get("target_index") != top or seed.get("visible_first_index") != top or seed.get("correct") is not True:
+        raise ValueError("restore seed did not verify its top fragment before saving")
+    if saved is None:
+        raise ValueError("restore seed saved no restoration state")
+    windows = json.loads(saved).get("windows", [])
+    if (len(windows) != 1 or not windows[0].get("top_anchor") or
+            os.path.normcase(windows[0].get("file_path", "")) != os.path.normcase(str(doc.resolve()))):
+        raise ValueError("restore seed did not save one window for the document with a reading position")
+    return saved
 
 
 GENERIC_READ, FILE_WRITE_DATA = 0x80000000, 0x2
@@ -300,6 +341,41 @@ def cold_launch(binary: Path, mode: str, profile: str, doc: Path, runs: int) -> 
     }
 
 
+def restore_launch(binary: Path, mode: str, profile: str, doc: Path, position: str, runs: int) -> dict:
+    """Warm relaunch of a restored session beside external-launch of the same build (WIN-003K)."""
+    seed = run_measure(binary, "restore-seed", doc, extra=(position,))
+    top, state = seed["top_index"], seed["restoration"]
+    _ = run_measure(binary, mode, str(top), restoration=state)
+    rows = [run_measure(binary, mode, str(top), restoration=state) for _ in range(runs)]
+    _ = run_measure(binary, "external-launch", doc)
+    external = [run_measure(binary, "external-launch", doc) for _ in range(runs)]
+    samples = [r["launch_to_frame_ms"] for r in rows]
+    out = {
+        "profile": profile, "mode": mode, "position": position, "runs": runs,
+        "fragments": seed["fragments"], "restored_top_index": top,
+        "launch_to_frame_ms": spread(samples),
+        "samples_ms": [round(value, 2) for value in samples],
+        "peak_rss_mib": spread([r["peak_rss_mib"] for r in rows]),
+        "realized_rows": [r["realized_rows"] for r in rows], "proxy": rows[0]["proxy"],
+        "cache": "one warm-up; warm filesystem caches; no cold-cache claim",
+        "restored_top_verified": True,
+        "external_launch_ms": spread([r["launch_to_frame_ms"] for r in external]),
+        "external_samples_ms": [round(r["launch_to_frame_ms"], 2) for r in external],
+        "warm_launch_target_ms": WARM_LAUNCH,
+        "frame_proxy_within_warm_target": max(samples) <= WARM_LAUNCH,
+        "external_within_warm_target": max(r["launch_to_frame_ms"] for r in external) <= WARM_LAUNCH,
+        "meets_target": None,
+        "target_note": "Restored top fragment verified as the first visible row plus frame/compositor proxy; "
+                       "physical presentation remains unverified, so meets_target stays null",
+    }
+    if mode in TRACE_ORDERS:
+        out["stages_ms"] = {name: spread([r["stages_ms"][name] for r in rows]) for name in TRACE_MARKS}
+        out["ui_cpu_ms"] = {name: spread([r["ui_cpu_ms"][name] for r in rows]) for name in rows[0]["ui_cpu_ms"]}
+        out["core_timings_ms"] = {name: spread([r["trace"]["durations_ms"][name] for r in rows])
+                                  for name in ("core_parse", "core_encode", "host_copy")}
+    return out
+
+
 def spread(values: list[float]) -> dict:
     return {
         "min": round(min(values), 2),
@@ -335,17 +411,38 @@ def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
                 raise RuntimeError(f"{profile}: {mode} published a success row") from error
         else:
             raise RuntimeError(f"{profile}: {mode} incorrectly succeeded")
-    print(f"{label} launch/trace/distant jumps and negative probes passed", flush=True)
+    check_restore_probes(binary, profile, doc)
+    print(f"{label} launch/trace/distant jumps, restored session and negative probes passed", flush=True)
+
+
+def check_restore_probes(binary: Path, profile: str, doc: Path) -> None:
+    """A deep restored session relaunches to its saved top row; the wrong top row is refused."""
+    seed = run_measure(binary, "restore-seed", doc, extra=("deep",))
+    top, state = seed["top_index"], seed["restoration"]
+    for mode in RESTORE_MODES:
+        run_measure(binary, mode, str(top), restoration=state)
+    try:
+        run_measure(binary, "restore-launch", "0", restoration=state)
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1 or "launch viewport: timed out" not in error.stderr:
+            raise RuntimeError(f"{profile}: wrong restored top failed for an unexpected reason: {error.stderr}") from error
+        if error.stdout.strip():
+            raise RuntimeError(f"{profile}: wrong restored top published a success row") from error
+    else:
+        raise RuntimeError(f"{profile}: restore-launch accepted fragment 0 for a deep session")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=["launch", "plan", "repeated", "interaction", "refresh", *WINDOW_MODES])
+    parser.add_argument("mode", choices=["launch", "plan", "repeated", "interaction", "refresh", *WINDOW_MODES,
+                                         *RESTORE_MODES])
     parser.add_argument("--configuration", choices=["Debug", "Release"], default="Release")
     parser.add_argument("--binary", type=Path, help="measure this Markdown.Windows.exe instead of the configuration's build")
     parser.add_argument("--profile", action="append", choices=PROFILES)
     parser.add_argument("--runs", type=int, default=5, help="launches per profile")
     parser.add_argument("--count", type=int, default=20, help="repeated loads or refreshes")
+    parser.add_argument("--position", action="append", choices=RESTORE_POSITIONS,
+                        help="restored reading position for restore-launch (default: both)")
     parser.add_argument("--cache", choices=["warm", "cold"], default="warm",
                         help="cold: evict the app's file set before each launch, beside a warm series (WIN-003J)")
     args = parser.parse_args()
@@ -353,13 +450,18 @@ def main():
         parser.error("--runs and --count must be positive")
     if args.cache == "cold" and args.mode not in ("window-launch", "external-launch"):
         parser.error("--cache cold applies to window-launch and external-launch")
+    if args.position and args.mode not in RESTORE_MODES:
+        parser.error("--position applies to restore-launch and restore-launch-trace")
 
     binary = args.binary or app_binary(args.configuration)
     profiles = args.profile or PROFILES
 
     for name in profiles:
         doc = profile_path(name)
-        if args.cache == "cold":
+        if args.mode in RESTORE_MODES:
+            for position in args.position or RESTORE_POSITIONS:
+                print(json.dumps(restore_launch(binary, args.mode, name, doc, position, args.runs), indent=2))
+        elif args.cache == "cold":
             print(json.dumps(cold_launch(binary, args.mode, name, doc, args.runs), indent=2))
         elif args.mode in WINDOW_MODES:
             _ = run_measure(binary, args.mode, doc)
