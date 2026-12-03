@@ -342,7 +342,10 @@ def verify(archive: Path, *, env: dict[str, str]) -> None:
         # Launch relocated checks from installed directory
         run_app([str(exe), "--document-tests"], cwd=app_dir, env=env, timeout=120)
         run_app([str(exe), "--render-tests"], cwd=app_dir, env=env, timeout=120)
-        run_app([str(exe), "--smoke"], cwd=app_dir, env=env, timeout=60)
+        # Repeated fresh processes guard the hosted external-edit position regression.
+        for attempt in range(3):
+            print(f"smoke repetition {attempt + 1}/3", flush=True)
+            run_app([str(exe), "--smoke"], cwd=app_dir, env=env, timeout=60)
         check_association(exe)
         check_window_probes(exe)
 

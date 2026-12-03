@@ -1419,6 +1419,57 @@ public sealed partial class ReaderApp : Application
 
             await CheckKeptPlace("Initial placement");
 
+            // A leading scroll can leave a row fractionally clipped on a different DPI.
+            // Force that geometry so saving the next fully visible row cannot pass by luck.
+            static ScrollViewer? FindSmokeScrollViewer(DependencyObject node)
+            {
+                if (RowItem.TryAs<ScrollViewer>(node) is { } viewer) return viewer;
+                for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node); i++)
+                {
+                    if (FindSmokeScrollViewer(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, i)) is { } found) return found;
+                }
+                return null;
+            }
+            var liveScroll = FindSmokeScrollViewer(first.Reader.DocumentList)
+                ?? throw new InvalidOperationException("Live document scroll viewer missing.");
+            var partialSettle = Stopwatch.StartNew();
+            var headingTop = double.NaN;
+            var partialScrollRequested = false;
+            while (true)
+            {
+                // Reacquire after every dispatcher turn: virtualized containers are recycled.
+                var headingRow = first.Reader.BoundRows.FirstOrDefault(row => row.ItemIndex == part80Frag);
+                try
+                {
+                    if (headingRow is not null && headingRow.ActualHeight > 0)
+                    {
+                        headingTop = headingRow.TransformToVisual(first.Reader.DocumentList).TransformPoint(default).Y;
+                        if (partialScrollRequested && headingTop < 0 && Math.Abs(headingTop) < headingTop + headingRow.ActualHeight) break;
+                        partialScrollRequested = true;
+                        liveScroll.ChangeView(null, liveScroll.VerticalOffset + headingTop + 8, null, disableAnimation: true);
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+                {
+                    // A recycled/detached visual is transient; reacquire on the next tick.
+                }
+                if (partialSettle.ElapsedMilliseconds >= 3000)
+                {
+                    throw new InvalidOperationException($"Partial heading regression not exercised: top={headingTop}");
+                }
+                await Task.Delay(25);
+            }
+            var partialSaved = first.Reader.SavePosition(first.Loader.Document)
+                ?? throw new InvalidOperationException("Partially visible heading position not saved.");
+            var partialResolved = first.Loader.Document.ResolveAnchor(partialSaved.Top)
+                ?? throw new InvalidOperationException("Partially visible heading anchor not resolved.");
+            var partialFragment = livePlan.PositionAtSourceOffset(partialResolved.SourceOffset, first.Loader.Document).FragmentIndex;
+            if (partialFragment != part80Frag)
+            {
+                throw new InvalidOperationException($"Partially visible heading skipped: saved={partialFragment}, expected={part80Frag}");
+            }
+            Console.WriteLine($"smoke: partially visible heading saved correctly (fragment={partialFragment}, top={headingTop:F2}).");
+
             var prevGen = first.Loader.Document.Generation;
             var editedLive = "# Live\n\nA new introduction.\n\n" + SmokeSections(200, 30) + SmokeSections(0, 120);
             File.WriteAllText(livePath, editedLive, new UTF8Encoding(false));

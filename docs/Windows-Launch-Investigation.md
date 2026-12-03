@@ -1,4 +1,4 @@
-# Windows release performance investigation (WIN-003A–D)
+# Windows release performance investigation (WIN-003A–F)
 
 ## Host and measurement boundary
 
@@ -486,7 +486,146 @@ Debug 64 KiB slice workaround is removed: the native checker probes all
 three full profiles in Debug, Release and the installed artifact.
 Release code generation is unchanged (it already had the option).
 
+## WIN-003F: external-edit top-line drift
+
+Investigated on 2026-12-02 (America/Denver) on the same Windows host and
+pinned toolchain. The hosted Release/installed failures on PRs #115 and #116
+reported `firstVis=224, target=222`. Ten baseline Release smokes passed
+locally, but temporary geometry tracing exposed an incorrect saved position:
+the restored heading 222 started at -0.2 DIPs with 52 DIPs of height, yet
+`FirstVisibleFragmentIndex` returned 223. The heading still intersected the
+viewport. The algorithm preferred every nonnegative row top over a clipped
+row, so it selected the first fully visible row instead of the first visible
+row. A later refresh/reload could save and restore that successor again.
+This explains how tiny layout/rounding differences can accumulate into the
+reported two-fragment drift; the exact hosted timing was not reproduced.
+
+The fix chooses the smallest top among nonzero-height rows intersecting the
+viewport, including negative tops. It preserves the actual visible fragment
+rather than a requested-scroll fallback. No delayed corrective scroll or
+assertion tolerance increase is used. Temporary tracing was removed.
+
+The native smoke now scrolls the Part 80 heading eight DIPs above the viewport
+and requires its saved core anchor to resolve to that exact heading fragment.
+With the original algorithm this deterministically fails (`saved=162,
+expected=161`); with the fix it passes. The same partially clipped placement
+then goes through external editing, deletion/reappearance, manual Reload and
+restoration with the existing top-line and `marked` selection assertions.
+The native checker runs three fresh smokes in each of Debug, Release and the
+installed artifact, including on hosted `windows-native` CI.
+
+Ten consecutive fixed Release smokes passed locally before the complete
+native validation. Raw reproduction/tracing and check logs are in ignored
+`build/windows/win003f/`. This change does not address the unwaived D-016,
+manual accessibility/display or clean-machine release evidence gaps.
+
+Locked restore/publish also reports NU1903 for the existing ILCompiler
+10.0.13 pin. The [Brotli decoder advisory](https://github.com/advisories/GHSA-p3jp-9v83-76w9)
+lists 10.0.14 as patched. Applicability and remediation are tracked separately
+as WIN-003G before WIN-003; this fix does not change the compiler/runtime or
+suppress the warning.
+
+### Owner-supplied Claude review follow-up
+
+The owner supplied [Claude's review](https://github.com/awesomejt/markdown/pull/118#issuecomment-7362354271)
+of `3ad555f` while Grok's weekly quota was exhausted (2026-12-02). It found
+no high/critical issue and made approval conditional on assessing two medium
+findings. It is a substitute review, not a Grok review or a claimed D-029
+approval.
+
+The final geometry reducer chooses the visible fragment start nearest the
+viewport top. It preserves the heading at -0.2 DIPs rather than its successor
+at +51.8, but chooses +10 over a 600-DIP row starting at -590. This minimizes
+snap within the existing fragment-start anchor contract without an arbitrary
+visibility cutoff. Candidates must intersect the viewport; equal distances
+prefer the earlier fragment. The reducer has no XAML dependency or allocation.
+Render unit tests cover reversed enumeration, original drift, sub-DIP and
+tall-row tails, equal distances, offscreen successors, sole candidates and
+invalid/empty geometry.
+
+Exact intra-row position is still not persisted: a sole tall row can only
+restore to its fragment start. `DocumentPosition.CharOffset` is a UTF-16 text
+offset, not a pixel slot. This broader restoration/reflow/persistence change
+is WIN-003H before WIN-003; the limitation is not waived.
+
+The smoke now catches `ArgumentException`/`InvalidOperationException` from
+transient detached/recycled visuals and retries within the existing timeout.
+Its setup waits until the clipped heading boundary is nearer than its
+successor, then verifies the saved anchor exactly outside that catch. The
+existing +/-1 later-layout assertion remains a coarse fragment-level check;
+it is not the exact regression assertion. No tolerance was widened.
+
+The other low findings are recorded in TODO.md. HANDOFF.md now names both
+Grok trigger receipts and the substitute review. Stable YAML anchor naming
+would change the state backend and is deferred from this UI fix. Historical
+passes and phases were semantically unchanged by serialization.
+
+The first amended native run exposed a separate early-layout race in the
+relaunch check: Release verified fragment 0 instead of 161. A temporary
+geometry trace reproduced it in the second prepare/verify pair. Immediately
+after navigation, target 161 was bound at +8326.67 DIPs in a 389.33-DIP
+viewport; cached row 0 was at -15000. No row intersected the viewport, so
+the fallback saved the minimum cached index (0). Bound did not mean laid out.
+The old geometry code could select the offscreen target; the old relaunch
+check waited only for loader publication and did not prove visible content.
+
+The existing one-second recent-navigation fallback now also applies when
+bound rows have no valid visible geometry, including navigation to fragment
+0. For bound targets, valid measured geometry still wins. Relaunch prepare and verify now wait
+up to three seconds for independent text/viewport evidence and the unchanged
+fragment assertion before saving/checking. They never reissue the scroll or
+trust the requested-index fallback as proof of visibility. Temporary tracing
+was removed; raw diagnostics remain under ignored `build/windows/win003f/`.
+
+The stronger visibility assertion then exposed a real restoration failure:
+target 161 remained unbound with only rows 0..4 visible. `InstallPlan` had
+updated the item layout while the reader was collapsed, then immediately
+requested a restoration scroll. It now makes the reader visible before
+assigning/measuring the items. Reapplying an unchanged text scale now returns
+without rebuilding every realized row, avoiding another layout invalidation
+after restoration. Fifteen consecutive Debug prepare/verify pairs passed
+after this change, each requiring independent visible-text/range evidence.
+The wait checks `MeasurementViewportEvidence.VisibleFirstIndex`, not the
+recent requested-index fallback.
+
+No asynchronous corrective scroll was added. Relaunch starts after root
+Loaded; normal restoration's completed-plan installation is dispatcher-queued
+after Loaded (WIN-003D). A precompleted explicit startup load has no restored
+session anchor. Independent inspection confirmed these current lifecycle
+contracts. Exact intra-row retention remains WIN-003H.
+
+The owner explicitly approved merging `f087b5f` under the Claude substitute
+review, including its required closeout commit and CI, on 2026-12-02
+(America/Denver). [Source CI](https://github.com/awesomejt/markdown/actions/runs/47027516901)
+passed with nine hosted clipping smokes and three independently verified
+relaunches. This is direct owner approval for PR #118, not a Grok review or
+a change to the standing D-029 policy. Remaining release gaps are unchanged.
+
 ## Validation
+
+Claude follow-up: `python apps/windows/tools/check.py` passed on the final
+layout fix. Debug/Release each passed 22 core, 23 document and 25 render
+tests, three fresh smokes, associations, independent relaunch visibility and
+full-profile positive/negative window probes. The installed artifact passed
+its suites, three smokes, associations, independent relaunch, full-profile
+probes, zero-handle core probe and uninstall. Fifteen additional Debug and
+fifteen Release prepare/verify pairs passed with actual visible-first proof.
+`python tools/check.py all` and common checks passed; shared Rust sources are
+unchanged. Raw final logs: `claude-native-layout-final.log`,
+`relaunch-layout-repeat.log`, `relaunch-layout-release-repeat.log` and
+`claude-all.log` under ignored `build/windows/win003f/`.
+
+WIN-003F: `python apps/windows/tools/check.py` passed on the final source:
+Debug and Release each passed 22 core, 23 document and 24 render tests,
+three fresh smokes, associations, relaunch and all full-profile positive and
+negative window probes. The installed artifact passed its document/render
+suites, three fresh smokes, associations, relaunch, full-profile probes,
+zero-handle core probe and safe uninstall. The deterministic clipping check
+ran in every smoke. Independent read-only review found no remaining defect
+after the smoke used a bounded geometry wait and the Native AOT cast helper.
+`python tools/check.py all` also passed common checks, formatting, Clippy,
+default/all-feature/model-v2 and release Rust tests, goldens, hostile/budget
+checks, dependency/advisory checks and MSVC C ABI/header smoke.
 
 WIN-003E: `python apps/windows/tools/check.py` passed with the fix. Debug
 and Release each passed 22 core, 23 document and 24 render tests, smoke,

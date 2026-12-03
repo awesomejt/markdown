@@ -1,5 +1,53 @@
 # Agent Session and Platform Handoff
 
+## WIN-003F closeout (PR #118)
+
+Updated: 2026-12-02 (America/Denver). WIN-003F is complete by direct owner
+approval. [PR #118](https://github.com/awesomejt/markdown/pull/118) delivers the
+reading-position and restoration fixes. The owner supplied
+[Claude's review](https://github.com/awesomejt/markdown/pull/118#issuecomment-7362354271)
+of `3ad555f` while Grok's quota was exhausted: no high/critical findings, two
+medium items to assess. Both are addressed in `f087b5f`. After final code CI
+passed, the owner explicitly answered **Approve merge and closeout**, approving
+that head under the Claude substitute review plus its required state closeout
+and CI. This is PR-specific owner approval; zero Grok reviews were received,
+and no D-029 Grok approval or standing workflow change is claimed.
+
+Follow-up changes choose the nearest visible fragment boundary (with viewport
+filtering and deterministic ties) to avoid large snaps from nearly clipped
+tall rows, add pure geometry unit coverage, and retry transient detached
+visual exceptions in the smoke. The exact saved-anchor assertion remains.
+Exact intra-row retention is WIN-003H before release acceptance; compiler
+advisory remediation remains WIN-003G. Chain: WIN-003F -> WIN-003G ->
+WIN-003H -> WIN-003. No release gap is waived.
+
+Original `3ad555f` local native/all checks and hosted CI run 46957383447
+passed, including nine hosted clipping smokes. Final follow-up native checks
+passed Debug/Release 22 core, 23 document and 25 render tests, nine smokes across
+builds/artifact, actual relaunch viewport proof and full-profile probes.
+Fifteen additional Debug and fifteen Release relaunch pairs passed. All/common
+checks passed. Review also uncovered and fixed hidden-reader layout during
+restoration and repeated same-scale row rebinding. Independent inspection
+reports no actionable defect.
+
+Final source [CI run 47027516901](https://github.com/awesomejt/markdown/actions/runs/47027516901)
+is green, including Windows core, native and complete. Hosted logs confirm
+nine clipping smokes, three independent relaunch checks and three render-suite
+passes at 25 tests. The usage interruption expired pass 195; it was recovered
+before validated pass 196. Closeout pass 197 records completed state with no
+live lease or orphaned working task. This state/docs closeout accompanies
+the authorized merge after its required CI; the PR records the merge identity.
+
+### Next-task prompt
+
+Use a fresh context. Read required repository documents, Git status and
+authoritative project-state inspection. Confirm PR #118 merged and `develop`
+is current and clean. On Windows, execute **WIN-003G**: assess/remediate the
+ILCompiler 10.0.13 Brotli advisory with official evidence and locked package
+compatibility, retaining the full-profile Debug preinitialization/GC regression
+guards. Then WIN-003H (exact intra-row retention), then WIN-003. Do not waive
+D-016 or merge main. Valid Windows work remains; no platform switch is needed.
+
 ## WIN-003E closeout (PR #117)
 
 Updated: 2026-12-02 (America/Denver). WIN-003E is closed under D-029.

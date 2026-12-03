@@ -8,6 +8,20 @@ read.
 
 ## Current posture
 
+- WIN-003F (PR #118) is complete by direct owner approval of `f087b5f`
+  under the supplied Claude review while Grok's quota was exhausted. This
+  is an explicit PR-specific approval, not a claimed D-029 Grok review.
+  Reading anchors choose the nearest visible fragment boundary; pure tests
+  cover clipped headings, tall tails, ties and invalid geometry. Detached
+  smoke visuals retry within the existing bound. Actual-viewport relaunch
+  checks exposed and fixed item layout while the reader was collapsed and
+  redundant same-scale row rebinding. Debug/Release pass 22 core, 23 document
+  and 25 render tests; nine local and nine hosted smokes, full-profile probes,
+  installed artifact and 15 extra Debug + 15 Release relaunch pairs pass.
+  Code CI run 47027516901 is green. Next Windows chain: WIN-003G (ILCompiler
+  Brotli advisory), WIN-003H (exact intra-row retention), WIN-003. No D-016 or
+  manual/memory/display/clean-machine release gap is waived. No platform
+  switch is needed.
 - WIN-003D (PR #116) is closed under D-029 (Grok review 1: 0/0/1; the nit
   was fixed at `60f8142`). Activation to root `Loaded`
   (~141 ms) is WinUI first-window bring-up: the UI thread uses ~22 ms CPU
@@ -26,9 +40,8 @@ read.
   still misses D-016 400 ms, and which probe is the warm-launch release
   evidence is for WIN-003 with the owner (not waived). Restored sessions
   are not prefetched. WIN-003C cut render-plan GC (5 MiB plan stage 214 →
-  141 ms). Next Windows chain: WIN-003F (hosted smoke external-edit top-line
-  drift, 224 vs 222, seen on PRs #115 and #116), WIN-003. Cold/manual/memory/display and clean-machine release
-  gaps remain unwaived.
+  141 ms). Cold/manual/memory/display and clean-machine release gaps remain
+  unwaived.
 - WIN-003E (PR #117) is closed under D-029 (Grok review 1: 0/0/2, nits fixed).
   The Debug Native AOT window stall was a GC self-deadlock: the reference-tracker
   GC callout ran `FindReferenceTargetsCallback`'s lazy cctor, which allocated
