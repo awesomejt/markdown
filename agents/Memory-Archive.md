@@ -10,6 +10,17 @@ Where a status line below conflicts with those files, they win.
 
 ## MEMORY.md phase status history
 
+- Superseded 2026-12-03 by WIN-003K (PR #124): WIN-003J is complete under D-029 in [PR #123](https://github.com/awesomejt/markdown/pull/123)
+  (Grok review 1 at `20ce04d`: 0 blockers, 1 concern, 0 nits; the concern is
+  fixed at `6d890b1`). `measure.py window-launch|external-launch --cache cold`
+  evicts the build directory and fixture without elevation: a write-access
+  open purges the image section, and a non-cached open purges the data
+  section. Either open alone leaves the launch warm. The probes report
+  `launch_io` hard faults. Application-cold `external-launch` stays within
+  700 ms at 1 MiB (max 504.47 ms) but misses prose 5 MiB (max 729.59 ms). Cold
+  adds about 160–190 ms. Read bytes include cache hits and do not tell cold
+  from warm. Run checks on this host with `.build/feasibility-venv` Python,
+  and run `tools/check.py common` from PowerShell, where `npm` is on PATH.
 - Superseded 2026-12-03 by WIN-003J (PR #123): WIN-003H is complete under D-029 in [PR #121](https://github.com/awesomejt/markdown/pull/121).
   All three Grok nits are fixed at `29edcd7`, with green CI 47180514996.
   Review 1 at `7f791af` has 0 blockers and 0 concerns. Core anchors carry bounded

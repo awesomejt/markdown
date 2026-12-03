@@ -608,6 +608,10 @@ CORE-006 no longer carry. The three host chains are independent.
   relaunches from saved restoration state without a document argument. Time
   it to the verified restored top fragment, at near-start and deep positions,
   against 400 ms. Restored sessions are not prefetched today.
+  [Results](docs/Windows-Release-Evidence.md#win-003k-results): both 1 MiB
+  profiles are within 400 ms at both positions (max 340.82 ms); prose 5 MiB
+  misses (medians 763.80 / 730.84 ms), as `external-launch` does, so no
+  prefetch change is opened. Fixed a long-line restore position bug.
 - **WIN-003L — Measure Windows whole-window retained memory.** Run at least
   20 open/reload/close and New Window/Close cycles in one process. Sample
   private bytes, working set, GC heap, handles, GDI/USER objects and core

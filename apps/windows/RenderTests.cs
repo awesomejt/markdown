@@ -40,6 +40,7 @@ internal static class RenderTests
                 ("native_clipboard_roundtrip", NativeClipboardRoundtrip),
                 ("visible_row_geometry_keeps_clipped_headings_and_ignores_subdip_tails", VisibleRowGeometry),
                 ("reading_position_mapping_and_anchors", ReadingPositionMappingAndAnchors),
+                ("split_text_node_positions_map_to_their_own_fragment", SplitTextNodePositionsMapToTheirOwnFragment),
                 ("intra_row_geometry_reflow_and_invalid_offsets", IntraRowGeometry),
                 ("restoration_v3_visual_metadata_and_old_state", RestorationVisualMetadata),
                 ("restoration_store_serialization_and_tamper_safety", RestorationStoreSerializationAndTamperSafety),
@@ -1245,6 +1246,58 @@ internal static class RenderTests
         Assert(resolved.HasValue && resolved.Value.Quality == AnchorQuality.Exact, "anchor resolved as exact");
         var pos2 = plan2.PositionAtSourceOffset(resolved.Value.SourceOffset, doc2);
         Assert(plan2.Fragments[pos2.FragmentIndex].Text.Contains("Section 2"), "position points to Section 2 heading");
+    }
+
+    /// <summary>
+    /// A long source line is one text node split across many fragments. A source offset
+    /// or anchor taken in a later piece must map back to that piece, not the node's
+    /// first fragment (WIN-003K: restored sessions in long lines jumped back to the line start).
+    /// </summary>
+    private static void SplitTextNodePositionsMapToTheirOwnFragment()
+    {
+        using var session = new CoreSession("render-split-pos");
+        var line = string.Concat(Enumerable.Repeat("x", 3000)) + string.Concat(Enumerable.Repeat("é", 1500));
+        var text = $"# Long\n\n{line}\n{line}\n";
+        var result = session.ParseBlocking(Encoding.UTF8.GetBytes(text), null, copyUnchanged: true);
+        using var doc = result.Document!;
+        var plan = RenderPlan.Build(doc, () => false);
+        Assert(plan.Fragments.Count > 10, "long lines should split into many fragments");
+        for (var f = 1; f < plan.Fragments.Count; f++)
+        {
+            foreach (var c in new[] { 0, Math.Min(7, plan.Fragments[f].Text.Length - 1) })
+            {
+                var offset = plan.SourceOffsetAt(new DocumentPosition(f, c), doc);
+                var back = plan.PositionAtSourceOffset(offset, doc);
+                Assert(back.FragmentIndex == f && back.CharOffset == c,
+                    $"offset of ({f},{c}) mapped back to ({back.FragmentIndex},{back.CharOffset})");
+                var resolved = doc.ResolveAnchor(doc.AnchorAt(offset));
+                Assert(resolved is { Quality: AnchorQuality.Exact } &&
+                       plan.PositionAtSourceOffset(resolved.Value.SourceOffset, doc).FragmentIndex == f,
+                    $"anchor at ({f},{c}) did not restore to fragment {f}");
+            }
+        }
+        var last = plan.Fragments.Count - 1;
+        var end = plan.SourceOffsetAt(new DocumentPosition(last, plan.Fragments[last].Text.Length), doc);
+        var endBack = plan.PositionAtSourceOffset(end, doc);
+        Assert(endBack.FragmentIndex == last, "the end of the last piece stays in the last fragment");
+
+        // Every byte inside each split text node, through the byte before its end, maps into
+        // a piece of that node, in non-decreasing order (PR #124 review).
+        foreach (var nodeId in plan.Fragments.SelectMany(f => f.Runs).Select(r => r.NodeId).Where(id => id >= 0).Distinct())
+        {
+            ref readonly var node = ref doc.Nodes[nodeId];
+            var previous = new DocumentPosition(0, 0);
+            for (var offset = (ulong)node.span_start; offset < node.span_end; offset++)
+            {
+                var position = plan.PositionAtSourceOffset(offset, doc);
+                Assert(plan.Fragments[position.FragmentIndex].Runs.Any(r => r.NodeId == nodeId),
+                    $"offset {offset} of node {nodeId} mapped outside its pieces");
+                Assert(position.FragmentIndex > previous.FragmentIndex ||
+                       (position.FragmentIndex == previous.FragmentIndex && position.CharOffset >= previous.CharOffset),
+                    $"offset {offset} of node {nodeId} mapped backwards");
+                previous = position;
+            }
+        }
     }
 
     private static void RestorationStoreSerializationAndTamperSafety()

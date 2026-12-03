@@ -31,6 +31,8 @@ internal static class Program
         _ = TerminateProcess(GetCurrentProcess(), (uint)exitCode);
 
     internal static string? WindowMeasureMode;
+    internal static string? RestoreSeedPosition;
+    internal static int? RestoreMeasureTop;
     internal static bool Smoke;
     internal static bool AssociationSmoke;
     internal static string? AssociationPipeName;
@@ -52,6 +54,23 @@ internal static class Program
             LaunchTrace.Enabled = args[1] is "window-launch-trace" or "external-launch-trace";
             LaunchTrace.Mark("main");
             args = [args[2]];
+        }
+        else if (args.Length == 4 && args[0] == "--measure" && args[1] == "restore-seed" && args[3] is "start" or "deep")
+        {
+            // Saves a restored session at a reading position for restore-launch (WIN-003K).
+            WindowMeasureMode = args[1];
+            RestoreSeedPosition = args[3];
+            args = [args[2]];
+        }
+        else if (args.Length == 3 && args[0] == "--measure" && args[1] is "restore-launch" or "restore-launch-trace" &&
+                 int.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out var restoredTop))
+        {
+            // Relaunch with no document argument: the session comes from MARKDOWN_RESTORATION_PATH (WIN-003K).
+            WindowMeasureMode = args[1];
+            RestoreMeasureTop = restoredTop;
+            LaunchTrace.Enabled = args[1] == "restore-launch-trace";
+            LaunchTrace.Mark("main");
+            args = [];
         }
         if (args.SequenceEqual(["--version"]))
         {
@@ -468,8 +487,10 @@ public sealed partial class ReaderApp : Application
         var window = NewWindow(startup?.Loader);
         LaunchTrace.Mark("window_activated");
         if (LaunchTrace.Enabled) TraceFirstFrame(window);
-        var externalMeasure = Program.WindowMeasureMode is "external-launch" or "external-launch-trace";
-        if (Program.WindowMeasureMode is { } mode && !externalMeasure)
+        // External and restored-session probes take the production startup paths below.
+        var productionMeasure = Program.WindowMeasureMode is "external-launch" or "external-launch-trace"
+            or "restore-launch" or "restore-launch-trace";
+        if (Program.WindowMeasureMode is { } mode && !productionMeasure)
         {
             // Fresh-document proxy: open only after the root is loaded (WIN-003A).
             ((FrameworkElement)window.Content).Loaded += async (_, _) =>
@@ -522,6 +543,7 @@ public sealed partial class ReaderApp : Application
                     if (docCap is not null || folderCap is not null)
                     {
                         var target = isFirst ? window : NewWindow();
+                        if (isFirst && docCap is not null) LaunchTrace.Mark("open_requested");
                         isFirst = false;
                         target.RestoreFromState(st, docCap, folderCap);
                     }
@@ -537,6 +559,7 @@ public sealed partial class ReaderApp : Application
         if (Program.WindowMeasureMode is { } externalMode)
         {
             // Production external-input path: the load started in Main overlaps window startup.
+            // A restored session starts its load in OnLaunched, after the first window exists.
             ((FrameworkElement)window.Content).Loaded += async (_, _) =>
             {
                 LaunchTrace.Mark("root_loaded");
