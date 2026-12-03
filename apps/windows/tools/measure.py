@@ -258,6 +258,11 @@ def launch_series(rows: list[dict]) -> dict:
     }
 
 
+def cold_fault_floor(warm: list[dict]) -> int:
+    """Hard faults a cold run must exceed: ten times the warm maximum, and at least 100."""
+    return max(10 * max(r["launch_io"]["hard_faults"] for r in warm), 100)
+
+
 def cold_launch(binary: Path, mode: str, profile: str, doc: Path, runs: int) -> dict:
     """Application-cold series (no warm-up) beside a warm series of the same build (WIN-003J)."""
     files = launch_file_set(binary, doc)
@@ -267,7 +272,11 @@ def cold_launch(binary: Path, mode: str, profile: str, doc: Path, runs: int) -> 
         cold.append(measured_launch(binary, mode, doc))
     _ = measured_launch(binary, mode, doc)
     warm = [measured_launch(binary, mode, doc) for _ in range(runs)]
-    unproven = [i for i, r in enumerate(cold) if r["launch_io"]["hard_faults"] < 1 or r["system_page_read_ios"] < 1]
+    # A cold run must fault far above the warm series of the same build, not merely above
+    # zero: a partly failed purge would still fault on a few files (PR #123 review).
+    floor = cold_fault_floor(warm)
+    unproven = [i for i, r in enumerate(cold)
+                if r["launch_io"]["hard_faults"] <= floor or r["system_page_read_ios"] < 1]
     if unproven:
         raise SystemExit(f"{profile}: eviction forced no storage reads in cold runs {unproven}; "
                          "do not report these as cold")
@@ -277,6 +286,7 @@ def cold_launch(binary: Path, mode: str, profile: str, doc: Path, runs: int) -> 
         "cache": "application-cold: build directory and fixture evicted before each run; no warm-up",
         "evicted_files": len(files),
         "evicted_bytes": sum(path.stat().st_size for path in files),
+        "cold_hard_fault_floor": floor,
         "cold": cold_series,
         "warm": launch_series(warm),
         "warm_cache": "one warm-up, then the same build and fixture with nothing evicted",

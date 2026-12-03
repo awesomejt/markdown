@@ -275,9 +275,10 @@ class ReportingTests(unittest.TestCase):
 class ColdLaunchTests(unittest.TestCase):
     """WIN-003J application-cold series: eviction before every run and proof that it read storage."""
 
-    def run_cold(self, cold_faults, argv=("external-launch", "--profile", "prose-1mib", "--runs", "2")):
+    def run_cold(self, cold_faults, argv=("external-launch", "--profile", "prose-1mib", "--runs", "2"),
+                 warm_faults=(0, 0, 0)):
         events = []
-        faults = iter(cold_faults + [0, 0, 0])
+        faults = iter(list(cold_faults) + list(warm_faults))
         page_reads = iter(range(0, 10_000, 100))
 
         def sample(binary, mode, doc):
@@ -311,12 +312,22 @@ class ColdLaunchTests(unittest.TestCase):
         self.assertEqual(row["cold_launch_target_ms"], 700)
         self.assertTrue(row["frame_proxy_within_cold_target"])
         self.assertIsNone(row["meets_target"])
+        self.assertEqual(row["cold_hard_fault_floor"], 100)
         self.assertIn("not a post-boot", row["limits"].lower())
 
     def test_a_cold_run_without_storage_reads_is_not_reported(self):
         with self.assertRaises(SystemExit) as raised:
             self.run_cold([1700, 0])
         self.assertIn("do not report these as cold", str(raised.exception))
+
+    def test_cold_runs_must_fault_far_above_the_warm_series(self):
+        # A partly failed purge still faults on a few files; that is not a cold launch.
+        for cold, warm in (([1700, 100], (0, 0, 0)), ([1700, 40], (0, 4, 2)), ([1700, 300], (0, 30, 1))):
+            with self.subTest(cold=cold, warm=warm), self.assertRaises(SystemExit) as raised:
+                self.run_cold(cold, warm_faults=warm)
+            self.assertIn("runs [1]", str(raised.exception))
+        _, row = self.run_cold([1700, 301], warm_faults=(0, 30, 1))
+        self.assertEqual(row["cold_hard_fault_floor"], 300)
 
     def test_cold_cache_applies_only_to_launch_modes(self):
         with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), \

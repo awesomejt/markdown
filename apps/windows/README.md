@@ -403,8 +403,9 @@ each unmapped image section, and a non-cached open purges the data section.
 No warm-up precedes the cold series. A warm series of the same build follows
 it. Every launch row reports `launch_io`, the process's hard page faults and
 read counters at the presented launch viewport. The tool also reports the
-system's storage page reads for each run, and it refuses a cold run that
-read nothing from storage. The read-byte counter includes cache hits, so the
+system's storage page reads for each run. It refuses a cold run whose hard
+faults do not exceed ten times the warm series' maximum (at least 100), so a
+partly failed purge is not reported as cold. The read-byte counter includes cache hits, so the
 faults and page reads are what tell cold and warm apart. Shared system DLLs
 stay resident, so this is not a post-boot result, and `meets_target` stays
 null. Results are in

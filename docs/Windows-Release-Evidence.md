@@ -152,7 +152,10 @@ the build, agreed within about 25 ms per median. Its prose 5 MiB
 **The treatment took effect.** Every cold run had 1,685–1,718 process hard
 faults at the presented viewport, and the system read 10,243–11,370 pages
 (about 40–44 MiB) in 1,921–1,982 paging reads. Every warm run had at most 4
-hard faults and 16 system page reads. Process read bytes were identical
+hard faults and 16 system page reads. After review, the tool refuses any cold
+run whose hard faults do not exceed ten times the warm maximum, and at least
+100. A rerun of `external-launch` prose 1 MiB under that rule had a floor of
+140; its cold runs had 1,552–1,695 faults, with a median of 492.74 ms. Process read bytes were identical
 cold and warm (2,392,954 for the 1 MiB profiles, 6,587,258 for prose 5 MiB),
 because the counter includes reads served from the cache. They are recorded,
 but they do not tell cold from warm.
