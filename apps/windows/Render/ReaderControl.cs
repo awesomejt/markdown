@@ -33,6 +33,7 @@ public sealed partial class ReaderControl : UserControl
     };
     private readonly HashSet<RowItem> _boundRows = [];
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer? _autoScrollTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer? _positionRestoreTimer;
 
     public ImageSourceCache ImageCache { get; } = new();
 
@@ -42,10 +43,23 @@ public sealed partial class ReaderControl : UserControl
     private int _pendingFocusIndex = -1;
     private int _lastScrolledFragmentIndex = 0;
     private long _lastScrolledTimestamp;
+    private long _positionRestoreOperation;
+    private PendingRowRestore? _pendingRowRestore;
 
     private DocumentPosition? _dragAnchor;
     private bool _isDragging;
     private Point _lastPointerPosition;
+
+    private sealed class PendingRowRestore(long operation, int fragmentIndex, RowViewportPosition position)
+    {
+        public long Operation { get; } = operation;
+        public int FragmentIndex { get; } = fragmentIndex;
+        public RowViewportPosition Position { get; } = position;
+        public long Started { get; } = Stopwatch.GetTimestamp();
+        public double PreviousTop { get; set; } = double.NaN;
+        public double PreviousHeight { get; set; } = double.NaN;
+        public double PreviousExtent { get; set; } = double.NaN;
+    }
 
     public Func<Uri, bool>? ExternalUriLauncher { get; set; }
     public event Action<string, string?>? RelativeLinkActivated;
@@ -106,6 +120,7 @@ public sealed partial class ReaderControl : UserControl
         _documentList.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnDocumentListPointerMoved), handledEventsToo: true);
         _documentList.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(OnDocumentListPointerReleased), handledEventsToo: true);
         _documentList.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(OnDocumentListPointerCaptureLost), handledEventsToo: true);
+        _documentList.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnDocumentListPointerWheelChanged), handledEventsToo: true);
         AutomationProperties.SetName(_documentList, "Document content");
 
         PreviewKeyDown += OnPreviewKeyDown;
@@ -116,6 +131,9 @@ public sealed partial class ReaderControl : UserControl
             _autoScrollTimer = queue.CreateTimer();
             _autoScrollTimer.Interval = TimeSpan.FromMilliseconds(16);
             _autoScrollTimer.Tick += OnAutoScrollTick;
+            _positionRestoreTimer = queue.CreateTimer();
+            _positionRestoreTimer.Interval = TimeSpan.FromMilliseconds(16);
+            _positionRestoreTimer.Tick += OnPositionRestoreTick;
         }
 
         Grid.SetColumn(_outlineList, 0);
@@ -330,9 +348,13 @@ public sealed partial class ReaderControl : UserControl
 
         try
         {
-            var topFrag = FirstVisibleFragmentIndex();
+            var topRow = ViewportTopRow();
+            var topFrag = topRow?.Row.ItemIndex ?? FirstVisibleFragmentIndex();
             var topOffset = _plan.SourceOffsetAt(new DocumentPosition(topFrag, 0), document);
             var topAnchor = document.AnchorAt(topOffset);
+            var rowPosition = topRow is { } visible
+                ? RowViewportPosition.Create(visible.Top, visible.Row.ActualHeight, _plan.Fragments[topFrag].Text)
+                : null;
 
             if (Selection is { } sel && !sel.IsEmpty)
             {
@@ -340,10 +362,10 @@ public sealed partial class ReaderControl : UserControl
                 var selEndOffset = _plan.SourceOffsetAt(sel.End, document);
                 var startAnchor = document.AnchorAt(selStartOffset);
                 var endAnchor = document.AnchorAt(selEndOffset);
-                return new SavedPosition(topAnchor, startAnchor, endAnchor);
+                return new SavedPosition(topAnchor, startAnchor, endAnchor, rowPosition);
             }
 
-            return new SavedPosition(topAnchor, topAnchor, null);
+            return new SavedPosition(topAnchor, topAnchor, null, rowPosition);
         }
         catch (CoreException)
         {
@@ -353,6 +375,9 @@ public sealed partial class ReaderControl : UserControl
 
     public void RestorePosition(SavedPosition? saved, CoreDocument? document)
     {
+        // A later restore request, including one with a bad anchor, supersedes any
+        // deferred adjustment from the previous document state.
+        CancelPendingPositionRestore();
         if (saved is null || document?.Snapshot is null || _plan is null || _plan.Fragments.Count == 0)
         {
             return;
@@ -364,7 +389,12 @@ public sealed partial class ReaderControl : UserControl
             if (topRes.HasValue)
             {
                 var topPos = _plan.PositionAtSourceOffset(topRes.Value.SourceOffset, document);
-                ScrollToFragment(topPos.FragmentIndex);
+                var restoreOperation = _positionRestoreOperation;
+                ScrollToFragmentCore(topPos.FragmentIndex);
+                if (topRes.Value.Quality == AnchorQuality.Exact && saved.RowPosition is { RowTopFraction: < 0 } rowPosition)
+                {
+                    QueueRowViewportRestore(restoreOperation, topPos.FragmentIndex, rowPosition);
+                }
             }
 
             if (saved.SelectionEnd is not null)
@@ -441,6 +471,7 @@ public sealed partial class ReaderControl : UserControl
 
     public void Clear()
     {
+        CancelPendingPositionRestore();
         PropertiesView.Content = null;
         PropertiesView.Visibility = Visibility.Collapsed;
         _pendingFocusIndex = -1;
@@ -506,6 +537,12 @@ public sealed partial class ReaderControl : UserControl
 
     public void ScrollToFragment(int fragmentIndex)
     {
+        CancelPendingPositionRestore();
+        ScrollToFragmentCore(fragmentIndex);
+    }
+
+    private void ScrollToFragmentCore(int fragmentIndex)
+    {
         if (_plan is null || fragmentIndex < 0 || fragmentIndex >= _plan.Fragments.Count)
         {
             return;
@@ -524,6 +561,120 @@ public sealed partial class ReaderControl : UserControl
         {
             _pendingFocusIndex = fragmentIndex;
         }
+    }
+
+    private void CancelPendingPositionRestore()
+    {
+        _positionRestoreOperation++;
+        _pendingRowRestore = null;
+        _positionRestoreTimer?.Stop();
+    }
+
+    private void QueueRowViewportRestore(long operation, int fragmentIndex, RowViewportPosition position)
+    {
+        _pendingRowRestore = new PendingRowRestore(operation, fragmentIndex, position);
+        _positionRestoreTimer?.Start();
+    }
+
+    private void OnPositionRestoreTick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        var pending = _pendingRowRestore;
+        if (pending is null || pending.Operation != _positionRestoreOperation || _plan is null ||
+            pending.FragmentIndex < 0 || pending.FragmentIndex >= _plan.Fragments.Count ||
+            Stopwatch.GetElapsedTime(pending.Started).TotalSeconds >= 3)
+        {
+            _pendingRowRestore = null;
+            _positionRestoreTimer?.Stop();
+            return;
+        }
+
+        _documentList.UpdateLayout();
+        var row = _boundRows.FirstOrDefault(candidate => candidate.ItemIndex == pending.FragmentIndex);
+        if (row is not null)
+        {
+            try
+            {
+                var top = row.TransformToVisual(_documentList).TransformPoint(default).Y;
+                if (!pending.Position.TryOffset(row.ActualHeight, _plan.Fragments[pending.FragmentIndex].Text, out var wantedTop))
+                {
+                    // A changed target or malformed visual state safely keeps the anchor start.
+                    _pendingRowRestore = null;
+                    _positionRestoreTimer?.Stop();
+                    return;
+                }
+                _scrollViewer ??= FindScrollViewer(_documentList);
+                if (double.IsFinite(top) && _scrollViewer is not null &&
+                    _scrollViewer.ViewportHeight > 0 && row.ActualHeight > 0)
+                {
+                    // ScrollIntoView is asynchronous. Require an intersecting target
+                    // and stable native geometry across timer ticks, with a real scroll
+                    // extent. Near the document end, leading alignment may be impossible.
+                    var stable = Math.Abs(top - pending.PreviousTop) <= 0.5 &&
+                        Math.Abs(row.ActualHeight - pending.PreviousHeight) <= 0.5 &&
+                        Math.Abs(_scrollViewer.ScrollableHeight - pending.PreviousExtent) <= 0.5;
+                    pending.PreviousTop = top;
+                    pending.PreviousHeight = row.ActualHeight;
+                    pending.PreviousExtent = _scrollViewer.ScrollableHeight;
+                    if (stable && Math.Abs(top - wantedTop) <= 1)
+                    {
+                        CancelPendingPositionRestore();
+                    }
+                    else if (stable && top < _scrollViewer.ViewportHeight && top + row.ActualHeight > 0 &&
+                        _scrollViewer.ScrollableHeight > 0)
+                    {
+                        var target = Math.Clamp(_scrollViewer.VerticalOffset + top - wantedTop, 0, _scrollViewer.ScrollableHeight);
+                        if (Math.Abs(target - _scrollViewer.VerticalOffset) <= 0.5)
+                            CancelPendingPositionRestore(); // requested fraction is beyond the document end
+                        else
+                            _ = _scrollViewer.ChangeView(null, target, null, disableAnimation: true);
+                    }
+                }
+            }
+            catch (ArgumentException)
+            {
+                // The virtualized row detached while layout was settling; wait for a frame.
+            }
+            catch (InvalidOperationException)
+            {
+                // The virtualized row detached while layout was settling; wait for a frame.
+            }
+        }
+    }
+
+    private (RowItem Row, double Top)? ViewportTopRow()
+    {
+        if (_documentList.ActualHeight <= 0)
+        {
+            return null;
+        }
+        var recentScroll = _lastScrolledTimestamp != 0 &&
+            (Stopwatch.GetTimestamp() - _lastScrolledTimestamp) * 1000.0 / Stopwatch.Frequency < 1000;
+        if (recentScroll && !_boundRows.Any(row => Math.Abs(row.ItemIndex - _lastScrolledFragmentIndex) <= 1))
+        {
+            // A virtualized ListView can retain an old row while a requested distant
+            // row still has only an estimated offset. FirstVisibleFragmentIndex carries
+            // the requested fragment until the real target exists.
+            return null;
+        }
+        foreach (var row in _boundRows.OrderBy(candidate => candidate.ItemIndex))
+        {
+            if (row.ItemIndex < 0 || row.ActualHeight <= 0) continue;
+            try
+            {
+                var top = row.TransformToVisual(_documentList).TransformPoint(default).Y;
+                if (double.IsFinite(top) && top <= 0 && top + row.ActualHeight > 0)
+                {
+                    return (row, top);
+                }
+            }
+            catch (ArgumentException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+        return null;
     }
 
     /// <summary>
@@ -768,6 +919,8 @@ public sealed partial class ReaderControl : UserControl
 
     private void OnDocumentListPointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        // A direct reading gesture supersedes a deferred restoration adjustment.
+        CancelPendingPositionRestore();
         var point = e.GetCurrentPoint(_documentList);
         if (!point.Properties.IsLeftButtonPressed || _plan is null || _plan.Fragments.Count == 0)
         {
@@ -800,6 +953,12 @@ public sealed partial class ReaderControl : UserControl
         {
             _ = row.Focus(FocusState.Pointer);
         }
+    }
+
+    private void OnDocumentListPointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        // A wheel gesture is a user navigation action even when no row receives focus.
+        CancelPendingPositionRestore();
     }
 
     private void OnDocumentListPointerMoved(object sender, PointerRoutedEventArgs e)
@@ -880,6 +1039,8 @@ public sealed partial class ReaderControl : UserControl
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        // Keyboard navigation and scrolling must not be overwritten by a queued restore.
+        CancelPendingPositionRestore();
         var shift = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift) & CoreVirtualKeyStates.Down) != 0;
         var ctrl = (InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control) & CoreVirtualKeyStates.Down) != 0;
 
