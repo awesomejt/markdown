@@ -126,6 +126,9 @@ public static partial class Measurement
             // Storage reads up to the presented launch viewport (WIN-003J), before any jump.
             var launchIo = ProcessIoEvidence.Report();
             Console.Error.WriteLine("window-measure: presented");
+            JsonObject? scroll = null;
+            if (mode.StartsWith("scroll-", StringComparison.Ordinal))
+                scroll = await ScrollPacingAsync(window.Reader, mode);
             var jumps = new JsonArray();
             var jumpTimes = new JsonArray();
             if (mode == "restore-seed")
@@ -186,6 +189,7 @@ public static partial class Measurement
                 ["proxy"] = "WinUI layout + two CompositionTarget.Rendering callbacks + DwmFlush; not physical display latency",
             };
             if (LaunchTrace.Enabled) report["trace"] = LaunchTrace.Report();
+            if (scroll is not null) report["scroll"] = scroll;
             Console.Error.WriteLine("window-measure: close");
             close();
             Console.Error.WriteLine("window-measure: closed");

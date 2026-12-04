@@ -149,6 +149,99 @@ def validate_window_row(row: dict, mode: str, launch_target: int = 0) -> None:
 
 
 WINDOW_MODES = ("window-launch", "window-launch-trace", "external-launch", "external-launch-trace", "jump-frame")
+# These probes inject page and wheel input into the real WinUI window.  They are
+# intentionally separate from launch probes: their frame intervals describe the
+# compositor-side scrolling proxy, not launch-to-present time.
+SCROLL_MODES = ("scroll-page", "scroll-wheel")
+
+
+def _finite_number(value: object) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def validate_scroll_row(row: dict, mode: str) -> None:
+    """Reject a pacing row unless real injected input caused verified movement.
+
+    CompositionTarget turns are a useful local proxy only when they were sampled
+    while the viewport moved.  In particular, an idle window can keep rendering
+    and otherwise make a stalled scroll look healthy.
+    """
+    if mode not in SCROLL_MODES or row.get("mode") != mode:
+        raise ValueError("scroll row has the wrong mode")
+    scroll = row.get("scroll")
+    if not isinstance(scroll, dict):
+        raise ValueError("scroll row has no scroll evidence")
+    expected_input = "page" if mode == "scroll-page" else "wheel"
+    if scroll.get("input_kind") != expected_input:
+        raise ValueError("scroll row has the wrong input kind")
+    target, start, end, elapsed = (scroll.get(name) for name in
+                                   ("target_distance_dip", "start_offset_dip", "end_offset_dip", "elapsed_ms"))
+    if (not all(_finite_number(value) for value in (target, start, end, elapsed)) or
+            target <= 0 or elapsed <= 0 or end < start or end - start < target - 1):
+        raise ValueError("scroll row did not reach its target distance")
+    events = scroll.get("input_events")
+    if type(events) is not int or events < 1:
+        raise ValueError("scroll row has no injected input events")
+    intervals, offsets = scroll.get("rendering_intervals_ms"), scroll.get("offset_samples_dip")
+    if (not isinstance(intervals, list) or not isinstance(offsets, list) or len(offsets) < 2 or
+            len(intervals) != len(offsets) - 1 or
+            any(not _finite_number(value) or value <= 0 for value in intervals) or
+            any(not _finite_number(value) for value in offsets) or
+            abs(offsets[0] - start) > 1 or abs(offsets[-1] - end) > 1 or
+            any(next_offset + 0.5 < offset for offset, next_offset in zip(offsets, offsets[1:]))):
+        raise ValueError("scroll row has invalid rendering samples")
+    first, last = scroll.get("first_visible_start"), scroll.get("first_visible_end")
+    if (type(first) is not int or type(last) is not int or last <= first or
+            scroll.get("final_viewport_verified") is not True):
+        raise ValueError("scroll row did not verify its final viewport")
+    for name in ("realized_peak", "rows_bound", "rows_unbound"):
+        value = scroll.get(name)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"scroll row has invalid {name}")
+    if scroll["rows_bound"] + scroll["rows_unbound"] < 1:
+        raise ValueError("scroll row has no realized-row churn")
+    dwm = scroll.get("dwm")
+    if not isinstance(dwm, dict) or type(dwm.get("available")) is not bool or type(dwm.get("hresult")) is not int:
+        raise ValueError("scroll row has invalid DWM evidence")
+    if dwm["available"]:
+        if (not _finite_number(dwm.get("refresh_hz")) or dwm["refresh_hz"] <= 0 or
+                any(type(dwm.get(name)) is not int or dwm[name] < 0 for name in ("composed_frames", "refreshes"))):
+            raise ValueError("scroll row has incomplete DWM timing")
+
+
+def percentile(values: list[float], fraction: float) -> float:
+    """Linear percentile, deterministic for the five-run release series."""
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * fraction
+    lower, upper = math.floor(position), math.ceil(position)
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
+
+
+def pacing_summary(values: list[float]) -> dict:
+    return {"p50_ms": round(percentile(values, .50), 2), "p95_ms": round(percentile(values, .95), 2),
+            "p99_ms": round(percentile(values, .99), 2), "max_ms": round(max(values), 2),
+            "over_16_7_ms": sum(value > 16.7 for value in values),
+            "over_33_3_ms": sum(value > 33.3 for value in values), "frames": len(values)}
+
+
+def scroll_summary(profile: str, mode: str, rows: list[dict]) -> dict:
+    """Keep raw valid rows alongside per-run and pooled pacing distributions."""
+    per_run = [pacing_summary(row["scroll"]["rendering_intervals_ms"]) for row in rows]
+    pooled = [interval for row in rows for interval in row["scroll"]["rendering_intervals_ms"]]
+    return {
+        "profile": profile, "mode": mode, "runs": len(rows),
+        "input_kind": rows[0]["scroll"]["input_kind"],
+        "cache": "one warmup; warm filesystem caches; no cold-cache claim",
+        "proxy": "CompositionTarget.Rendering intervals while verified injected scrolling; not physical display pacing",
+        "per_run_frame_ms": per_run, "pooled_frame_ms": pacing_summary(pooled),
+        "movement_dip": [{"start": row["scroll"]["start_offset_dip"], "end": row["scroll"]["end_offset_dip"],
+                            "target": row["scroll"]["target_distance_dip"], "elapsed_ms": row["scroll"]["elapsed_ms"],
+                            "input_events": row["scroll"]["input_events"]} for row in rows],
+        "realized_row_churn": [{name: row["scroll"][name] for name in ("realized_peak", "rows_bound", "rows_unbound")}
+                                 for row in rows],
+        "dwm": [row["scroll"]["dwm"] for row in rows],
+        "raw_rows": rows,
+    }
 # Relaunch with no document argument from a seeded restoration state (WIN-003K).
 RESTORE_MODES = ("restore-launch", "restore-launch-trace")
 RESTORE_POSITIONS = ("start", "deep")
@@ -291,6 +384,8 @@ def run_measure(binary: Path, mode: str, doc_path: Path | str, *, extra: tuple[s
         return row
     if mode in WINDOW_MODES:
         validate_window_row(row, mode)
+    if mode in SCROLL_MODES:
+        validate_scroll_row(row, mode)
     if mode in RESTORE_MODES:
         validate_window_row(row, mode, int(doc_path))
     if "presented_qpc" in row:
@@ -485,7 +580,7 @@ def check_window_probes(binary: Path) -> None:
 
 def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
     label = f"{binary.parent.name}: {profile} ({doc.stat().st_size} bytes)"
-    for mode in WINDOW_MODES:
+    for mode in (*WINDOW_MODES, *SCROLL_MODES):
         print(f"{label} {mode}", flush=True)
         try:
             run_measure(binary, mode, doc)
@@ -494,6 +589,7 @@ def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
             print(stderr or "", file=sys.stderr, flush=True)
             raise
     for mode, marker in (("jump-wrong-target", "wrong target"),
+                         ("scroll-stalled", "stalled before reaching fixed distance"),
                          ("viewport-timeout", "viewport timeout")):
         try:
             run_measure(binary, mode, doc)
@@ -531,7 +627,7 @@ def check_restore_probes(binary: Path, profile: str, doc: Path) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("mode", choices=["launch", "plan", "repeated", "interaction", "refresh", *WINDOW_MODES,
+    parser.add_argument("mode", choices=["launch", "plan", "repeated", "interaction", "refresh", *WINDOW_MODES, *SCROLL_MODES,
                                          *RESTORE_MODES, "window-memory"])
     parser.add_argument("--configuration", choices=["Debug", "Release"], default="Release")
     parser.add_argument("--binary", type=Path, help="measure this Markdown.Windows.exe instead of the configuration's build")
@@ -570,6 +666,10 @@ def main():
                 print(json.dumps(restore_launch(binary, args.mode, name, doc, position, args.runs), indent=2))
         elif args.cache == "cold":
             print(json.dumps(cold_launch(binary, args.mode, name, doc, args.runs), indent=2))
+        elif args.mode in SCROLL_MODES:
+            _ = run_measure(binary, args.mode, doc)
+            rows = [run_measure(binary, args.mode, doc) for _ in range(args.runs)]
+            print(json.dumps(scroll_summary(name, args.mode, rows), indent=2))
         elif args.mode in WINDOW_MODES:
             _ = run_measure(binary, args.mode, doc)
             rows = [run_measure(binary, args.mode, doc) for _ in range(args.runs)]

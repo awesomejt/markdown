@@ -190,6 +190,77 @@ class ViewportTests(unittest.TestCase):
                 validate_window_row(row, "jump-frame")
 
 
+def scroll_row(mode="scroll-page"):
+    kind = "page" if mode == "scroll-page" else "wheel"
+    return {"mode": mode, "scroll": {
+        "input_kind": kind, "target_distance_dip": 6000, "start_offset_dip": 12,
+        "end_offset_dip": 6012, "elapsed_ms": 122, "input_events": 8,
+        "rendering_intervals_ms": [16.0, 17.0, 34.0], "offset_samples_dip": [12, 1800, 4200, 6012],
+        "first_visible_start": 0, "first_visible_end": 44, "final_viewport_verified": True,
+        "realized_peak": 22, "rows_bound": 30, "rows_unbound": 17,
+        "dwm": {"available": True, "hresult": 0, "refresh_hz": 60, "composed_frames": 7, "refreshes": 8},
+    }}
+
+
+class ScrollPacingTests(unittest.TestCase):
+    def test_valid_page_and_wheel_rows_are_accepted(self):
+        measure.validate_scroll_row(scroll_row(), "scroll-page")
+        measure.validate_scroll_row(scroll_row("scroll-wheel"), "scroll-wheel")
+
+    def test_stalled_or_malformed_scrolls_are_rejected(self):
+        bad = [
+            ("end_offset_dip", 5000, "target distance"),
+            ("input_events", 0, "input events"),
+            ("offset_samples_dip", [12, 1800, 1700, 6012], "rendering samples"),
+            ("offset_samples_dip", [99, 1800, 4200, 6012], "rendering samples"),
+            ("rendering_intervals_ms", [16, 0, 34], "rendering samples"),
+            ("first_visible_end", 0, "final viewport"),
+            ("final_viewport_verified", False, "final viewport"),
+            ("rows_bound", 0, None),
+        ]
+        for key, value, error in bad:
+            row = scroll_row()
+            row["scroll"][key] = value
+            if key == "rows_bound":
+                row["scroll"]["rows_unbound"] = 0
+                error = "churn"
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, error):
+                measure.validate_scroll_row(row, "scroll-page")
+        row = scroll_row()
+        row["scroll"]["dwm"] = {"available": True, "hresult": 0}
+        with self.assertRaisesRegex(ValueError, "DWM"):
+            measure.validate_scroll_row(row, "scroll-page")
+        # Timing counters are unavailable on some composition paths.  The HRESULT
+        # still records that fact, without fabricating a zero-frame measurement.
+        row = scroll_row()
+        row["scroll"]["dwm"] = {"available": False, "hresult": -1}
+        measure.validate_scroll_row(row, "scroll-page")
+
+    def test_summary_contains_per_run_pooled_and_raw_evidence(self):
+        first, second = scroll_row(), scroll_row()
+        second["scroll"]["rendering_intervals_ms"] = [10, 20]
+        second["scroll"]["offset_samples_dip"] = [12, 3000, 6012]
+        summary = measure.scroll_summary("prose-1mib", "scroll-page", [first, second])
+        self.assertEqual(summary["per_run_frame_ms"][0]["over_16_7_ms"], 2)
+        self.assertEqual(summary["pooled_frame_ms"]["frames"], 5)
+        self.assertEqual(summary["pooled_frame_ms"]["over_33_3_ms"], 1)
+        self.assertEqual(summary["raw_rows"], [first, second])
+
+    def test_main_warms_once_then_collects_five_scroll_runs(self):
+        calls, output = [], io.StringIO()
+        def sample(*args):
+            calls.append(args[1])
+            return scroll_row(args[1])
+        with patch("sys.argv", ["measure.py", "scroll-wheel", "--profile", "prose-1mib"]), \
+                patch.object(measure, "app_binary"), patch.object(measure, "profile_path"), \
+                patch.object(measure, "run_measure", side_effect=sample), redirect_stdout(output):
+            measure.main()
+        row = json.loads(output.getvalue())
+        self.assertEqual(calls, ["scroll-wheel"] * 6)
+        self.assertEqual(row["runs"], 5)
+        self.assertEqual(row["input_kind"], "wheel")
+
+
 class ReportingTests(unittest.TestCase):
     def test_each_profile_and_jump_uses_maximum_against_its_own_target(self):
         calls = 0

@@ -81,6 +81,10 @@ public sealed partial class ReaderControl : UserControl
 
     public ListView OutlineList => _outlineList;
     public IReadOnlyCollection<RowItem> BoundRows => _boundRows;
+    internal long MeasurementRowsBound { get; private set; }
+    internal long MeasurementRowsUnbound { get; private set; }
+    internal ScrollViewer MeasurementScroller => EnsureScrollViewer()
+        ?? throw new InvalidOperationException("Reader has no scroll viewport");
     public RenderPlan? CurrentPlan => _plan;
     public ulong CurrentGeneration { get; private set; }
     public double TextScale { get; private set; } = 1.0;
@@ -767,6 +771,7 @@ public sealed partial class ReaderControl : UserControl
         var row = (RowItem)args.ItemContainer;
         if (args.InRecycleQueue)
         {
+            if (Program.WindowMeasureMode?.StartsWith("scroll-", StringComparison.Ordinal) == true) MeasurementRowsUnbound++;
             _boundRows.Remove(row);
             row.Unbind();
         }
@@ -779,6 +784,7 @@ public sealed partial class ReaderControl : UserControl
                 UpdateRowHighlights(row);
                 UpdateRowSelection(row);
                 _boundRows.Add(row);
+                if (Program.WindowMeasureMode?.StartsWith("scroll-", StringComparison.Ordinal) == true) MeasurementRowsBound++;
                 if (args.ItemIndex == _pendingFocusIndex)
                 {
                     _pendingFocusIndex = -1;
