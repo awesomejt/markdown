@@ -83,6 +83,7 @@ public sealed partial class ReaderControl : UserControl
     public IReadOnlyCollection<RowItem> BoundRows => _boundRows;
     internal long MeasurementRowsBound { get; private set; }
     internal long MeasurementRowsUnbound { get; private set; }
+    internal long MeasurementWheelEvents { get; private set; }
     internal ScrollViewer MeasurementScroller => EnsureScrollViewer()
         ?? throw new InvalidOperationException("Reader has no scroll viewport");
     public RenderPlan? CurrentPlan => _plan;
@@ -969,6 +970,7 @@ public sealed partial class ReaderControl : UserControl
 
     private void OnDocumentListPointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
+        if (Program.WindowMeasureMode?.StartsWith("scroll-", StringComparison.Ordinal) == true) MeasurementWheelEvents++;
         // A wheel gesture is a user navigation action even when no row receives focus.
         CancelPendingPositionRestore();
     }

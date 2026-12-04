@@ -50,6 +50,9 @@ public static partial class Measurement
     private static partial bool SetCursorPos(int x, int y);
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out PacingPoint point);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ClientToScreen(nint window, ref PacingPoint point);
     [StructLayout(LayoutKind.Sequential)]
     private struct PacingPoint { public int X; public int Y; }
@@ -93,6 +96,12 @@ public static partial class Measurement
         if (!ClientToScreen(reader.WindowHandle, ref point) || !SetCursorPos(point.X, point.Y))
             throw new InvalidOperationException("Cannot position pointer over scroll viewport");
         await Task.Delay(300);
+        // Fresh windows can reuse the previous probe's pointer position. Force a
+        // pointer move after activation/layout so WinUI refreshes its hit target.
+        _ = SetCursorPos(point.X + 5, point.Y);
+        await Task.Delay(50);
+        _ = SetCursorPos(point.X, point.Y);
+        await Task.Delay(50);
         if (GetForegroundWindow() != reader.WindowHandle)
             throw new InvalidOperationException("Scroll window is not foreground");
         var startEvidence = reader.MeasurementViewportEvidence(0);
@@ -126,7 +135,9 @@ public static partial class Measurement
                 if (GetForegroundWindow() != reader.WindowHandle)
                     throw new InvalidOperationException("Scroll probe lost foreground window");
                 if (clock.ElapsedMilliseconds > (stalled ? 1200 : 20000))
-                    throw new TimeoutException("Scroll probe stalled before reaching fixed distance");
+                    throw new TimeoutException($"Scroll probe stalled before reaching fixed distance (offset={viewer.VerticalOffset}, start={start}, sampled={offsets[^1]}, events={events}, received={reader.MeasurementWheelEvents}, wheel={wheel}, pointer={point.X},{point.Y})");
+                if (!GetCursorPos(out var actualPoint) || Math.Abs(actualPoint.X - point.X) > 2 || Math.Abs(actualPoint.Y - point.Y) > 2)
+                    throw new InvalidOperationException($"Scroll probe pointer moved outside its input position (expected={point.X},{point.Y}, actual={actualPoint.X},{actualPoint.Y})");
                 if (!stalled && viewer.VerticalOffset - start < distance) { SendPacingInput(wheel); events++; }
                 await Task.Delay(wheel ? 16 : 200);
             }
