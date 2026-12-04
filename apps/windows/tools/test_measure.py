@@ -451,5 +451,91 @@ class RestoreLaunchTests(unittest.TestCase):
             self.run_restore(["external-launch", "--position", "deep"])
 
 
+def memory_sample(cycle: int, private: int = 100 << 20, heap: int = 1 << 20, handles: int = 1100,
+                  released: bool = True) -> dict:
+    entry = {"cycle": cycle, "windows": 1, "private_bytes": private, "working_set_bytes": private + (8 << 20),
+             "gc_heap_bytes": heap, "gc_committed_bytes": heap + 4096, "handles": handles,
+             "gdi_objects": 16, "user_objects": 46, "core_sessions": 0, "core_jobs": 0, "core_snapshots": 0}
+    if cycle:
+        entry.update(window_collected=released, reader_collected=released, loader_collected=released)
+    return entry
+
+
+def memory_row(cycles: int = 20, grow_private: int = 0) -> dict:
+    document = [dict(memory_sample(i, private=(100 << 20) + i * grow_private), open_generation=1,
+                     reload_generation=1, cycle_ms=450.0) for i in range(1, cycles + 1)]
+    return {"mode": "window-memory", "cycles": cycles, "fragments": 42, "baseline": memory_sample(0),
+            "document_cycles": document, "window_cycles": [memory_sample(i) for i in range(1, cycles + 1)],
+            "idle_point": "forced"}
+
+
+class WindowMemoryTests(unittest.TestCase):
+    def test_valid_row_is_flat(self):
+        row = memory_row()
+        measure.validate_memory_row(row, 20)
+        summary = measure.memory_summary("prose-1mib", row)
+        self.assertEqual(summary["growing"], [])
+        self.assertEqual(summary["document_cycles"]["private_bytes"]["slope_per_cycle"], 0)
+
+    def test_growth_after_warmup_is_flagged(self):
+        summary = measure.memory_summary("prose-1mib", memory_row(grow_private=5 << 20))
+        self.assertEqual(summary["growing"], ["private_bytes"])
+        self.assertEqual(summary["steps"], [])
+        self.assertEqual(summary["document_cycles"]["private_bytes"]["slope_per_cycle"], 5 << 20)
+        self.assertEqual(summary["document_cycles"]["private_bytes"]["second_half_slope_per_cycle"], 5 << 20)
+
+    def test_second_half_slope_separates_a_step_from_growth(self):
+        row = memory_row()
+        for entry in row["document_cycles"][8:]:
+            entry["private_bytes"] += 40 << 20
+        summary = measure.memory_summary("prose-5mib", row)
+        metric = summary["document_cycles"]["private_bytes"]
+        self.assertFalse(metric["growing"])
+        self.assertTrue(metric["step"])
+        self.assertEqual(metric["second_half_slope_per_cycle"], 0)
+        self.assertEqual((summary["growing"], summary["steps"]), ([], ["private_bytes"]))
+
+    def test_warmup_growth_is_not_a_leak(self):
+        row = memory_row()
+        for entry in row["document_cycles"][:measure.MEMORY_WARMUP]:
+            entry["private_bytes"] -= 20 << 20
+        self.assertEqual(measure.memory_summary("prose-1mib", row)["growing"], [])
+
+    def test_slope_is_least_squares(self):
+        self.assertEqual(measure.slope([1, 3, 5, 7]), 2)
+        self.assertEqual(measure.slope([4, 6, 4, 6]), 0.4)
+        with self.assertRaises(ValueError):
+            measure.slope([1])
+
+    def test_rejects_uncollected_window(self):
+        row = memory_row()
+        row["window_cycles"][7]["reader_collected"] = False
+        with self.assertRaisesRegex(ValueError, "not collected"):
+            measure.validate_memory_row(row, 20)
+
+    def test_rejects_live_core_handles_or_extra_windows(self):
+        for name, value in (("core_snapshots", 1), ("windows", 2)):
+            row = memory_row()
+            row["document_cycles"][3][name] = value
+            with self.assertRaises(ValueError):
+                measure.validate_memory_row(row, 20)
+
+    def test_rejects_missing_reload_or_short_series(self):
+        row = memory_row()
+        row["document_cycles"][0]["reload_generation"] = 0
+        with self.assertRaisesRegex(ValueError, "reloaded"):
+            measure.validate_memory_row(row, 20)
+        row = memory_row()
+        row["window_cycles"].pop()
+        with self.assertRaisesRegex(ValueError, "expected 20"):
+            measure.validate_memory_row(row, 20)
+        with self.assertRaisesRegex(ValueError, "requested cycles"):
+            measure.validate_memory_row(memory_row(), 21)
+
+    def test_main_requires_twenty_cycles(self):
+        with patch("sys.argv", ["measure.py", "window-memory", "--count", "19"]),                 redirect_stdout(io.StringIO()), self.assertRaises(SystemExit),                 patch("sys.stderr", io.StringIO()):
+            measure.main()
+
+
 if __name__ == "__main__":
     unittest.main()

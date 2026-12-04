@@ -126,16 +126,11 @@ public sealed partial class ReaderControl : UserControl
 
         PreviewKeyDown += OnPreviewKeyDown;
 
-        var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        if (queue is not null)
-        {
-            _autoScrollTimer = queue.CreateTimer();
-            _autoScrollTimer.Interval = TimeSpan.FromMilliseconds(16);
-            _autoScrollTimer.Tick += OnAutoScrollTick;
-            _positionRestoreTimer = queue.CreateTimer();
-            _positionRestoreTimer.Interval = TimeSpan.FromMilliseconds(16);
-            _positionRestoreTimer.Tick += OnPositionRestoreTick;
-        }
+        // Weak owners: a timer whose handler captured this control kept every closed window alive.
+        _autoScrollTimer = WeakTimer.Create(this, TimeSpan.FromMilliseconds(16), repeating: true,
+            static (reader, timer, args) => reader.OnAutoScrollTick(timer, args));
+        _positionRestoreTimer = WeakTimer.Create(this, TimeSpan.FromMilliseconds(16), repeating: true,
+            static (reader, timer, args) => reader.OnPositionRestoreTick(timer, args));
 
         Grid.SetColumn(_outlineList, 0);
         Grid.SetColumn(_documentList, 1);

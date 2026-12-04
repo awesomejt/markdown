@@ -27,7 +27,7 @@ splits.
 | WIN-003H | Intra-row reading position | Done (PR #121) |
 | WIN-003J | Application-cold launch measurement (D-016 700 ms) | Done ([results](#win-003j-results)) |
 | WIN-003K | Warm relaunch of a restored session (D-016 400 ms) | Done ([results](#win-003k-results)) |
-| **WIN-003L** | **Whole-window retained memory across repeated sessions** | Pending |
+| WIN-003L | Whole-window retained memory across repeated sessions | Done ([results](#win-003l-results)) |
 | **WIN-003M** | **Scroll frame-pacing proxy** | Pending |
 | **WIN-003N** | **Owner manual, Narrator, display and clean-machine checklist** | Pending (owner) |
 | **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | Pending |
@@ -61,7 +61,7 @@ viewport text. It is not physical display latency.
 | Warm relaunch of a restored session | D-016 ≤ 400 ms | `restore-launch` (WIN-003K), start / deep: prose 1 MiB 321.45 / 323.84 / 336.81 and 322.01 / 327.79 / 340.82, long lines 304.99 / 306.62 / 312.15 and 291.48 / 304.26 / 310.03, within; prose 5 MiB 762.07 / 763.80 / 798.74 and 712.40 / 730.84 / 746.01, misses, as `external-launch` does. Fixed a long-line restore position bug | WIN-003O (5 MiB miss) |
 | Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | WIN-003O (confirm) |
 | Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. Not post-boot; `meets_target` null | WIN-003O (5 MiB miss, proxy), WIN-003N (optional system-wide series) |
-| Whole-window retained memory | Repeated-session acceptance (D-016: no numeric budget yet) | In-process `repeated --count 20` only. Per-launch peak working set 165.2 / 391.1 / 118.5 MiB (WIN-003D). Not a whole-window or leak proof | WIN-003L, then WIN-003O |
+| Whole-window retained memory | Repeated-session acceptance (D-016: no numeric budget yet) | `window-memory` (WIN-003L): every closed window was retained until timer, window-event and worker-loop references were fixed. Now every closed window is collected, with no live core handles and flat GDI/USER at idle. Private bytes level off (80 cycles: prose 1 MiB ~112–115 MiB, with a small late drift; prose 5 MiB 173.4 MiB). Residual growth per closed window: GC heap ~2 KiB, kernel handles ~2 (WinUI `Window`). Budget proposed, not adopted | WIN-003O (budget, residuals) |
 | Scroll frame pacing | Requirements metric | Not measured | WIN-003M, then WIN-003O |
 | Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | WIN-003O |
 | Shared core 5 MiB cost | Largest measured contributor | About 358 ms of core work and 143 ms of plan construction after the read (WIN-003C/D) | WIN-003O |
@@ -268,6 +268,164 @@ the per-cycle growth slope and the final retained value. A leak is growth
 that keeps rising after the first few cycles. Fix the leak or record it as
 a finding. Propose a numeric retained-memory budget for the owner to decide
 in WIN-003O. Do not adopt one silently.
+
+### WIN-003L results
+
+Measured 2026-12-03 on the WIN-003J host and software stack. The Release
+Native AOT build published from this branch has `Markdown.Windows.exe`
+SHA-256 `2ea8391bfc6dbb8e4869eaa852e6a7f2c6ee55a0175db9bcdb8b1dffaf52b47e`;
+`markdown_ffi.dll` and the fixtures are unchanged from WIN-003J.
+
+```sh
+python apps/windows/tools/measure.py window-memory --count 30
+python apps/windows/tools/measure.py window-memory --count 80 --profile prose-1mib
+python apps/windows/tools/measure.py window-memory --count 80 --profile prose-5mib
+```
+
+One app process per profile. The launch window stays empty as an anchor.
+Each **document cycle** opens a new window and gives it a fresh capability,
+as File > Open does. It waits for the profile's first fragment to be
+presented with matching text, then reloads it. An unchanged reload publishes
+a copied snapshot at the same generation, with a rebuilt plan; the reader
+keeps its rows for that generation. The cycle then waits for the loader's
+replaced document and plan and the presented first fragment, and closes the
+window. Each **window cycle** opens and closes an empty New Window. The
+window cycles follow all the document cycles in the same process.
+
+The idle point after each cycle is three presented frames, then three
+rounds of a blocking, compacting gen-2 collection, pending finalizers and
+one presented frame. At each idle point the probe samples private bytes,
+working set, the GC heap (`GC.GetTotalMemory`) and committed GC memory,
+kernel handles, GDI and USER objects, and live core sessions, jobs and
+snapshots. Weak references show whether the closed `ReaderWindow`, its
+`ReaderControl` and its `DocumentLoader` were collected. A row is rejected
+in any of these cases: a closed window survives, a core handle is live at
+idle, a window other than the anchor remains, or a cycle did not open and
+reload. The slope is the least-squares growth per cycle after five warm-up
+cycles. The limits are 64 KiB (private bytes), 8 KiB (GC heap), 0.5
+(handles) and 0.25 (GDI, USER) per cycle. A metric is growing when both the
+post-warm-up slope and the second-half slope exceed its limit. It is a step
+when only the post-warm-up slope does, as a one-time rise to a new level
+does.
+
+**Defect found and fixed.** The first runs retained every closed window,
+whether it had held a document or not. They also kept its document, render
+plan, rows and core-session wrappers. On prose 1 MiB, 20 document cycles
+took private bytes from 102.6 to 192.7 MiB and the GC heap from 1.2 to
+6.4 MiB, with about 8 more handles per cycle. Cycle time doubled (480 to 938 ms).
+Twenty empty-window cycles then added 14.2 MiB of private bytes and
+3.9 MiB of GC heap (raw rows: `pre-fix-prose-1mib-20.json`).
+
+The cause was reference cycles across the WinRT boundary. Neither
+`DispatcherQueueTimer` nor `Window` takes part in XAML reference tracking.
+Their native side holds each event delegate's COM wrapper strongly, so a
+handler that captures its owner roots that owner for good. Isolation
+showed it:
+
+- A bare `Window` and one with a menu bar and keyboard accelerators were
+  collected.
+- The same window with a `Closed` or `Activated` handler that captured it
+  was not.
+- A `ReaderControl` that was constructed and never shown was not collected,
+  because of its two timers.
+
+Fixed as follows:
+
+- `ReaderControl`'s auto-scroll and position-restore timers and
+  `WorkspaceSearchPanel`'s debounce timer now come from `WeakTimer`. Its
+  Tick handler holds the owner weakly and stops the timer once the owner is
+  gone.
+- `ReaderWindow`'s `Activated` and `Closed` handlers, the app's per-window
+  `Closed` handler and `RecentItemsWindow`'s `Closed` handler capture
+  nothing and take the window from the sender.
+- The shared file-loading thread and the core worker now run each queued
+  item in a separate, non-inlined frame. Before, the file loop kept the
+  finished job in a loop local while it waited for the next one;
+  unoptimized code reports that local as live. The core worker's consuming
+  enumerator held its current item across the wait in every build. Either
+  kept the last document window reachable until the next load. Only the
+  Debug build showed it, in every document cycle.
+- `check.py` now runs a three-cycle `window-memory` probe in every profile,
+  in Debug and Release, and fails if any closed window, reader or loader
+  survives.
+
+**Results after the fix**, 30 cycles of each kind. Private bytes are
+baseline / after warm-up / final (max), in MiB. Slopes are whole
+post-warm-up / second half, in KiB per cycle. The GC heap and handles are
+baseline / final, with the slope per cycle. GDI / USER are final values
+(baseline 16 / 41–42).
+
+| Profile | Cycles | Private bytes | Private slope | GC heap | Handles | GDI / USER |
+| --- | --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | Document | 89.2 / 111.5 / 113.0 (113.1) | 121 / 307 | 875 / 1,044 KiB, 2.3 | 971 / 1,156, 1.91 | 16 / 45 |
+| Prose 1 MiB | Window | 89.2 / 113.3 / 113.3 (113.4) | 2 / 0 | 875 / 1,086 KiB, 1.5 | 971 / 1,208, 1.78 | 16 / 46 |
+| Prose 5 MiB | Document | 88.4 / 118.8 / 125.7 (127.6) | 323 / 626 | 878 / 1,032 KiB, 2.0 | 973 / 1,157, 2.10 | 16 / 45 |
+| Prose 5 MiB | Window | 88.4 / 129.1 / 129.1 (129.1) | 0 / 1 | 878 / 1,075 KiB, 1.4 | 973 / 1,207, 1.89 | 16 / 46 |
+| Long lines 1 MiB | Document | 88.6 / 97.5 / 98.2 (98.3) | 27 / 43 | 878 / 1,007 KiB, 2.1 | 971 / 1,106, 2.05 | 16 / 45 |
+| Long lines 1 MiB | Window | 88.6 / 98.3 / 98.3 (98.4) | 0 / −1 | 878 / 1,062 KiB, 2.2 | 971 / 1,164, 1.91 | 16 / 46 |
+
+Every closed window, reader and loader was collected in every cycle. No core
+session, job or snapshot was live at any idle point. Median document-cycle
+time stayed flat: 449 ms (prose 1 MiB), 1,051 ms (prose 5 MiB) and 366 ms
+(long lines).
+
+Thirty cycles put prose private bytes over the limit, so both prose
+profiles were rerun for 80 cycles:
+
+| Profile | Cycles | Private bytes | Private slope | GC heap | Handles |
+| --- | --- | --- | --- | --- | --- |
+| Prose 1 MiB | Document | 89.0 / 107.7 / 112.3 (123.5) | 52 / 73 | 884 / 1,146 KiB, 2.1 | 971 / 1,261, 2.05 |
+| Prose 1 MiB | Window | 89.0 / 113.0 / 113.1 (113.1) | 1 / 1 | 884 / 1,257 KiB, 1.4 | 971 / 1,408, 1.92 |
+| Prose 5 MiB | Document | 89.2 / 116.4 / 173.4 (173.5) | 913 / 305 | 875 / 1,145 KiB, 2.2 | 971 / 1,251, 2.01 |
+| Prose 5 MiB | Window | 89.2 / 173.4 / 173.3 (173.4) | 0 / 0 | 875 / 1,256 KiB, 1.4 | 971 / 1,394, 1.93 |
+
+**Verdict.**
+
+- Private bytes level off; they do not keep rising at the 30-cycle rate.
+  Prose 1 MiB averages 112.2, 112.9 and 114.5 MiB over cycles 6–30, 31–55
+  and 56–80. It had one 123.5 MiB sample, and the 80-cycle verdict is not
+  growing. The last third still rose about 1.6 MiB. Whether that settles is
+  left to a longer series in WIN-003O.
+- Prose 5 MiB moves in steps. At idle the process held either about 125 or
+  about 171 MiB until cycle 46, then about 170–173.5 MiB. After 80 document
+  cycles it stayed at 173.3–173.4 MiB through 80 window cycles. The roughly
+  45 MiB step is native memory: the GC heap stayed near 1 MiB and no core
+  handle was live. It looks like allocator high-water memory from the 5 MiB
+  parse and plan, not a retained document. It is not attributed further.
+- Two small counts do rise in every series, after warm-up and through 80
+  cycles. They are recorded as findings, not fixed:
+  - **GC heap: about 1.4–2.3 KiB per closed window**, with or without a
+    document. That is about 2 MiB per thousand windows. A `ReaderControl`
+    constructed and dropped 20 times without a window left about 2.6 KiB
+    each, so part of it is per-control. Its source is not found. The cause
+    could be WinRT interop bookkeeping or a smaller app root. It is below the
+    8 KiB tolerance.
+  - **Kernel handles: about 2 per closed window**, with or without a
+    document. Twenty bare WinUI `Window`s with only a `Grid` left 61
+    handles (about 3 each), so this is WinUI's own close path. `ReaderWindow`
+    adds about 0.1, and `ReaderControl` and `DocumentLoader` add none.
+- GDI and USER objects stay flat.
+
+**Proposed budget for WIN-003O.** This is not adopted; the owner decides in
+WIN-003O.
+
+1. Every closed window, reader and loader is collected, and no core handle
+   is live at idle. `check.py` already enforces this.
+2. After at least 20 document cycles, idle private bytes stay at most
+   128 MiB for the 1 MiB profiles and at most 192 MiB for prose 5 MiB. That
+   is about 10–15% over the observed levels of about 115 and 174 MiB.
+3. Private-bytes slope at most 64 KiB per cycle over the second half of an
+   80-cycle series.
+4. GC heap growth at most 8 KiB per closed window.
+5. GDI and USER objects flat.
+6. Kernel handles: either accept WinUI's measured close residue of about
+   3 per window, or track it upstream. The owner decides.
+
+**Limits.** Each cycle uses one window and one document. Folder workspaces,
+find, images and the settings and recent-items windows are not cycled; the
+recent-items fix is by the same pattern, but it is not measured. Working
+set and committed GC memory are reported without a verdict. Raw rows are in
+the ignored `build/windows/win003l/`.
 
 ## WIN-003M — Scroll frame-pacing scope
 

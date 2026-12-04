@@ -36,13 +36,8 @@ internal sealed class RecentItemsWindow : Window
         AppWindow.Resize(new global::Windows.Graphics.SizeInt32(620, 520));
 
         _recents.Changed += OnRecentsChanged;
-        Closed += (_, _) =>
-        {
-            _recents.Changed -= OnRecentsChanged;
-            _checkCts?.Cancel();
-            _checkCts?.Dispose();
-            _checkCts = null;
-        };
+        // Window is not reference-tracked; capturing this window would root it after Close (WIN-003L).
+        Closed += static (sender, _) => (sender as RecentItemsWindow)?.OnClosed();
 
         var root = new Grid
         {
@@ -87,6 +82,14 @@ internal sealed class RecentItemsWindow : Window
 
         Content = root;
         Refresh();
+    }
+
+    private void OnClosed()
+    {
+        _recents.Changed -= OnRecentsChanged;
+        _checkCts?.Cancel();
+        _checkCts?.Dispose();
+        _checkCts = null;
     }
 
     private void OnRecentsChanged()

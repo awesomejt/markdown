@@ -424,3 +424,22 @@ whose first visible row is the saved top fragment, with verified text. A warm
 checker relaunches a deep session in every profile, and checks that a wrong
 expected top row fails. Results are in
 [Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003k-results).
+
+WIN-003L adds `python apps/windows/tools/measure.py window-memory --count 30`
+(at least 20). It uses one app process per profile and keeps the launch
+window empty as an anchor. It runs open/reload/close document cycles, each in
+a new window, then New Window/Close cycles. After each cycle the probe forces
+collection at an idle point. It then samples private bytes, working set, the
+GC heap, handles, GDI/USER objects and live core handles. It also checks
+through weak references that the closed window, its reader and its loader
+were collected. The summary gives the per-cycle slope after warm-up and a
+growth verdict. The measurement found that every closed window was retained,
+through timer and window-event cycles across the WinRT boundary.
+`DispatcherQueueTimer` and `Window` are not reference-tracked. Their Tick,
+`Closed` and `Activated` handlers now hold no strong reference to their
+owner (`Render/WeakTimer.cs`, sender-based window handlers). The file
+thread and core worker run each item in its own frame, so a waiting loop no
+longer keeps the last job's window reachable. The native
+checker runs a three-cycle probe in every profile and fails if a closed window
+survives. Results are in
+[Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003l-results).

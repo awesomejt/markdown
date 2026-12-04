@@ -616,6 +616,12 @@ CORE-006 no longer carry. The three host chains are independent.
   20 open/reload/close and New Window/Close cycles in one process. Sample
   private bytes, working set, GC heap, handles, GDI/USER objects and core
   handles. Give a leak verdict and propose a budget for WIN-003O.
+  [Results](docs/Windows-Release-Evidence.md#win-003l-results): every closed
+  window was retained through WinRT timer and window-event cycles (fixed;
+  `check.py` now guards it). Private bytes then plateau (80 cycles: prose
+  1 MiB ~112–115 MiB, prose 5 MiB 173.4 MiB). Residual growth of about 2 KiB
+  GC heap and 2 kernel handles (WinUI `Window`) per closed window is recorded
+  for WIN-003O with a proposed budget.
 - **WIN-003M — Measure Windows scroll frame-pacing proxy.** Measure page and
   smooth-wheel scrolling on each profile: frame-time percentiles, counts over
   16.7 and 33.3 ms, and row churn. This is a compositor-side proxy only.
