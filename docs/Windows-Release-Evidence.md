@@ -436,6 +436,53 @@ available. Report frame-time percentiles, the number of frames over 16.7 ms
 and 33.3 ms, and realized row churn. This is a compositor-side proxy;
 physical pacing and mixed-DPI behavior stay in WIN-003N.
 
+## WIN-003M results
+
+**Partial:** all five-run page series are recorded below; the wheel series
+is incomplete. The PR remains unopened pending reliable, exclusive-input
+wheel runs and final native validation. No pacing target is waived.
+
+Measured 2026-12-03 on the gap-register host, Release Native AOT from code
+`4acddaa`, SDK 10.0.403 / AOT 10.0.14. The executable SHA-256 is
+`e36db5f3bf3426ab309d2997b8bd1bbf7cc834489691e2b936442213c412a5c1`.
+NVIDIA driver 32.0.16.1088 reports 59 Hz through WMI; the measured callback
+intervals are near 60 Hz. This does not establish the physical display rate.
+
+Reproduce after `apps/windows/tools/check.py`, using the repository Python
+and SDK on PATH:
+
+```powershell
+python apps/windows/tools/measure.py scroll-page --runs 5
+python apps/windows/tools/measure.py scroll-wheel --runs 5
+```
+
+Each profile/input series has one unreported warmup and five retained runs
+in fresh processes with isolated preferences/recents/restoration and warm
+filesystem caches. The probe focuses the document and puts the pointer over
+its viewport. It temporarily attaches to the foreground input queue for
+activation and detaches before sampling. Page Down uses a 200 ms cadence;
+smooth wheel input uses -15 wheel units every 16 ms. These are requested
+cadences on the UI dispatcher, so delayed input dispatch remains part of the
+observed workload. The run stops after a rendering callback observes at least
+6,000 DIPs of native viewport movement. Page/animation overshoot is retained.
+Sampling includes the pauses between page inputs. Intervals are QPC elapsed
+times between `CompositionTarget.Rendering` callbacks; they measure UI thread
+callback pacing, not individual physical presents. Offsets sampled on those
+callbacks must cover the reported distance and remain monotonic within 0.5 DIP.
+Final visible text is checked after a 400 ms settle and compositor flush.
+
+The row peak is sampled at rendering callbacks; binding/recycle counts include
+the final settle. Counts are diagnostic churn, not a claim of exact allocation
+or a bound on every transient native object. DWM timing was unavailable in
+every retained run (`0x88980090`), so no DWM frame counts are fabricated. When
+available, `DwmGetCompositionTimingInfo(NULL)` supplies desktop-wide composition
+and refresh counter deltas, not per-window presented/dropped-frame counts.
+See Microsoft's [function contract](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcompositiontiminginfo)
+and [timing structure](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ns-dwmapi-dwm_timing_info).
+
+Raw numeric rows and summaries are retained locally in ignored
+`build/windows/win003m/scroll-<input>-<profile>[-runN].json`.
+
 ## WIN-003N — Owner manual release checklist
 
 Run against the installed development artifact from

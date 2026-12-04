@@ -443,3 +443,17 @@ longer keeps the last job's window reachable. The native
 checker runs a three-cycle probe in every profile and fails if a closed window
 survives. Results are in
 [Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003l-results).
+
+WIN-003M adds `python apps/windows/tools/measure.py scroll-page --runs 5`
+and `scroll-wheel`. Each fresh process focuses the document and positions the
+pointer over its viewport, then sends Page Down every 200 ms or wheel deltas
+of -15 every 16 ms until at least 6,000 DIPs have moved. It samples
+`CompositionTarget.Rendering` callback intervals and native scroll offsets,
+verifies visible text after scrolling, counts row bindings/recycles, and
+reports desktop-wide DWM composition counter deltas when available. The tool
+retains raw rows and reports per-run and pooled p50/p95/p99/max and counts
+over 16.7/33.3 ms. Keep the desktop idle during the run: losing foreground
+fails the probe. A stalled-scroll negative probe must fail without a success
+row. These are UI/compositor proxies; physical pacing and mixed-DPI evidence
+remain owner checks in WIN-003N. Results are in
+[Windows-Release-Evidence.md](../../docs/Windows-Release-Evidence.md#win-003m-results).

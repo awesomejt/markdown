@@ -1,5 +1,50 @@
 # Agent Session and Platform Handoff
 
+## WIN-003M partial: scroll frame-pacing proxy
+
+Updated: 2026-12-03 (America/Denver). Previous PRs #123–125 are merged;
+`develop` was clean/current at `268d46f`, with green CI. State revision 1128
+had no recovery work and selected WIN-003M. Work is on
+`feat/win-003m-scroll-pacing`; no PR has been opened.
+
+Implementation commit `4acddaa` adds native page/wheel input probes, verified
+6,000-DIP movement, rendering intervals, row churn, optional desktop-wide DWM
+statistics, Python aggregation and negative probes. It passed
+`apps/windows/tools/check.py` in full (Debug/Release/installed artifact;
+22 core, 24 document and 28 render tests in each package, smokes, association,
+restoration and all-profile success/negative probes), 46 Python tests and
+`tools/check.py common`. SDK 10.0.403 is in `.build/dotnet`; use the
+`.build/feasibility-venv/Scripts/python.exe` Python. Direct publish also needs
+vswhere's VS Installer directory on PATH.
+
+Five-run page series for all three profiles are preserved in
+[the evidence document](docs/Windows-Release-Evidence.md#win-003m-results).
+Local raw rows, diagnostic logs and thread stacks live in ignored
+`build/windows/win003m/`. Wheel trials initially passed, but batches failed:
+offset zero after 1,215 inputs / 20 s, later watchdog exits, then a
+pointer-movement rejection. A later diagnostic stack showed UIA provider/cache
+work on the UI thread after computer-use inspection. The helper JS session
+was reset afterward. These failures are not timing samples and are disclosed
+in the evidence. Stale pointer hover was hypothesized, not proven.
+
+Later probe hardening adds a post-layout hover nudge, pointer position checks
+and received-wheel diagnostics. Python tests and format verification pass;
+the final native rerun and full wheel series remain unrun. Input-driven work
+is held pending the owner's answer to whether the desktop is in use. Do not
+open a PR until all acceptance checks pass. No release target is waived.
+
+Resume with a fresh context after input availability is clarified. Inspect
+state and this branch, resume WIN-003M through the state helper, then rebuild
+and run the full native checker. Collect five wheel runs/profile after warmup
+without desktop interference; the ignored `.agents/requests/measure_win003m_wheel.py`
+driver prints captured native failures and saves per-run JSON. If the desktop
+is idle and failures persist, inspect received-wheel counts, pointer position,
+foreground state and UIA thread stacks; fix the probe before repeating checks.
+Update evidence identities for the final binary. Follow the normal PR,
+all-channel Grok review, three-review cap, closeout CI, merge commit and clean
+`develop` workflow. WIN-003N remains owner manual work; a platform switch does
+not replace this unfinished valid Windows task.
+
 ## WIN-003K closeout (PR #124)
 
 Updated: 2026-12-03 (America/Denver). PR #123 was confirmed merged and
