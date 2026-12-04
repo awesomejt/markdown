@@ -483,6 +483,46 @@ and [timing structure](https://learn.microsoft.com/en-us/windows/win32/api/dwmap
 Raw numeric rows and summaries are retained locally in ignored
 `build/windows/win003m/scroll-<input>-<profile>[-runN].json`.
 
+Page series, five runs in order (ms). `>16.7` / `>33.3` count callback
+intervals, not dropped physical frames.
+
+| Profile | Run | p50 | p95 | p99 | Max | >16.7 | >33.3 | Intervals | Moved DIPs | Peak rows | Bind / recycle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| prose-1mib | 1 | 16.65 | 18.98 | 22.32 | 22.87 | 74 | 0 | 204 | 6354.67 | 44 | 132 / 126 |
+| prose-1mib | 2 | 16.66 | 19.06 | 23.65 | 23.77 | 77 | 0 | 204 | 6354.67 | 44 | 132 / 126 |
+| prose-1mib | 3 | 16.67 | 17.23 | 22.91 | 24.92 | 79 | 0 | 205 | 6354.67 | 44 | 140 / 126 |
+| prose-1mib | 4 | 16.67 | 17.54 | 23.71 | 33.76 | 80 | 1 | 205 | 6354.67 | 44 | 132 / 126 |
+| prose-1mib | 5 | 16.66 | 20.43 | 25.46 | 29.44 | 88 | 0 | 205 | 6406.67 | 31 | 413 / 379 |
+| prose-5mib | 1 | 16.66 | 18.86 | 21.06 | 41.69 | 61 | 1 | 203 | 6354.67 | 44 | 132 / 126 |
+| prose-5mib | 2 | 16.67 | 18.14 | 23.52 | 53.44 | 73 | 1 | 203 | 6354.67 | 44 | 130 / 126 |
+| prose-5mib | 3 | 16.66 | 18.52 | 25.09 | 46.15 | 75 | 1 | 204 | 6354.67 | 44 | 141 / 126 |
+| prose-5mib | 4 | 16.67 | 17.48 | 21.57 | 41.47 | 67 | 1 | 203 | 6354.67 | 44 | 130 / 126 |
+| prose-5mib | 5 | 16.67 | 17.84 | 22.71 | 46.4 | 73 | 1 | 203 | 6354.67 | 44 | 130 / 126 |
+| long-lines-1mib | 1 | 16.67 | 16.89 | 18.02 | 19.12 | 107 | 0 | 325 | 6164 | 9 | 28 / 23 |
+| long-lines-1mib | 2 | 16.66 | 16.85 | 18.28 | 20.21 | 100 | 0 | 325 | 6164 | 9 | 28 / 23 |
+| long-lines-1mib | 3 | 16.67 | 17.15 | 19.45 | 21.44 | 135 | 0 | 326 | 6164 | 9 | 28 / 23 |
+| long-lines-1mib | 4 | 16.66 | 16.88 | 18.71 | 20.9 | 104 | 0 | 325 | 6164 | 9 | 28 / 23 |
+| long-lines-1mib | 5 | 16.66 | 16.93 | 18.64 | 20.35 | 112 | 0 | 325 | 6164 | 9 | 28 / 23 |
+
+Wheel failures are retained in the local `series.log`, `wheel-series.log`,
+`wheel-diagnostic.log`, `wheel-routing.log` and `wheel-clean.log`: an initial
+failure did not expose captured stderr; a later run observed offset 0 after
+1,215 injected events and 20 seconds. Subsequent diagnostics include a
+40-second watchdog exit and a pointer-movement rejection. A separate
+long-lines wheel trial completed in 13.64 s (p50 16.68 / p95 17.28 / p99
+18.13 / max 19.82 ms; 0 intervals over 33.3 ms); it is not a five-run series.
+A native stack sampled during a later diagnostic run found UI Automation
+provider/cache work on the UI thread. That run followed computer-use
+inspection and is not usable performance evidence. The helper session was
+reset before the pointer-movement rejection.
+
+Post-series probe hardening adds pointer-position rejection, received-wheel
+diagnostics, and a small post-layout pointer nudge to refresh the hover target.
+Stale hover is a hypothesis, not an established fix. These changes still need
+fresh native validation. The owner was asked whether the desktop is in use;
+input-driven work is held pending clarification. Preserve the existing page
+data and collect a full wheel series without desktop interference before review.
+
 ## WIN-003N — Owner manual release checklist
 
 Run against the installed development artifact from
