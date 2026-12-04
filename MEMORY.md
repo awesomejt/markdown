@@ -15,7 +15,9 @@ read.
   cold series and a clean-machine install need the owner (WIN-003N). Next on
   Windows: WIN-003M. No D-016 target is waived; no platform switch is
   needed.
-- WIN-003L adds `measure.py window-memory`. It found that every closed window
+- WIN-003L is complete under D-029 in [PR #125](https://github.com/awesomejt/markdown/pull/125)
+  (Grok review 1 at `ea74967`: 0 blockers, 0 concerns, 2 nits, both fixed at
+  `c626c7a`). It adds `measure.py window-memory`, which found that every closed window
   was retained with its document and rows. `DispatcherQueueTimer` and
   `Window` are not XAML reference-tracked, so a Tick/`Closed`/`Activated`
   handler that captures its owner roots it through the native delegate.
