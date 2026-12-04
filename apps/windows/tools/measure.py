@@ -208,21 +208,23 @@ def slope(values: list[float]) -> float:
 
 
 def memory_series(baseline: dict, entries: list[dict], warmup: int = MEMORY_WARMUP) -> dict:
-    """Baseline, first, final and post-warm-up slope per metric, with a growth verdict."""
+    """Baseline, first, final and slopes per metric. Growing: both the post-warm-up and the
+    second-half slope exceed the limit. Step: only the post-warm-up slope does, as a one-time
+    rise to a new high-water level does."""
     if len(entries) < warmup + 2:
         raise ValueError(f"need more than {warmup + 1} cycles for a post-warm-up slope")
     out = {}
     for name in MEMORY_METRICS:
         values = [entry[name] for entry in entries]
-        growth = slope(values[warmup:])
-        # A step to a new high-water level raises the whole-series slope once; continued growth
-        # also shows in the second half.
+        growth, late = slope(values[warmup:]), slope(values[len(values) // 2:])
         metric = {"baseline": baseline[name], "first": values[0], "after_warmup": values[warmup],
                   "final": values[-1], "max": max(values), "slope_per_cycle": round(growth, 2),
-                  "second_half_slope_per_cycle": round(slope(values[len(values) // 2:]), 2)}
+                  "second_half_slope_per_cycle": round(late, 2)}
         if name in MEMORY_SLOPE_LIMITS:
-            metric["limit_per_cycle"] = MEMORY_SLOPE_LIMITS[name]
-            metric["growing"] = growth > MEMORY_SLOPE_LIMITS[name]
+            limit = MEMORY_SLOPE_LIMITS[name]
+            metric["limit_per_cycle"] = limit
+            metric["growing"] = growth > limit and late > limit
+            metric["step"] = growth > limit and late <= limit
         out[name] = metric
     return out
 
@@ -236,6 +238,8 @@ def memory_summary(profile: str, row: dict) -> dict:
         "document_cycle_ms": spread([entry["cycle_ms"] for entry in row["document_cycles"]]),
         "growing": sorted({name for summary in series.values() for name, metric in summary.items()
                            if metric.get("growing")}),
+        "steps": sorted({name for summary in series.values() for name, metric in summary.items()
+                         if metric.get("step")}),
         **series,
     }
 
@@ -502,7 +506,8 @@ def check_profile_probes(binary: Path, profile: str, doc: Path) -> None:
             raise RuntimeError(f"{profile}: {mode} incorrectly succeeded")
     check_restore_probes(binary, profile, doc)
     # Regression guard: every closed window, with its reader and loader, must be collected.
-    run_measure(binary, "window-memory", doc, extra=("3",))
+    # Python's timeout leaves headroom over the app's 120 s watchdog, so its own diagnostic wins.
+    run_measure(binary, "window-memory", doc, extra=("3",), timeout=60 + 30 * 3)
     print(f"{label} launch/trace/distant jumps, restored session, closed-window release and negative probes passed",
           flush=True)
 

@@ -480,6 +480,7 @@ class WindowMemoryTests(unittest.TestCase):
     def test_growth_after_warmup_is_flagged(self):
         summary = measure.memory_summary("prose-1mib", memory_row(grow_private=5 << 20))
         self.assertEqual(summary["growing"], ["private_bytes"])
+        self.assertEqual(summary["steps"], [])
         self.assertEqual(summary["document_cycles"]["private_bytes"]["slope_per_cycle"], 5 << 20)
         self.assertEqual(summary["document_cycles"]["private_bytes"]["second_half_slope_per_cycle"], 5 << 20)
 
@@ -487,9 +488,12 @@ class WindowMemoryTests(unittest.TestCase):
         row = memory_row()
         for entry in row["document_cycles"][8:]:
             entry["private_bytes"] += 40 << 20
-        metric = measure.memory_summary("prose-5mib", row)["document_cycles"]["private_bytes"]
-        self.assertTrue(metric["growing"])
+        summary = measure.memory_summary("prose-5mib", row)
+        metric = summary["document_cycles"]["private_bytes"]
+        self.assertFalse(metric["growing"])
+        self.assertTrue(metric["step"])
         self.assertEqual(metric["second_half_slope_per_cycle"], 0)
+        self.assertEqual((summary["growing"], summary["steps"]), ([], ["private_bytes"]))
 
     def test_warmup_growth_is_not_a_leak(self):
         row = memory_row()

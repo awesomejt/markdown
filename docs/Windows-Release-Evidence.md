@@ -302,9 +302,11 @@ snapshots. Weak references show whether the closed `ReaderWindow`, its
 in any of these cases: a closed window survives, a core handle is live at
 idle, a window other than the anchor remains, or a cycle did not open and
 reload. The slope is the least-squares growth per cycle after five warm-up
-cycles. A metric is called growing above 64 KiB (private bytes), 8 KiB
-(GC heap), 0.5 (handles) or 0.25 (GDI, USER) per cycle. A second-half slope
-separates a one-time step from continued growth.
+cycles. The limits are 64 KiB (private bytes), 8 KiB (GC heap), 0.5
+(handles) and 0.25 (GDI, USER) per cycle. A metric is growing when both the
+post-warm-up slope and the second-half slope exceed its limit. It is a step
+when only the post-warm-up slope does, as a one-time rise to a new level
+does.
 
 **Defect found and fixed.** The first runs retained every closed window,
 whether it had held a document or not. They also kept its document, render
@@ -367,8 +369,8 @@ session, job or snapshot was live at any idle point. Median document-cycle
 time stayed flat: 449 ms (prose 1 MiB), 1,051 ms (prose 5 MiB) and 366 ms
 (long lines).
 
-Thirty cycles flagged prose private bytes, so both prose profiles were rerun
-for 80 cycles:
+Thirty cycles put prose private bytes over the limit, so both prose
+profiles were rerun for 80 cycles:
 
 | Profile | Cycles | Private bytes | Private slope | GC heap | Handles |
 | --- | --- | --- | --- | --- | --- |
