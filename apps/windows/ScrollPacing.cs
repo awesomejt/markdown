@@ -109,6 +109,7 @@ public static partial class Measurement
         var start = viewer.VerticalOffset;
         var bound = reader.MeasurementRowsBound;
         var unbound = reader.MeasurementRowsUnbound;
+        var received = reader.MeasurementWheelEvents;
         var peak = reader.BoundRows.Count;
         var offsets = new List<double>();
         var intervals = new List<double>();
@@ -180,6 +181,7 @@ public static partial class Measurement
             ["end_offset_dip"] = end,
             ["elapsed_ms"] = elapsed,
             ["input_events"] = events,
+            ["received_input_events"] = reader.MeasurementWheelEvents - received,
             ["rendering_intervals_ms"] = new JsonArray(intervals.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray()),
             ["offset_samples_dip"] = new JsonArray(offsets.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray()),
             ["first_visible_start"] = startEvidence.VisibleFirstIndex,

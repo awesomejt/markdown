@@ -182,6 +182,9 @@ def validate_scroll_row(row: dict, mode: str) -> None:
     events = scroll.get("input_events")
     if type(events) is not int or events < 1:
         raise ValueError("scroll row has no injected input events")
+    received = scroll.get("received_input_events")
+    if expected_input == "wheel" and (type(received) is not int or received < 1):
+        raise ValueError("scroll row has no received wheel input events")
     intervals, offsets = scroll.get("rendering_intervals_ms"), scroll.get("offset_samples_dip")
     if (not isinstance(intervals, list) or not isinstance(offsets, list) or len(offsets) < 2 or
             len(intervals) != len(offsets) - 1 or
@@ -203,9 +206,11 @@ def validate_scroll_row(row: dict, mode: str) -> None:
     dwm = scroll.get("dwm")
     if not isinstance(dwm, dict) or type(dwm.get("available")) is not bool or type(dwm.get("hresult")) is not int:
         raise ValueError("scroll row has invalid DWM evidence")
+    if dwm["available"] != (dwm["hresult"] == 0):
+        raise ValueError("scroll row has inconsistent DWM status")
     if dwm["available"]:
         if (not _finite_number(dwm.get("refresh_hz")) or dwm["refresh_hz"] <= 0 or
-                any(type(dwm.get(name)) is not int or dwm[name] < 0 for name in ("composed_frames", "refreshes"))):
+                any(type(dwm.get(name)) is not int or dwm[name] < 1 for name in ("composed_frames", "refreshes"))):
             raise ValueError("scroll row has incomplete DWM timing")
 
 
