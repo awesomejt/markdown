@@ -181,7 +181,7 @@ public static partial class Measurement
             ["end_offset_dip"] = end,
             ["elapsed_ms"] = elapsed,
             ["input_events"] = events,
-            ["received_input_events"] = reader.MeasurementWheelEvents - received,
+            ["received_input_events"] = wheel ? JsonValue.Create(reader.MeasurementWheelEvents - received) : null,
             ["rendering_intervals_ms"] = new JsonArray(intervals.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray()),
             ["offset_samples_dip"] = new JsonArray(offsets.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray()),
             ["first_visible_start"] = startEvidence.VisibleFirstIndex,

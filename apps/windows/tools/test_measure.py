@@ -194,7 +194,8 @@ def scroll_row(mode="scroll-page"):
     kind = "page" if mode == "scroll-page" else "wheel"
     return {"mode": mode, "scroll": {
         "input_kind": kind, "target_distance_dip": 6000, "start_offset_dip": 12,
-        "end_offset_dip": 6012, "elapsed_ms": 122, "input_events": 8, "received_input_events": 8,
+        "end_offset_dip": 6012, "elapsed_ms": 122, "input_events": 8,
+        "received_input_events": 8 if kind == "wheel" else None,
         "rendering_intervals_ms": [16.0, 17.0, 34.0], "offset_samples_dip": [12, 1800, 4200, 6012],
         "first_visible_start": 0, "first_visible_end": 44, "final_viewport_verified": True,
         "realized_peak": 22, "rows_bound": 30, "rows_unbound": 17,
@@ -203,6 +204,17 @@ def scroll_row(mode="scroll-page"):
 
 
 class ScrollPacingTests(unittest.TestCase):
+    def test_mostly_dropped_wheel_runs_are_rejected(self):
+        for received in (1, 89, 90, 100):
+            row = scroll_row("scroll-wheel")
+            row["scroll"]["input_events"] = 100
+            row["scroll"]["received_input_events"] = received
+            if received < 90:
+                with self.assertRaisesRegex(ValueError, "fewer than 90%"):
+                    measure.validate_scroll_row(row, "scroll-wheel")
+            else:
+                measure.validate_scroll_row(row, "scroll-wheel")
+
     def test_missing_received_wheel_events_and_invalid_dwm_status_are_rejected(self):
         for received in (None, 0):
             row = scroll_row("scroll-wheel")

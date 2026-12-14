@@ -446,8 +446,9 @@ survives. Results are in
 
 WIN-003M adds `python apps/windows/tools/measure.py scroll-page --runs 5`
 and `scroll-wheel`. Each fresh process focuses the document and positions the
-pointer over its viewport, then sends Page Down every 200 ms or wheel deltas
-of -15 every 16 ms until at least 6,000 DIPs have moved. It samples
+pointer over its viewport, then requests Page Down approximately every 200 ms
+or wheel deltas of -15 approximately every 16 ms until at least 6,000 DIPs
+have moved. System timer resolution and dispatcher load can stretch that cadence. It samples
 `CompositionTarget.Rendering` callback intervals and native scroll offsets,
 verifies visible text after scrolling, records delivered wheel events and row bindings/recycles, and
 reports desktop-wide DWM composition counter deltas when available. The tool

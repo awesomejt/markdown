@@ -185,6 +185,10 @@ def validate_scroll_row(row: dict, mode: str) -> None:
     received = scroll.get("received_input_events")
     if expected_input == "wheel" and (type(received) is not int or received < 1):
         raise ValueError("scroll row has no received wheel input events")
+    # Permit at most 10% coalescing/loss; an effectively different input rate
+    # cannot silently enter the same pacing distribution. Named-host runs deliver 100%.
+    if expected_input == "wheel" and received < events * 0.9:
+        raise ValueError("scroll row received fewer than 90% of wheel input events")
     intervals, offsets = scroll.get("rendering_intervals_ms"), scroll.get("offset_samples_dip")
     if (not isinstance(intervals, list) or not isinstance(offsets, list) or len(offsets) < 2 or
             len(intervals) != len(offsets) - 1 or

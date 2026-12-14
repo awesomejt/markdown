@@ -471,7 +471,13 @@ including pauses between page inputs. Sampled offsets must cover the reported
 distance and remain monotonic within 0.5 DIP. Final visible text is checked
 after a 400 ms settle and compositor flush. All thirty runs passed. All wheel
 attempts were received by WinUI (828-829 events/run); page input is verified
-by movement and final text. A stalled-scroll negative probe must exit 1
+by movement and final text. The validator now requires at least 90% wheel
+delivery; all retained rows were revalidated and deliver 100%. Page reports
+now emit `null` for the uninstrumented received-wheel counter; the original
+retained page rows contain 0 for that wheel-only counter, not evidence of
+undelivered Page Down input. Requested cadences are approximate: system timer
+resolution and dispatcher work can stretch `Task.Delay`. These post-review
+changes do not alter the measured input/timing path. A stalled-scroll negative probe must exit 1
 without a success row.
 
 The row peak is sampled at rendering callbacks; binding/recycle counts include
@@ -555,7 +561,7 @@ All five runs in order (ms):
 `apps/windows/tools/check.py` passed Debug, Release and the installed artifact:
 22 core, 24 document and 28 render tests per package, smokes, association,
 restoration, closed-window release, and full-profile success/negative probes.
-`apps/windows/tools/test_measure.py` passes 47 tests, including delivered-wheel
+`apps/windows/tools/test_measure.py` passes 48 tests, including delivered-wheel
 and DWM error regressions. The native checker began before the final Python
 negative cases were added; those final cases were separately rerun, and all
 thirty final measurements use the current stricter validator.
