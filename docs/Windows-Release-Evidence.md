@@ -28,7 +28,7 @@ splits.
 | WIN-003J | Application-cold launch measurement (D-016 700 ms) | Done ([results](#win-003j-results)) |
 | WIN-003K | Warm relaunch of a restored session (D-016 400 ms) | Done ([results](#win-003k-results)) |
 | WIN-003L | Whole-window retained memory across repeated sessions | Done ([results](#win-003l-results)) |
-| **WIN-003M** | **Scroll frame-pacing proxy** | Pending |
+| **WIN-003M** | **Scroll frame-pacing proxy** | Ready for review ([results](#win-003m-results)) |
 | **WIN-003N** | **Owner manual, Narrator, display and clean-machine checklist** | Pending (owner) |
 | **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | Pending |
 | WIN-003 | Aggregate closeout when J to O clear or are owner-decided | Waiting on O |
@@ -62,7 +62,7 @@ viewport text. It is not physical display latency.
 | Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | WIN-003O (confirm) |
 | Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. Not post-boot; `meets_target` null | WIN-003O (5 MiB miss, proxy), WIN-003N (optional system-wide series) |
 | Whole-window retained memory | Repeated-session acceptance (D-016: no numeric budget yet) | `window-memory` (WIN-003L): every closed window was retained until timer, window-event and worker-loop references were fixed. Now every closed window is collected, with no live core handles and flat GDI/USER at idle. Private bytes level off (80 cycles: prose 1 MiB ~112–115 MiB, with a small late drift; prose 5 MiB 173.4 MiB). Residual growth per closed window: GC heap ~2 KiB, kernel handles ~2 (WinUI `Window`). Budget proposed, not adopted | WIN-003O (budget, residuals) |
-| Scroll frame pacing | Requirements metric | Not measured | WIN-003M, then WIN-003O |
+| Scroll frame pacing | Requirements metric | 30 verified proxy runs: medians near 16.7 ms; 5 MiB has 10 intervals over 33.3 ms, maximum 37.4 ms. DWM timing succeeds but sparse counters do not establish physical pacing ([WIN-003M](#win-003m-results)) | WIN-003O (residuals), WIN-003N (physical display) |
 | Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | WIN-003O |
 | Shared core 5 MiB cost | Largest measured contributor | About 358 ms of core work and 143 ms of plan construction after the read (WIN-003C/D) | WIN-003O |
 | Full Narrator pass | Headings, paragraphs, tables, task lists, properties expander | UIA structure and automated smoke checks only | WIN-003N |
@@ -438,15 +438,13 @@ physical pacing and mixed-DPI behavior stay in WIN-003N.
 
 ## WIN-003M results
 
-**Partial:** all five-run page series are recorded below; the wheel series
-is incomplete. The PR remains unopened pending reliable, exclusive-input
-wheel runs and final native validation. No pacing target is waived.
-
-Measured 2026-12-03 on the gap-register host, Release Native AOT from code
-`4acddaa`, SDK 10.0.403 / AOT 10.0.14. The executable SHA-256 is
-`e36db5f3bf3426ab309d2997b8bd1bbf7cc834489691e2b936442213c412a5c1`.
-NVIDIA driver 32.0.16.1088 reports 59 Hz through WMI; the measured callback
-intervals are near 60 Hz. This does not establish the physical display rate.
+Measured 2026-12-14 on the gap-register host (AMD Ryzen 9 5950X, 64 GiB RAM,
+Windows 11 Pro build 26300, RTX 4080 driver 32.0.16.1088). WMI reports 60 Hz.
+Release Native AOT uses SDK 10.0.403 / AOT 10.0.14. Measurement code is
+`8d73e7e`; the executable SHA-256 is
+`fa268285d0156ed82fcfdeec0d9c668d8a482e57728c10c405fb5b6054dcab32`. The checked development package records
+`1fc78d7-dirty`: subsequent changes correct a comment and tighten Python
+validation; the executable identity above is the one used for all thirty runs.
 
 Reproduce after `apps/windows/tools/check.py`, using the repository Python
 and SDK on PATH:
@@ -456,72 +454,119 @@ python apps/windows/tools/measure.py scroll-page --runs 5
 python apps/windows/tools/measure.py scroll-wheel --runs 5
 ```
 
-Each profile/input series has one unreported warmup and five retained runs
-in fresh processes with isolated preferences/recents/restoration and warm
-filesystem caches. The probe focuses the document and puts the pointer over
-its viewport. It temporarily attaches to the foreground input queue for
-activation and detaches before sampling. Page Down uses a 200 ms cadence;
-smooth wheel input uses -15 wheel units every 16 ms. These are requested
-cadences on the UI dispatcher, so delayed input dispatch remains part of the
-observed workload. The run stops after a rendering callback observes at least
-6,000 DIPs of native viewport movement. Page/animation overshoot is retained.
-Sampling includes the pauses between page inputs. Intervals are QPC elapsed
-times between `CompositionTarget.Rendering` callbacks; they measure UI thread
-callback pacing, not individual physical presents. Offsets sampled on those
-callbacks must cover the reported distance and remain monotonic within 0.5 DIP.
-Final visible text is checked after a 400 ms settle and compositor flush.
+Each profile/input series has one unreported warmup and five retained runs in
+fresh processes, with isolated preferences/recents/restoration and warm
+filesystem caches. The owner kept the desktop idle for exclusive input.
+The probe focuses the document, positions the pointer over its viewport and
+performs a small post-layout hover nudge before timing. It temporarily joins
+the foreground input queue for activation, then detaches before sampling.
+Losing foreground or moving the pointer fails the probe. Page Down uses a
+200 ms cadence; wheel input uses -15 units every 16 ms. These are requested
+cadences on the UI dispatcher, so delayed dispatch remains part of the workload.
+
+Sampling stops after a rendering callback observes at least 6,000 DIPs of
+native viewport movement; page/animation overshoot is retained. QPC intervals
+between `CompositionTarget.Rendering` callbacks measure UI callback pacing,
+including pauses between page inputs. Sampled offsets must cover the reported
+distance and remain monotonic within 0.5 DIP. Final visible text is checked
+after a 400 ms settle and compositor flush. All thirty runs passed. All wheel
+attempts were received by WinUI (828-829 events/run); page input is verified
+by movement and final text. A stalled-scroll negative probe must exit 1
+without a success row.
 
 The row peak is sampled at rendering callbacks; binding/recycle counts include
-the final settle. Counts are diagnostic churn, not a claim of exact allocation
-or a bound on every transient native object. DWM timing was unavailable in
-every retained run (`0x88980090`), so no DWM frame counts are fabricated. When
-available, `DwmGetCompositionTimingInfo(NULL)` supplies desktop-wide composition
-and refresh counter deltas, not per-window presented/dropped-frame counts.
-See Microsoft's [function contract](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcompositiontiminginfo)
+the final settle. These are churn diagnostics, not exact allocation counts or
+a bound on every transient native object. Raw numeric rows and summaries are
+retained locally in ignored `build/windows/win003m/resume-dec14/`.
+
+### DWM ABI correction and limits
+
+The earlier 2026-12-03 data is superseded. Independent review found the probe
+used the unpacked 320-byte size for the packed `DWM_TIMING_INFO`. Both installed
+SDK headers (10.0.26100.0 and 10.0.28000.0, `um/dwmapi.h`, `pshpack1.h`)
+define a 292-byte structure. A direct runtime check returned `S_OK` for 292
+and `MILERR_MISMATCHED_SIZE` (`0x88980090`) for 320. The earlier claim that
+DWM statistics were unavailable was a measurement defect, not a host limitation.
+The probe now derives `cbSize` from its corrected layout and fails on size or
+argument errors. Python rejects those errors, inconsistent success status,
+missing wheel delivery and invalid/zero successful DWM counter deltas.
+
+Every retained run returned `S_OK`, roughly 60 Hz, and deltas of 1 for both
+`cFrame` and `cRefresh`. These sparse DWM query results do not corroborate the
+hundreds of UI callbacks as physical frames. `DwmGetCompositionTimingInfo(NULL)`
+is reported as composition-wide timing; it cannot prove per-window presented
+or dropped frames. See Microsoft's
+[function contract](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmgetcompositiontiminginfo)
 and [timing structure](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ns-dwmapi-dwm_timing_info).
 
-Raw numeric rows and summaries are retained locally in ignored
-`build/windows/win003m/scroll-<input>-<profile>[-runN].json`.
+### Final distributions
 
-Page series, five runs in order (ms). `>16.7` / `>33.3` count callback
-intervals, not dropped physical frames.
+Pooled callback intervals across the five runs (ms). Threshold counts are
+callback gaps, not dropped physical frames. No scroll budget or D-016 target
+is waived. Physical pacing and mixed-DPI evidence remain WIN-003N; the 5 MiB
+gaps remain explicit residual evidence for WIN-003O.
 
-| Profile | Run | p50 | p95 | p99 | Max | >16.7 | >33.3 | Intervals | Moved DIPs | Peak rows | Bind / recycle |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| prose-1mib | 1 | 16.65 | 18.98 | 22.32 | 22.87 | 74 | 0 | 204 | 6354.67 | 44 | 132 / 126 |
-| prose-1mib | 2 | 16.66 | 19.06 | 23.65 | 23.77 | 77 | 0 | 204 | 6354.67 | 44 | 132 / 126 |
-| prose-1mib | 3 | 16.67 | 17.23 | 22.91 | 24.92 | 79 | 0 | 205 | 6354.67 | 44 | 140 / 126 |
-| prose-1mib | 4 | 16.67 | 17.54 | 23.71 | 33.76 | 80 | 1 | 205 | 6354.67 | 44 | 132 / 126 |
-| prose-1mib | 5 | 16.66 | 20.43 | 25.46 | 29.44 | 88 | 0 | 205 | 6406.67 | 31 | 413 / 379 |
-| prose-5mib | 1 | 16.66 | 18.86 | 21.06 | 41.69 | 61 | 1 | 203 | 6354.67 | 44 | 132 / 126 |
-| prose-5mib | 2 | 16.67 | 18.14 | 23.52 | 53.44 | 73 | 1 | 203 | 6354.67 | 44 | 130 / 126 |
-| prose-5mib | 3 | 16.66 | 18.52 | 25.09 | 46.15 | 75 | 1 | 204 | 6354.67 | 44 | 141 / 126 |
-| prose-5mib | 4 | 16.67 | 17.48 | 21.57 | 41.47 | 67 | 1 | 203 | 6354.67 | 44 | 130 / 126 |
-| prose-5mib | 5 | 16.67 | 17.84 | 22.71 | 46.4 | 73 | 1 | 203 | 6354.67 | 44 | 130 / 126 |
-| long-lines-1mib | 1 | 16.67 | 16.89 | 18.02 | 19.12 | 107 | 0 | 325 | 6164 | 9 | 28 / 23 |
-| long-lines-1mib | 2 | 16.66 | 16.85 | 18.28 | 20.21 | 100 | 0 | 325 | 6164 | 9 | 28 / 23 |
-| long-lines-1mib | 3 | 16.67 | 17.15 | 19.45 | 21.44 | 135 | 0 | 326 | 6164 | 9 | 28 / 23 |
-| long-lines-1mib | 4 | 16.66 | 16.88 | 18.71 | 20.9 | 104 | 0 | 325 | 6164 | 9 | 28 / 23 |
-| long-lines-1mib | 5 | 16.66 | 16.93 | 18.64 | 20.35 | 112 | 0 | 325 | 6164 | 9 | 28 / 23 |
+| Input | Profile | p50 | p95 | p99 | Max | >16.7 | >33.3 | Intervals |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| page | prose-1mib | 16.67 | 17.0 | 18.8 | 20.57 | 266 | 0 | 1020 |
+| page | prose-5mib | 16.66 | 17.03 | 17.79 | 36.44 | 247 | 5 | 1015 |
+| page | long-lines-1mib | 16.67 | 16.77 | 17.14 | 21.0 | 334 | 0 | 1621 |
+| wheel | prose-1mib | 16.67 | 17.63 | 18.0 | 19.11 | 1880 | 0 | 4077 |
+| wheel | prose-5mib | 16.67 | 17.63 | 18.02 | 37.4 | 1914 | 5 | 4077 |
+| wheel | long-lines-1mib | 16.67 | 17.08 | 17.98 | 18.63 | 1707 | 0 | 4072 |
 
-Wheel failures are retained in the local `series.log`, `wheel-series.log`,
-`wheel-diagnostic.log`, `wheel-routing.log` and `wheel-clean.log`: an initial
-failure did not expose captured stderr; a later run observed offset 0 after
-1,215 injected events and 20 seconds. Subsequent diagnostics include a
-40-second watchdog exit and a pointer-movement rejection. A separate
-long-lines wheel trial completed in 13.64 s (p50 16.68 / p95 17.28 / p99
-18.13 / max 19.82 ms; 0 intervals over 33.3 ms); it is not a five-run series.
-A native stack sampled during a later diagnostic run found UI Automation
-provider/cache work on the UI thread. That run followed computer-use
-inspection and is not usable performance evidence. The helper session was
-reset before the pointer-movement rejection.
+All five runs in order (ms):
 
-Post-series probe hardening adds pointer-position rejection, received-wheel
-diagnostics, and a small post-layout pointer nudge to refresh the hover target.
-Stale hover is a hypothesis, not an established fix. These changes still need
-fresh native validation. The owner was asked whether the desktop is in use;
-input-driven work is held pending clarification. Preserve the existing page
-data and collect a full wheel series without desktop interference before review.
+| Input | Profile | Run | p50 | p95 | p99 | Max | >16.7 | >33.3 | Intervals | Moved DIPs | Peak rows | Bind / recycle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| page | prose-1mib | 1 | 16.66 | 17.37 | 19.61 | 20.57 | 45 | 0 | 204 | 6354.67 | 44 | 128 / 126 |
+| page | prose-1mib | 2 | 16.67 | 16.96 | 17.4 | 17.78 | 52 | 0 | 204 | 6354.67 | 44 | 128 / 126 |
+| page | prose-1mib | 3 | 16.67 | 16.98 | 17.28 | 17.67 | 65 | 0 | 204 | 6354.67 | 44 | 128 / 126 |
+| page | prose-1mib | 4 | 16.67 | 16.98 | 17.14 | 17.3 | 51 | 0 | 204 | 6354.67 | 44 | 128 / 126 |
+| page | prose-1mib | 5 | 16.66 | 17.1 | 18.82 | 18.94 | 53 | 0 | 204 | 6354.67 | 44 | 128 / 126 |
+| page | prose-5mib | 1 | 16.67 | 17.04 | 17.16 | 34.86 | 40 | 1 | 203 | 6354.67 | 44 | 128 / 126 |
+| page | prose-5mib | 2 | 16.66 | 17.02 | 19.0 | 36.44 | 46 | 1 | 203 | 6354.67 | 44 | 128 / 126 |
+| page | prose-5mib | 3 | 16.66 | 17.18 | 18.16 | 34.62 | 55 | 1 | 203 | 6354.67 | 44 | 128 / 126 |
+| page | prose-5mib | 4 | 16.67 | 16.99 | 17.34 | 34.73 | 59 | 1 | 203 | 6354.67 | 44 | 128 / 126 |
+| page | prose-5mib | 5 | 16.66 | 17.02 | 17.23 | 34.63 | 47 | 1 | 203 | 6354.67 | 44 | 128 / 126 |
+| page | long-lines-1mib | 1 | 16.67 | 16.8 | 17.62 | 18.72 | 66 | 0 | 324 | 6164 | 10 | 27 / 23 |
+| page | long-lines-1mib | 2 | 16.67 | 16.76 | 16.83 | 16.97 | 66 | 0 | 324 | 6164 | 10 | 27 / 23 |
+| page | long-lines-1mib | 3 | 16.67 | 16.86 | 18.27 | 21.0 | 64 | 0 | 325 | 6164 | 10 | 27 / 23 |
+| page | long-lines-1mib | 4 | 16.67 | 16.75 | 16.84 | 17.11 | 59 | 0 | 324 | 6164 | 10 | 27 / 23 |
+| page | long-lines-1mib | 5 | 16.67 | 16.77 | 16.84 | 16.96 | 79 | 0 | 324 | 6164 | 10 | 27 / 23 |
+| wheel | prose-1mib | 1 | 16.66 | 17.62 | 17.92 | 18.47 | 365 | 0 | 814 | 6006.89 | 47 | 120 / 117 |
+| wheel | prose-1mib | 2 | 16.68 | 17.61 | 18.03 | 18.26 | 374 | 0 | 814 | 6014.22 | 47 | 120 / 117 |
+| wheel | prose-1mib | 3 | 16.68 | 17.66 | 17.97 | 18.19 | 389 | 0 | 818 | 6006.56 | 47 | 120 / 117 |
+| wheel | prose-1mib | 4 | 16.67 | 17.64 | 17.93 | 19.11 | 378 | 0 | 815 | 6014.57 | 47 | 120 / 117 |
+| wheel | prose-1mib | 5 | 16.68 | 17.66 | 18.16 | 18.73 | 374 | 0 | 816 | 6006.89 | 47 | 120 / 117 |
+| wheel | prose-5mib | 1 | 16.66 | 17.61 | 17.91 | 34.75 | 376 | 1 | 815 | 6007.29 | 47 | 120 / 117 |
+| wheel | prose-5mib | 2 | 16.68 | 17.68 | 18.11 | 35.17 | 381 | 1 | 815 | 6006.62 | 47 | 120 / 117 |
+| wheel | prose-5mib | 3 | 16.67 | 17.65 | 18.02 | 34.48 | 383 | 1 | 815 | 6006.89 | 47 | 120 / 117 |
+| wheel | prose-5mib | 4 | 16.67 | 17.6 | 18.0 | 33.9 | 386 | 1 | 816 | 6006.51 | 47 | 120 / 117 |
+| wheel | prose-5mib | 5 | 16.67 | 17.66 | 18.1 | 37.4 | 388 | 1 | 816 | 6006.74 | 47 | 120 / 117 |
+| wheel | long-lines-1mib | 1 | 16.66 | 17.09 | 17.92 | 18.47 | 327 | 0 | 814 | 6006.73 | 9 | 25 / 23 |
+| wheel | long-lines-1mib | 2 | 16.67 | 17.1 | 18.02 | 18.48 | 342 | 0 | 815 | 6014.1 | 9 | 26 / 23 |
+| wheel | long-lines-1mib | 3 | 16.66 | 17.07 | 17.97 | 18.51 | 360 | 0 | 814 | 6005.2 | 9 | 25 / 23 |
+| wheel | long-lines-1mib | 4 | 16.66 | 17.03 | 18.02 | 18.46 | 324 | 0 | 815 | 6006.62 | 9 | 26 / 23 |
+| wheel | long-lines-1mib | 5 | 16.67 | 17.1 | 17.93 | 18.63 | 354 | 0 | 814 | 6006.92 | 9 | 25 / 23 |
+
+### Validation and earlier failed attempts
+
+`apps/windows/tools/check.py` passed Debug, Release and the installed artifact:
+22 core, 24 document and 28 render tests per package, smokes, association,
+restoration, closed-window release, and full-profile success/negative probes.
+`apps/windows/tools/test_measure.py` passes 47 tests, including delivered-wheel
+and DWM error regressions. The native checker began before the final Python
+negative cases were added; those final cases were separately rerun, and all
+thirty final measurements use the current stricter validator.
+
+Earlier attempts remain in `build/windows/win003m/`: zero movement after
+1,215 injections, watchdog exits and pointer movement were observed before
+exclusive desktop input was confirmed. A later diagnostic stack showed UIA
+provider/cache work after computer-use inspection; it is not performance
+evidence. Stale hover was hypothesized, not established as the sole cause.
+The resumed idle-desktop batch had no failed attempts or discarded outliers.
+No user document content is retained in measurement reports.
 
 ## WIN-003N — Owner manual release checklist
 

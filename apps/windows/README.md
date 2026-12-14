@@ -449,7 +449,7 @@ and `scroll-wheel`. Each fresh process focuses the document and positions the
 pointer over its viewport, then sends Page Down every 200 ms or wheel deltas
 of -15 every 16 ms until at least 6,000 DIPs have moved. It samples
 `CompositionTarget.Rendering` callback intervals and native scroll offsets,
-verifies visible text after scrolling, counts row bindings/recycles, and
+verifies visible text after scrolling, records delivered wheel events and row bindings/recycles, and
 reports desktop-wide DWM composition counter deltas when available. The tool
 retains raw rows and reports per-run and pooled p50/p95/p99/max and counts
 over 16.7/33.3 ms. Keep the desktop idle during the run: losing foreground

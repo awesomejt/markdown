@@ -8,15 +8,15 @@ read.
 
 ## Current posture
 
-- WIN-003M is partial on `feat/win-003m-scroll-pacing` (no PR). Code
-  `4acddaa` passed the full Windows checker (Debug/Release/installed artifact)
-  and common checks; all 15 page measurements are recorded in
-  [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md#win-003m-results).
-  Wheel batches later failed with zero movement, watchdog exits, and pointer
-  interference. Probe hardening adds pointer-movement rejection, received-wheel
-  diagnostics and a post-layout hover nudge; its full native rerun is pending.
-  The owner was asked whether the desktop is in use. Resume this task with
-  exclusive input before review; no pacing target or release gap is waived.
+- WIN-003M is code-ready on `feat/win-003m-scroll-pacing`, pending PR/Grok
+  review. On 2026-12-14, exclusive desktop input allowed all 30 page/wheel
+  measurements to complete. Full Debug/Release/installed-artifact checks and
+  47 Python tests pass. Independent review found and fixed the DWM packed
+  structure size (292 bytes, not 320); the prior unavailable-DWM claim was
+  incorrect. Current reports verify received wheel events and reject bad
+  DWM evidence. Callback medians are near 16.7 ms; 5 MiB has 10 gaps over
+  33.3 ms, max 37.4 ms. Physical pacing and residual disposition remain
+  WIN-003N/O. See [results](docs/Windows-Release-Evidence.md#win-003m-results).
 - WIN-003 remaining release evidence is split (2026-12-03, `patch/` PR) in
   [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md), into
   WIN-003J to N, then WIN-003O (residual disposition), then WIN-003. The

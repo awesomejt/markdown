@@ -1,5 +1,35 @@
 # Agent Session and Platform Handoff
 
+## WIN-003M code-ready (2026-12-14)
+
+Resumed with the owner's confirmation of exclusive idle desktop input.
+`develop` remains `268d46f`; the task branch is
+`feat/win-003m-scroll-pacing`. All thirty final runs (five/profile/input)
+passed with the stricter consumer validator at `8d73e7e`. The full native
+checker passed Debug, Release and installed-artifact tests, smokes,
+association/restoration, and all-profile success/negative probes. There are
+47 passing Python tests. Exact distributions, identity, reproduction and
+limits are in [the evidence](docs/Windows-Release-Evidence.md#win-003m-results).
+
+Independent review exposed the actual DWM ABI defect: packed structure size
+is 292, not 320. The latter returns `MILERR_MISMATCHED_SIZE` (0x88980090),
+which the old probe misclassified as unavailable. Native and Python guards
+now reject that error. All final runs returned S_OK. DWM deltas are sparse
+(1 composition and refresh per run) and do not establish physical pacing.
+The resumed batch had no failed attempts/discarded outliers. 5 MiB has ten
+callback intervals over 33.3 ms (max 37.4 ms); no target is waived.
+
+Next: after common checks, commit/push evidence and state, open the PR into
+`develop`, and wait for Grok across reviews, inline and conversation comments
+(including the owner's confirmed Grok heading). No Grok review has been used.
+Locate the exact PR with `gh pr view feat/win-003m-scroll-pacing` once opened.
+Request another only for significant fixes and respect the three-review cap.
+After approval and passing CI, resume WIN-003M, record a closeout commit,
+wait for its CI, merge with a merge commit, delete the task branches and
+return to clean current `develop`. WIN-003N is next and needs owner manual
+release evidence; WIN-003O waits on it. The earlier partial handoff below is
+historical. No platform switch is needed to finish the current review/merge.
+
 ## WIN-003M partial: scroll frame-pacing proxy
 
 Updated: 2026-12-03 (America/Denver). Previous PRs #123–125 are merged;
