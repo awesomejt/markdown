@@ -14,4 +14,4 @@ crate-type = ["staticlib"]
 [dependencies]
 markdown-core = { path = "../crates/markdown-core", features = ["model-v2"] }
 markdown-ffi = { path = "../crates/markdown-ffi", features = ["model-v2"] }
-serde_json = "=1.0.145"
+serde_json = "=1.0.157"

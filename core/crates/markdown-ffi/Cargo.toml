@@ -13,7 +13,7 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
 markdown-core = { path = "../markdown-core" }
-serde_json = "=1.0.145"
+serde_json = "=1.0.157"
 
 [features]
 model-v2 = ["markdown-core/model-v2"]

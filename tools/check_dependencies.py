@@ -14,7 +14,6 @@ ALLOWED = {"Apache-2.0", "MIT", "Apache-2.0 OR MIT", "MIT OR Apache-2.0"}
 # OR alternatives retain an allowed license; unicode-ident needs Unicode notices.
 REVIEWED = {
     ("memchr", "2.8.3"): "Unlicense OR MIT",
-    ("ryu", "1.0.23"): "Apache-2.0 OR BSL-1.0",
     ("version_check", "0.9.5"): "MIT/Apache-2.0",
     ("unicode-ident", "1.0.27"): "(MIT OR Apache-2.0) AND Unicode-3.0",
     ('icu_collections', '2.4.0'): "Unicode-3.0",
