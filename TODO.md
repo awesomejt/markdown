@@ -666,6 +666,13 @@ CORE-006 no longer carry. The three host chains are independent.
   index (~137 ms on relaunch) with `core-probe`; reduce the measured dominant
   contributor without changing model output, goldens or the C ABI; record
   five-run before/after spreads.
+- **CORE-009 - Patch serde_json for December 2026 advisories.** Update exact
+  pins and the root/fuzz lock graphs to 1.0.157 for RUSTSEC-2026-0649, 0650 and
+  0659; preserve semantic/model/FFI contracts, review dependency licenses and
+  inventories, run full core and Windows validation plus affected-host CI.
+  This small compatible CI repair travels with WIN-003M in PR #126 under
+  the delivery-workflow exception; CORE-009 blocks WIN-003M closeout. No
+  advisory waiver or disposition is added. Obtain Grok review of the patch.
 - **LNX-003H — Collect Linux manual release evidence.** Owner checklist:
   physical keyboard, window controls, About, live portal pickers, Orca,
   mixed-scale display (CAP-14), optional system-wide `drop_caches` series.
