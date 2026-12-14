@@ -1,5 +1,26 @@
 # Agent Session and Platform Handoff
 
+## PR #126: WIN-003M + CORE-009 awaiting Grok review 2 (2026-12-14)
+
+PR #126 (`feat/win-003m-scroll-pacing` into `develop`) carries WIN-003M and
+the CORE-009 `serde_json` 1.0.157 advisory repair. Grok review 1 (one concern,
+two nits) was fixed in `5990cba`; that is the only Grok review used so far.
+After the CORE-009 rebase, the native checker's wheel probe received 0 of 1,222
+injections because `SetCursorPos` gave the fresh window no pointer hit target.
+`6b47bb4` routes the pointer through absolute `SendInput` moves and requires
+proof of `PointerMoved` delivery and a `WindowFromPoint` hit. With the owner's
+idle desktop, three single wheel probes, the full native checker
+(Debug/Release/installed artifact) and a fresh thirty-run page/wheel series
+passed. 48 measure tests pass. Results replace the `8d73e7e` series in
+[the evidence](docs/Windows-Release-Evidence.md#win-003m-results): 5 MiB has
+nine callback gaps over 33.3 ms (max 37.31 ms), and no target is waived.
+
+Active pass: CORE-009 (WIN-003M working task waits on it). Next: request
+Grok review 2 with `/grok review`, address findings (three-review cap), then
+close out CORE-009 and WIN-003M in a closeout commit, wait for green CI,
+merge with a merge commit, delete the branch and return to `develop`.
+WIN-003N needs the owner's manual release evidence; WIN-003O waits on it.
+
 ## WIN-003M code-ready (2026-12-14)
 
 Resumed with the owner's confirmation of exclusive idle desktop input.

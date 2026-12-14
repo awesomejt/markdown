@@ -8,14 +8,16 @@ read.
 
 ## Current posture
 
-- WIN-003M is code-ready on `feat/win-003m-scroll-pacing`, pending PR/Grok
-  review. On 2026-12-14, exclusive desktop input allowed all 30 page/wheel
-  measurements to complete. Full Debug/Release/installed-artifact checks and
-  47 Python tests pass. Independent review found and fixed the DWM packed
+- WIN-003M (PR #126, with CORE-009 `serde_json` 1.0.157) awaits Grok
+  review 2. On 2026-12-14 the scroll probe's pointer moved to real
+  `SendInput` routing with proven `PointerMoved` delivery (`6b47bb4`) after a
+  zero-delivery wheel failure; with exclusive desktop input all 30 page/wheel
+  measurements then passed. Full Debug/Release/installed-artifact checks and
+  48 Python measure tests pass. Independent review found and fixed the DWM packed
   structure size (292 bytes, not 320); the prior unavailable-DWM claim was
   incorrect. Current reports verify received wheel events and reject bad
-  DWM evidence. Callback medians are near 16.7 ms; 5 MiB has 10 gaps over
-  33.3 ms, max 37.4 ms. Physical pacing and residual disposition remain
+  DWM evidence. Callback medians are near 16.7 ms; 5 MiB has 9 gaps over
+  33.3 ms, max 37.31 ms. Physical pacing and residual disposition remain
   WIN-003N/O. See [results](docs/Windows-Release-Evidence.md#win-003m-results).
 - WIN-003 remaining release evidence is split (2026-12-03, `patch/` PR) in
   [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md), into
