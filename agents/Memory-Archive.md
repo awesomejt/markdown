@@ -1452,3 +1452,15 @@ seen on PRs #115 and #116), then WIN-003. PR #118 completes WIN-003F under
 direct owner approval of the Claude substitute review and materializes
 WIN-003G (compiler advisory) and WIN-003H (intra-row retention) before WIN-003.
 The earlier performance measurements and unwaived release gaps remain valid.
+
+## WIN-003M partial posture (superseded 2026-12-14)
+
+- WIN-003M is partial on `feat/win-003m-scroll-pacing` (no PR). Code
+  `4acddaa` passed the full Windows checker (Debug/Release/installed artifact)
+  and common checks; all 15 page measurements are recorded in
+  [Windows-Release-Evidence.md](../docs/Windows-Release-Evidence.md#win-003m-results).
+  Wheel batches later failed with zero movement, watchdog exits, and pointer
+  interference. Probe hardening adds pointer-movement rejection, received-wheel
+  diagnostics and a post-layout hover nudge; its full native rerun is pending.
+  The owner was asked whether the desktop is in use. Resume this task with
+  exclusive input before review; no pacing target or release gap is waived.

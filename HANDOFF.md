@@ -1,5 +1,97 @@
 # Agent Session and Platform Handoff
 
+## PR #126 closeout: WIN-003M + CORE-009 complete (2026-12-14)
+
+Grok review 2 on PR #126 at `9fea0a9` found 0 blockers, 0 concerns and 2 nits:
+standing approval under D-029. All nine checks are green on `9fea0a9`; the
+first `macos-native` attempt failed only the relaunch reading-position check on
+unchanged macOS code and passed on rerun (noted on the PR; watch for
+recurrence). Nits for later: rethrow the scroll probe's pointer-arrival
+`TimeoutException` with a specific routing message, and note that CORE-009
+also refreshed the stale fuzz lock (`sha2-asm`, `cc`, `find-msvc-tools`,
+`shlex`). State revision 1145: CORE-009 and WIN-003M completed, no active
+pass, lease or working task. This closeout commit goes on the PR branch; after
+its CI, merge with a merge commit, delete the branch and return to `develop`.
+
+Next: WIN-003N needs the owner's manual release evidence (keyboard, window
+controls, About, Narrator, mixed DPI, clean machine); WIN-003O waits on it.
+Other eligible tasks: MAC-003E/F (macOS), LNX-003H (Linux, owner).
+
+## WIN-003M code-ready (2026-12-14)
+
+Resumed with the owner's confirmation of exclusive idle desktop input.
+`develop` remains `268d46f`; the task branch is
+`feat/win-003m-scroll-pacing`. All thirty final runs (five/profile/input)
+passed with the stricter consumer validator at `8d73e7e`. The full native
+checker passed Debug, Release and installed-artifact tests, smokes,
+association/restoration, and all-profile success/negative probes. There are
+47 passing Python tests. Exact distributions, identity, reproduction and
+limits are in [the evidence](docs/Windows-Release-Evidence.md#win-003m-results).
+
+Independent review exposed the actual DWM ABI defect: packed structure size
+is 292, not 320. The latter returns `MILERR_MISMATCHED_SIZE` (0x88980090),
+which the old probe misclassified as unavailable. Native and Python guards
+now reject that error. All final runs returned S_OK. DWM deltas are sparse
+(1 composition and refresh per run) and do not establish physical pacing.
+The resumed batch had no failed attempts/discarded outliers. 5 MiB has ten
+callback intervals over 33.3 ms (max 37.4 ms); no target is waived.
+
+Next: after common checks, commit/push evidence and state, open the PR into
+`develop`, and wait for Grok across reviews, inline and conversation comments
+(including the owner's confirmed Grok heading). No Grok review has been used.
+Locate the exact PR with `gh pr view feat/win-003m-scroll-pacing` once opened.
+Request another only for significant fixes and respect the three-review cap.
+After approval and passing CI, resume WIN-003M, record a closeout commit,
+wait for its CI, merge with a merge commit, delete the task branches and
+return to clean current `develop`. WIN-003N is next and needs owner manual
+release evidence; WIN-003O waits on it. The earlier partial handoff below is
+historical. No platform switch is needed to finish the current review/merge.
+
+## WIN-003M partial: scroll frame-pacing proxy
+
+Updated: 2026-12-03 (America/Denver). Previous PRs #123–125 are merged;
+`develop` was clean/current at `268d46f`, with green CI. State revision 1128
+had no recovery work and selected WIN-003M. Work is on
+`feat/win-003m-scroll-pacing`; no PR has been opened.
+
+Implementation commit `4acddaa` adds native page/wheel input probes, verified
+6,000-DIP movement, rendering intervals, row churn, optional desktop-wide DWM
+statistics, Python aggregation and negative probes. It passed
+`apps/windows/tools/check.py` in full (Debug/Release/installed artifact;
+22 core, 24 document and 28 render tests in each package, smokes, association,
+restoration and all-profile success/negative probes), 46 Python tests and
+`tools/check.py common`. SDK 10.0.403 is in `.build/dotnet`; use the
+`.build/feasibility-venv/Scripts/python.exe` Python. Direct publish also needs
+vswhere's VS Installer directory on PATH.
+
+Five-run page series for all three profiles are preserved in
+[the evidence document](docs/Windows-Release-Evidence.md#win-003m-results).
+Local raw rows, diagnostic logs and thread stacks live in ignored
+`build/windows/win003m/`. Wheel trials initially passed, but batches failed:
+offset zero after 1,215 inputs / 20 s, later watchdog exits, then a
+pointer-movement rejection. A later diagnostic stack showed UIA provider/cache
+work on the UI thread after computer-use inspection. The helper JS session
+was reset afterward. These failures are not timing samples and are disclosed
+in the evidence. Stale pointer hover was hypothesized, not proven.
+
+Later probe hardening adds a post-layout hover nudge, pointer position checks
+and received-wheel diagnostics. Python tests and format verification pass;
+the final native rerun and full wheel series remain unrun. Input-driven work
+is held pending the owner's answer to whether the desktop is in use. Do not
+open a PR until all acceptance checks pass. No release target is waived.
+
+Resume with a fresh context after input availability is clarified. Inspect
+state and this branch, resume WIN-003M through the state helper, then rebuild
+and run the full native checker. Collect five wheel runs/profile after warmup
+without desktop interference; the ignored `.agents/requests/measure_win003m_wheel.py`
+driver prints captured native failures and saves per-run JSON. If the desktop
+is idle and failures persist, inspect received-wheel counts, pointer position,
+foreground state and UIA thread stacks; fix the probe before repeating checks.
+Update evidence identities for the final binary. Follow the normal PR,
+all-channel Grok review, three-review cap, closeout CI, merge commit and clean
+`develop` workflow. WIN-003N remains owner manual work; a platform switch does
+not replace this unfinished valid Windows task.
+
 ## WIN-003K closeout (PR #124)
 
 Updated: 2026-12-03 (America/Denver). PR #123 was confirmed merged and

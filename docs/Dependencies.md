@@ -46,14 +46,13 @@ Choosing a project license does not change third-party licenses.
 | quote | 1.0.47 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/quote/1.0.47) |
 | ref-cast | 1.0.27 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/ref-cast/1.0.27) |
 | ref-cast-impl | 1.0.27 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/ref-cast-impl/1.0.27) |
-| ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 | [crates.io](https://crates.io/crates/ryu/1.0.23) |
 | schemars | 1.0.4 | MIT | [crates.io](https://crates.io/crates/schemars/1.0.4) |
 | schemars_derive | 1.0.4 | MIT | [crates.io](https://crates.io/crates/schemars_derive/1.0.4) |
 | serde | 1.0.228 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/serde/1.0.228) |
 | serde_core | 1.0.228 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/serde_core/1.0.228) |
 | serde_derive | 1.0.228 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/serde_derive/1.0.228) |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/serde_derive_internals/0.29.1) |
-| serde_json | 1.0.145 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/serde_json/1.0.145) |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/serde_json/1.0.157) |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/sha2/0.10.9) |
 | sha2-asm | 0.6.4 | MIT | [crates.io](https://crates.io/crates/sha2-asm/0.6.4) |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/shlex/2.0.1) |
@@ -77,6 +76,7 @@ Choosing a project license does not change third-party licenses.
 | zerotrie | 0.2.5 | Unicode-3.0 | [crates.io](https://crates.io/crates/zerotrie/0.2.5) |
 | zerovec | 0.11.9 | Unicode-3.0 | [crates.io](https://crates.io/crates/zerovec/0.11.9) |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | [crates.io](https://crates.io/crates/zerovec-derive/0.11.7) |
+| zmij | 1.0.23 | MIT | [crates.io](https://crates.io/crates/zmij/1.0.23) |
 
 CORE-006A adds the workspace crate markdown-ffi (the hand-written C ABI). It
 depends only on markdown-core and the already-pinned serde_json, so no package
@@ -118,6 +118,15 @@ it is disabled in the default library build but included in CI/metadata policy
 checks. The table is the full resolved all-feature graph, not a claim that every
 optional/target-specific package ships in each app.
 
+CORE-009 pins serde_json at 1.0.157, resolving RUSTSEC-2026-0649 and
+RUSTSEC-2026-0650 (and the earlier patched RUSTSEC-2026-0659). This compatible
+update replaces `ryu` 1.0.23 with `zmij` 1.0.23 (MIT; Rust 1.71 minimum; the
+named build host uses Rust 1.99.1). The root lock remains 63 crates.io packages.
+The Linux host lock remains 64 and has no direct serde_json entry because its
+staged shared core inherits the root package; the fuzz lock is 58 packages,
+including the existing Apple-target sha2-asm closure. No license-policy
+exception was added.
+
 CORE-007 enables sha2's `asm` feature only on `aarch64-apple-*` so Apple
 Silicon uses hardware SHA-2. That target pulls in runtime `sha2-asm` 0.6.4
 (MIT) plus its build-only `cc` / `find-msvc-tools` / `shlex` crates; Windows
@@ -134,13 +143,14 @@ crates.io. Other sources require deliberate policy review. Cargo.lock pins the
 graph; origin approval is a separate constraint.
 
 CORE-002A reviewed these exact additional declarations: `Unlicense OR MIT`
-(memchr), `Apache-2.0 OR BSL-1.0` (ryu), `MIT/Apache-2.0` (version_check,
-which supplies both license texts), and `(MIT OR Apache-2.0) AND Unicode-3.0`
-(unicode-ident). Exceptions are scoped to each reviewed package and version in the
-inventory above, and regression tests reject other packages, versions and
-expressions. This is not a general SPDX-expression evaluator. The OR alternatives provide an already permitted
-MIT/Apache option; unicode-ident additionally carries Unicode notices. Preserve
-its included LICENSE-UNICODE in eventual distribution inventories. See
+(memchr), `MIT/Apache-2.0` (version_check, which supplies both license texts),
+and `(MIT OR Apache-2.0) AND Unicode-3.0` (unicode-ident). CORE-009 adds
+`zmij` 1.0.23 (MIT) within the existing policy. Exceptions are scoped to each
+reviewed package and version in the inventory above, and regression tests reject
+other packages, versions and expressions. This is not a general SPDX-expression
+evaluator. The OR alternatives provide an already permitted MIT/Apache option;
+unicode-ident additionally carries Unicode notices. Preserve its included
+LICENSE-UNICODE in eventual distribution inventories. See
 [Cargo license declarations](https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields)
 and [Unicode License V3](https://www.unicode.org/license.txt).
 
@@ -169,9 +179,9 @@ package without a license file fails the build.
 Linked: bitflags, block-buffer, cfg-if, cpufeatures, crypto-common, digest,
 form_urlencoded, generic-array, the seven icu_* packages, idna, idna_adapter,
 itoa, libc, litemap, markdown-core, markdown-ffi, memchr, percent-encoding,
-potential_utf, pulldown-cmark, ryu, serde, serde_core, serde_json, sha2,
+potential_utf, pulldown-cmark, serde, serde_core, serde_json, sha2,
 sha2-asm, smallvec, stable_deref_trait, tinystr, typenum, unicase, url,
-utf8_iter, writeable, yoke, zerofrom, zerotrie and zerovec, at the versions
+utf8_iter, writeable, yoke, zerofrom, zerotrie, zerovec and zmij, at the versions
 in the table.
 
 Not linked (compile-time or optional only): cc, displaydoc, dyn-clone,
@@ -264,9 +274,9 @@ and inventory.json) inside the published app and local development artifact
 Rust packages linked: bitflags, block-buffer, cfg-if, cpufeatures, crypto-common,
 digest, form_urlencoded, generic-array, the seven icu_* packages, idna,
 idna_adapter, itoa, litemap, markdown-core, markdown-ffi, memchr, percent-encoding,
-potential_utf, pulldown-cmark, ryu, serde, serde_core, serde_json, sha2, smallvec,
+potential_utf, pulldown-cmark, serde, serde_core, serde_json, sha2, smallvec,
 stable_deref_trait, tinystr, typenum, unicase, url, utf8_iter, writeable, yoke,
-zerofrom, zerotrie, zerovec.
+zerofrom, zerotrie, zerovec, zmij.
 
 ## Windows shell NuGet graph
 

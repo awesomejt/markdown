@@ -8,12 +8,28 @@ read.
 
 ## Current posture
 
+- WIN-003M and CORE-009 (`serde_json` 1.0.157) are complete under D-029 in
+  [PR #126](https://github.com/awesomejt/markdown/pull/126) (Grok review 2 at
+  `9fea0a9`: 0 blockers, 0 concerns, 2 nits recorded for later: give the
+  pointer-arrival timeout a specific routing message; note that CORE-009 also
+  refreshed the stale fuzz lock's `sha2-asm` closure). One `macos-native`
+  relaunch reading-position failure on unchanged macOS code passed on rerun;
+  watch for recurrence. On 2026-12-14 the scroll probe's pointer moved to real
+  `SendInput` routing with proven `PointerMoved` delivery (`6b47bb4`) after a
+  zero-delivery wheel failure; with exclusive desktop input all 30 page/wheel
+  measurements then passed. Full Debug/Release/installed-artifact checks and
+  48 Python measure tests pass. Independent review found and fixed the DWM packed
+  structure size (292 bytes, not 320); the prior unavailable-DWM claim was
+  incorrect. Current reports verify received wheel events and reject bad
+  DWM evidence. Callback medians are near 16.7 ms; 5 MiB has 9 gaps over
+  33.3 ms, max 37.31 ms. Physical pacing and residual disposition remain
+  WIN-003N/O. See [results](docs/Windows-Release-Evidence.md#win-003m-results).
 - WIN-003 remaining release evidence is split (2026-12-03, `patch/` PR) in
   [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md), into
   WIN-003J to N, then WIN-003O (residual disposition), then WIN-003. The
   agent shell is not elevated and Windows Sandbox is absent, so a system-wide
   cold series and a clean-machine install need the owner (WIN-003N). Next on
-  Windows: WIN-003M. No D-016 target is waived; no platform switch is
+  Windows: WIN-003N (owner), then WIN-003O. No D-016 target is waived; no platform switch is
   needed.
 - WIN-003L is complete under D-029 in [PR #125](https://github.com/awesomejt/markdown/pull/125)
   (Grok review 1 at `ea74967`: 0 blockers, 0 concerns, 2 nits, both fixed at
