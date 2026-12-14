@@ -28,7 +28,7 @@ splits.
 | WIN-003J | Application-cold launch measurement (D-016 700 ms) | Done ([results](#win-003j-results)) |
 | WIN-003K | Warm relaunch of a restored session (D-016 400 ms) | Done ([results](#win-003k-results)) |
 | WIN-003L | Whole-window retained memory across repeated sessions | Done ([results](#win-003l-results)) |
-| **WIN-003M** | **Scroll frame-pacing proxy** | Ready for review ([results](#win-003m-results)) |
+| WIN-003M | Scroll frame-pacing proxy | Done ([results](#win-003m-results)) |
 | **WIN-003N** | **Owner manual, Narrator, display and clean-machine checklist** | Pending (owner) |
 | **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | Pending |
 | WIN-003 | Aggregate closeout when J to O clear or are owner-decided | Waiting on O |
