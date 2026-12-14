@@ -208,6 +208,8 @@ def validate_scroll_row(row: dict, mode: str) -> None:
         raise ValueError("scroll row has invalid DWM evidence")
     if dwm["available"] != (dwm["hresult"] == 0):
         raise ValueError("scroll row has inconsistent DWM status")
+    if (dwm["hresult"] & 0xFFFFFFFF) in (0x88980090, 0x80070057):
+        raise ValueError("scroll row has invalid DWM timing ABI")
     if dwm["available"]:
         if (not _finite_number(dwm.get("refresh_hz")) or dwm["refresh_hz"] <= 0 or
                 any(type(dwm.get(name)) is not int or dwm[name] < 1 for name in ("composed_frames", "refreshes"))):

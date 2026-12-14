@@ -196,8 +196,8 @@ public static partial class Measurement
 
     private static void CheckDwmLayout(int result)
     {
-        // DWM_E_INVALID_PARAMETER means our ABI/cbSize is wrong, not unavailable
-        // composition statistics. Never silently publish that as optional evidence.
+        // MILERR_MISMATCHED_SIZE / E_INVALIDARG indicate a bad ABI/cbSize, not
+        // unavailable composition statistics. Never silently publish those as optional evidence.
         if (result == unchecked((int)0x88980090) || result == unchecked((int)0x80070057))
             throw new InvalidOperationException($"Invalid DWM timing ABI (HRESULT 0x{result:X8})");
     }

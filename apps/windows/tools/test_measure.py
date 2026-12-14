@@ -210,6 +210,8 @@ class ScrollPacingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "received wheel"):
                 measure.validate_scroll_row(row, "scroll-wheel")
         for evidence in ({"available": False, "hresult": 0},
+                         {"available": False, "hresult": 0x88980090 - 0x100000000},
+                         {"available": False, "hresult": 0x80070057 - 0x100000000},
                          {"available": True, "hresult": -1},
                          {"available": True, "hresult": 0, "refresh_hz": 60, "composed_frames": 0, "refreshes": 0}):
             row = scroll_row()
