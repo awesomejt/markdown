@@ -20,8 +20,9 @@ public static partial class Measurement
     }
 
     // dwmapi.h uses pack(1). Only composition-wide fields are meaningful with HWND=NULL.
-    // Full native size is 320 bytes; retain unused fields as reserved storage.
-    [StructLayout(LayoutKind.Explicit, Size = 320)]
+    // Packed native size is 292 bytes (320 would be the unpacked x64 size).
+    // Retain unused fields as reserved storage.
+    [StructLayout(LayoutKind.Explicit, Size = 292)]
     private struct PacingDwm
     {
         [FieldOffset(0)] public uint Size;
@@ -122,8 +123,9 @@ public static partial class Measurement
             peak = Math.Max(peak, reader.BoundRows.Count);
             firstFrame.TrySetResult();
         };
-        var beforeDwm = new PacingDwm { Size = 320 };
+        var beforeDwm = new PacingDwm { Size = (uint)Marshal.SizeOf<PacingDwm>() };
         var beforeHr = DwmGetCompositionTimingInfo(0, ref beforeDwm);
+        CheckDwmLayout(beforeHr);
         var clock = Stopwatch.StartNew();
         var events = 0;
         Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += rendering;
@@ -145,8 +147,9 @@ public static partial class Measurement
         finally { Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= rendering; }
         var elapsed = clock.Elapsed.TotalMilliseconds;
         var end = offsets[^1];
-        var afterDwm = new PacingDwm { Size = 320 };
+        var afterDwm = new PacingDwm { Size = (uint)Marshal.SizeOf<PacingDwm>() };
         var afterHr = DwmGetCompositionTimingInfo(0, ref afterDwm);
+        CheckDwmLayout(afterHr);
         // Verify actual bound text after input/animation settles, outside the sampled interval.
         await Task.Delay(400);
         await PresentedFrameAsync();
@@ -163,6 +166,8 @@ public static partial class Measurement
         };
         if (beforeHr == 0 && afterHr == 0)
         {
+            if (afterDwm.Frame < beforeDwm.Frame || afterDwm.Refresh < beforeDwm.Refresh)
+                throw new InvalidOperationException("DWM composition counters reset during scroll measurement");
             dwm["refresh_hz"] = afterDwm.RefreshDenominator == 0 ? 0 : (double)afterDwm.RefreshNumerator / afterDwm.RefreshDenominator;
             dwm["composed_frames"] = afterDwm.Frame - beforeDwm.Frame;
             dwm["refreshes"] = afterDwm.Refresh - beforeDwm.Refresh;
@@ -185,5 +190,13 @@ public static partial class Measurement
             ["rows_unbound"] = reader.MeasurementRowsUnbound - unbound,
             ["dwm"] = dwm,
         };
+    }
+
+    private static void CheckDwmLayout(int result)
+    {
+        // DWM_E_INVALID_PARAMETER means our ABI/cbSize is wrong, not unavailable
+        // composition statistics. Never silently publish that as optional evidence.
+        if (result == unchecked((int)0x88980090) || result == unchecked((int)0x80070057))
+            throw new InvalidOperationException($"Invalid DWM timing ABI (HRESULT 0x{result:X8})");
     }
 }
