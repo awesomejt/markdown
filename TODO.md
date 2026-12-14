@@ -688,6 +688,14 @@ CORE-006 no longer carry. The three host chains are independent.
   closed its [investigation](docs/Windows-Launch-Investigation.md) in
   WIN-003A–I and is split into WIN-003J, K, L, M and N, then WIN-003O and
   WIN-003; see [Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md).
+- **DESK-003A — Add native application icons across desktop platforms.** After
+  DESK-002 and before DESK-003 closeout, create a consistent application icon
+  asset (with clear license/provenance) and wire platform-native icon formats
+  into each desktop app and its installable artifact: Windows (`.ico` / WinUI
+  app and shortcut icons), macOS (`.icns` / `AppIcon` in `Markdown.app` and
+  DMG), and Linux (scalable SVG and PNG hicolor icons referenced by the
+  `.desktop` entry and tarball/installer). Split per-platform delivery tasks
+  before implementation if work spans multiple OS hosts.
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -959,7 +967,7 @@ LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
-HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003
+HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003A -> DESK-003
 DESK-002 -> IOS-001 -> IOS-002
 DESK-002 -> ADV-001/ADV-003/ADV-004
 DESK-002 -> ADV-005 -> ADV-002
