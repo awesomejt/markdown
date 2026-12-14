@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Markdown.Windows.Render;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 
 namespace Markdown.Windows;
 
@@ -14,7 +15,9 @@ public static partial class Measurement
     {
         [FieldOffset(0)] public uint Type;
         [FieldOffset(8)] public ushort Key;
+        [FieldOffset(8)] public int MouseX;
         [FieldOffset(12)] public uint KeyFlags;
+        [FieldOffset(12)] public int MouseY;
         [FieldOffset(16)] public int WheelDelta;
         [FieldOffset(20)] public uint MouseFlags;
     }
@@ -47,8 +50,11 @@ public static partial class Measurement
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AttachThreadInput(uint from, uint to, [MarshalAs(UnmanagedType.Bool)] bool attach);
     [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetCursorPos(int x, int y);
+    private static partial int GetSystemMetrics(int index);
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(PacingPoint point);
+    [LibraryImport("user32.dll")]
+    private static partial nint GetAncestor(nint window, uint flags);
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetCursorPos(out PacingPoint point);
@@ -73,6 +79,28 @@ public static partial class Measurement
         }
     }
 
+    private static void MovePacingPointer(PacingPoint point)
+    {
+        // SetCursorPos alone can update cursor coordinates without refreshing the
+        // new XAML window's input hit target. Send a real absolute MOVE through
+        // the input stream, normalized over the entire multi-monitor desktop.
+        var left = GetSystemMetrics(76); // SM_XVIRTUALSCREEN
+        var top = GetSystemMetrics(77);
+        var width = GetSystemMetrics(78);
+        var height = GetSystemMetrics(79);
+        if (width <= 1 || height <= 1 || point.X < left || point.X >= (long)left + width ||
+            point.Y < top || point.Y >= (long)top + height)
+            throw new InvalidOperationException("Scroll input point is outside the active desktop");
+        var input = new PacingInput
+        {
+            MouseX = (int)Math.Round((point.X - (double)left) * 65535 / (width - 1)),
+            MouseY = (int)Math.Round((point.Y - (double)top) * 65535 / (height - 1)),
+            MouseFlags = 0x8000 | 0x4000 | 0x0001, // ABSOLUTE | VIRTUALDESK | MOVE
+        };
+        if (SendInput(1, in input, 40) != 1)
+            throw new InvalidOperationException("Scroll pointer MOVE injection failed");
+    }
+
     private static async Task<JsonObject> ScrollPacingAsync(ReaderControl reader, string mode)
     {
         var wheel = mode == "scroll-wheel";
@@ -94,17 +122,32 @@ public static partial class Measurement
             new global::Windows.Foundation.Point(viewer.ActualWidth / 2, viewer.ActualHeight / 2));
         var scale = reader.XamlRoot.RasterizationScale;
         var point = new PacingPoint { X = (int)(center.X * scale), Y = (int)(center.Y * scale) };
-        if (!ClientToScreen(reader.WindowHandle, ref point) || !SetCursorPos(point.X, point.Y))
+        if (!ClientToScreen(reader.WindowHandle, ref point))
             throw new InvalidOperationException("Cannot position pointer over scroll viewport");
         await Task.Delay(300);
-        // Fresh windows can reuse the previous probe's pointer position. Force a
-        // pointer move after activation/layout so WinUI refreshes its hit target.
-        _ = SetCursorPos(point.X + 5, point.Y);
-        await Task.Delay(50);
-        _ = SetCursorPos(point.X, point.Y);
-        await Task.Delay(50);
+        // Prove that this document receives native pointer input before sampling;
+        // cursor coordinates and foreground ownership alone do not prove routing.
+        var pointerArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        PointerEventHandler moved = (_, args) =>
+        {
+            var local = args.GetCurrentPoint(viewer).Position;
+            if (local.X >= 0 && local.Y >= 0 && local.X < viewer.ViewportWidth && local.Y < viewer.ViewportHeight)
+                pointerArrived.TrySetResult();
+        };
+        reader.DocumentList.AddHandler(UIElement.PointerMovedEvent, moved, handledEventsToo: true);
+        try
+        {
+            MovePacingPointer(new PacingPoint { X = point.X + 5, Y = point.Y });
+            await Task.Delay(50);
+            MovePacingPointer(point);
+            await pointerArrived.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.Delay(50);
+        }
+        finally { reader.DocumentList.RemoveHandler(UIElement.PointerMovedEvent, moved); }
         if (GetForegroundWindow() != reader.WindowHandle)
             throw new InvalidOperationException("Scroll window is not foreground");
+        if (GetAncestor(WindowFromPoint(point), 2) != reader.WindowHandle) // GA_ROOT
+            throw new InvalidOperationException("Scroll input point does not hit the probe window");
         var startEvidence = reader.MeasurementViewportEvidence(0);
         var start = viewer.VerticalOffset;
         var bound = reader.MeasurementRowsBound;
