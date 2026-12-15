@@ -31,11 +31,11 @@ CORE-007 lives in [macOS-Launch-Investigation.md](macOS-Launch-Investigation.md)
 | --- | --- | --- | --- |
 | Warm LS launch to first text | D-016 ≤ 400 ms, ≥5 runs | Misses; see warm baseline below | MAC-003G |
 | Cold LS launch to first text | D-016 ≤ 700 ms, ≥5 runs | Unmeasured (`measure.py launch --cold`) | MAC-003E |
-| VoiceOver Document properties | Readable group + key/value labels | Unverified manually | MAC-003F |
-| VoiceOver first line near end of 5 MiB | Note pause; `accessibilityLine(for:)` layout cost | Automated note 3.6 s once; VoiceOver unconfirmed | MAC-003F |
+| VoiceOver Document properties | Readable group + key/value labels | Deferred to post-MVP by owner decision (D-039) | Deferred (D-039) |
+| VoiceOver first line near end of 5 MiB | Note pause; `accessibilityLine(for:)` layout cost | Automated note 3.6 s once; manual VoiceOver deferred to post-MVP (D-039) | Deferred (D-039) |
 | About Markdown appearance / credits | Contract + commit lines, no paths | Automated smoke only | MAC-003F |
 | Real Finder install into `/Applications` | Drag from development DMG | Stand-in Applications folder only | MAC-003F |
-| Quarantined download / second Mac | Gatekeeper path for unsigned artifact | Untested | MAC-003F |
+| Quarantined download / second Mac | Gatekeeper path for unsigned artifact | Deferred to pre-release/post-MVP by owner decision (D-039) | Deferred (D-039) |
 | Mixed-scale display / pacing (CAP-14) | Named-host evidence | Unmeasured | MAC-003G |
 | Footprint after external refreshes | Tracked open budget | Measured growth; disposition open | MAC-003G |
 
@@ -138,10 +138,10 @@ items that need it. Record dated notes in the table.
 | # | Check | How | Result |
 | --- | --- | --- | --- |
 | 1 | About Markdown | Markdown → About Markdown: version, `model-v2 (ABI v1, anchor v1)`, core package id, source commit; no filesystem paths | _pending_ |
-| 2 | Document properties + VoiceOver | Open a file with front matter; expand Document properties; with VoiceOver, confirm the group and key/value labels | _pending_ |
-| 3 | VoiceOver 5 MiB end line | Open `build/fixtures/performance/prose-5mib.md`; move VoiceOver near the end; note first-line pause and whether scrolling stays usable | _pending_ |
+| 2 | Document properties + VoiceOver | Open a file with front matter; expand Document properties; with VoiceOver, confirm the group and key/value labels | _deferred (D-039, 2026-12-14)_ |
+| 3 | VoiceOver 5 MiB end line | Open `build/fixtures/performance/prose-5mib.md`; move VoiceOver near the end; note first-line pause and whether scrolling stays usable | _deferred (D-039, 2026-12-14)_ |
 | 4 | Real `/Applications` install | Drag `Markdown.app` from the development DMG into `/Applications` (not a stand-in folder); launch from there; remove when done | _pending_ |
-| 5 | Quarantine / Gatekeeper | On a second Mac if available, download the unsigned zip/DMG so quarantine attaches; record Gatekeeper refusal and Privacy & Security allow path. If no second Mac, mark blocked with reason | _pending_ |
+| 5 | Quarantine / Gatekeeper | On a second Mac if available, download the unsigned zip/DMG so quarantine attaches; record Gatekeeper refusal and Privacy & Security allow path. If no second Mac, mark blocked with reason | _deferred (D-039, 2026-12-14)_ |
 
 Optional cross-checks from [apps/macos/README.md](../apps/macos/README.md)
 manual items 1–11 remain useful but are not re-listed here unless a regression

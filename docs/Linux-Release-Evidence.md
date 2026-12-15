@@ -50,7 +50,7 @@ Every launch value is a GTK `after-paint` proxy, not compositor presentation.
 | Shared core session and anchor index | Largest measured contributors | Anchor index 138 → 30 ms, off the relaunch critical path; `core_callback` ~287–290 ms remains the largest interval, spread across validation, text and allocation (CORE-008) | LNX-003I |
 | Physical keyboard, window controls, About appearance | Manual release check | Agent smokes only | LNX-003H |
 | Live desktop portal file and folder pickers | Manual release check | Agent smokes only | LNX-003H |
-| Real Orca session | Readable headings, paragraphs, tables, properties | AT-SPI tree checks only; off-screen structural navigation deferred to ADV-001 (D-035) | LNX-003H |
+| Real Orca session | Readable headings, paragraphs, tables, properties | AT-SPI tree checks only; manual Orca pass deferred to post-MVP by owner decision (D-039, extending D-035) | Deferred (D-039) |
 | Mixed-scale displays and frame pacing (CAP-14) | Named-host evidence | Unmeasured | LNX-003H, then LNX-003I |
 | System-wide cold cache (optional) | Owner `drop_caches` series | Not run; needs `sudo` | LNX-003H |
 
@@ -169,7 +169,7 @@ product change becomes a focused follow-up task.
 | 2 | Window controls | Minimize, maximize, resize, close and a second window | _pending_ |
 | 3 | About appearance | Version, `model-v2 (ABI v1, anchor v1)`, core package id and source commit; no filesystem paths | _pending_ |
 | 4 | Portal pickers | Open a file and a folder through the live desktop portal | _pending_ |
-| 5 | Orca reading | With Orca running, read headings, a paragraph, a table and the Properties expander; note any 5 MiB pause | _pending_ |
+| 5 | Orca reading | With Orca running, read headings, a paragraph, a table and the Properties expander; note any 5 MiB pause | _deferred (D-039, 2026-12-14)_ |
 | 6 | Mixed-scale display (CAP-14) | Move a 5 MiB document between monitors at different scales; note blur, relayout and scrolling smoothness | _pending_ (blocked if only one display) |
 | 7 | Optional system-wide cold series | With `sudo`, drop caches before each of five `window-launch-trace` runs per profile, using the LNX-003G procedure | _optional_ |
 

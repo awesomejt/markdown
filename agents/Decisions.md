@@ -866,3 +866,35 @@ count. A state/docs closeout on a green head skips native host jobs even when
 it updates an app README. Fixtures, specs, core prose and nested app Markdown
 stay conservative build inputs. Milestone merges into `main` are unchanged
 (D-030).
+
+## D-039 — Defer manual screen-reader and clean-machine install checks to post-MVP
+
+**Date:** 2026-12-14 (America/Denver)
+
+**Status:** accepted by owner
+
+**Context:** Manual release-evidence checklists (`WIN-003N`, `MAC-003F`,
+`LNX-003H`) included live screen-reader passes (Narrator on Windows, VoiceOver
+on macOS, Orca on Linux) and clean second-machine / Sandbox / quarantined
+Gatekeeper installation checks. Automated UIA, VoiceOver and AT-SPI structural
+checks already run and pass in CI, and the owner does not require live
+screen-reader verification or second-machine clean-install verification to
+close the initial desktop MVP gate (`DESK-002`).
+
+**Decision:** The project owner directed on 2026-12-14 that, across **Windows,
+macOS and Linux**:
+
+1. **Manual screen-reader / accessibility passes** (Narrator in `WIN-003N`,
+   VoiceOver properties and 5 MiB end-line checks in `MAC-003F`, Orca in
+   `LNX-003H`) are deferred to post-MVP (`DESK-003` / `ADV-001`). Existing
+   automated UIA, VoiceOver and AT-SPI checks remain active in CI.
+2. **Clean second-machine / Sandbox / quarantined Gatekeeper install
+   verification** (`WIN-003N` row 6, `MAC-003F` row 5, and any equivalent
+   clean-machine check) is deferred to pre-release distribution / post-MVP.
+
+**Consequences:** `WIN-003N`, `MAC-003F` and `LNX-003H` mark those rows
+deferred by owner decision (D-039) rather than blocking `WIN-003`, `MAC-003`,
+`LNX-003` or `DESK-002`. Automated accessibility regression tests stay intact.
+This decision does not waive D-016 numeric performance targets or other manual
+checklist items (keyboard, window controls, About, live pickers, `/Applications`
+drag-install, mixed-DPI or macOS `sudo purge` cold launch).
