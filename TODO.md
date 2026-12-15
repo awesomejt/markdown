@@ -749,9 +749,10 @@ CORE-006 no longer carry. The three host chains are independent.
   and measurement uncertainty (D-040).
 - **DESK-003M — Bound Windows repeated-window memory growth.** After DESK-002,
   diagnose sustained 1 MiB prose private-byte growth and track the WinUI
-  kernel-handle residue. Retain the idle private-byte ceilings (128 MiB for
-  1 MiB and 192 MiB for 5 MiB), late private-byte slope (64 KiB/cycle), GC
-  limit (8 KiB/cycle) and automated collection/core-handle guard (D-041).
+  kernel-handle residue. Use task evaluation thresholds of 128 MiB (1 MiB
+  fixtures) and 192 MiB (5 MiB) at idle, 64 KiB/cycle late private-byte
+  slope and 8 KiB/cycle GC heap. D-016 has no numeric memory budget.
+  Preserve the automated collection/core-handle guard (D-041).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -950,9 +951,11 @@ They stay open until fixed or explicitly accepted; none is waived.
   so both prose profiles still miss; verified end/start/middle jumps take at
   most 33.37 ms.
   [WIN-003O](docs/Windows-Release-Evidence.md#win-003o-warm-launch-rebaseline)
-  measures current production external launch at 312.21 / 644.53 / 287.80 ms
-  medians in the same profile order. Both 1 MiB series fit the 400 ms frame
-  proxy target, and 5 MiB still misses. D-040 accepts the Windows MVP probe
+  measures production external launch medians of 312.21–361.25 ms for prose
+  1 MiB, 644.53–745.87 ms for prose 5 MiB and 287.80–326.99 ms for long
+  lines, including the fresh comparison runs for restored startup. Both
+  1 MiB profiles fit the 400 ms frame-proxy target, and 5 MiB still misses.
+  D-040 accepts the Windows MVP probe
   and tracks the 5 MiB startup misses and the intermittent 1 MiB prose
   restored-session misses in DESK-003K.
   Linux `window-launch` is now measured end-to-end

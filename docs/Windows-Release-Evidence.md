@@ -53,6 +53,13 @@ run from process spawn through WinUI layout, two
 fragment 0 viewport text and restoration probes verify the saved top
 fragment. Physical display latency remains unmeasured.
 
+Fresh-launch rows use the dedicated batch. In the restored-session batch,
+separate fresh `external-launch` runs on the same binary also verified
+viewport text. Across both batches the prose medians ranged from
+312.21 to 361.25 ms (1 MiB) and 644.53 to 745.87 ms (5 MiB). The 5 MiB
+fresh maximum was 763.86 ms across all series. Use both batches when
+comparing later measurements. [Both sets of spreads](#win-003o-restored-session-rebaseline).
+
 | Gap | Target / expectation | Current evidence | Owner |
 | --- | --- | --- | --- |
 | Warm launch, prose 1 MiB | D-016 ≤ 400 ms | `external-launch` 305.75 / 312.21 / 326.63, within; diagnostic `window-launch` 387.29 / 396.79 / 408.25, misses ([WIN-003O](#win-003o-warm-launch-rebaseline)) | Within on primary probe (D-040) |
@@ -62,7 +69,7 @@ fragment. Physical display latency remains unmeasured.
 | Warm relaunch of a restored session | D-016 ≤ 400 ms | [WIN-003O repeat](#win-003o-restored-session-rebaseline): all long-line runs within 400 ms, two of 20 prose 1 MiB runs over (403.66 and 420.18 ms), all prose 5 MiB runs over (max 1,100.08 ms) | DESK-003K (5 MiB and intermittent 1 MiB misses, D-040) |
 | Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | Within on accepted proxy (D-040); physical timing in DESK-003L |
 | Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. System-wide cold was unmeasured and `meets_target` is null | DESK-003K (5 MiB application-cold miss, D-040) |
-| Whole-window retained memory | Repeated-session acceptance (D-016) | [WIN-003O repeat](#win-003o-retained-memory-repeat): all closed windows, readers and loaders collected; zero core handles at idle. Private bytes peak at 121.52 / 173.60 / 98.00 MiB (prose 1 MiB / prose 5 MiB / long lines). Prose 1 MiB still grows at 71.24 KiB per document cycle late in the 160-cycle series, above the proposed 64 KiB. GC heap grows about 2 KiB and kernel handles about 2 per closed window | Residue accepted for MVP (D-041); DESK-003M |
+| Whole-window retained memory | Repeated-session acceptance (D-016 has no numeric memory budget) | [WIN-003O repeat](#win-003o-retained-memory-repeat): all closed windows, readers and loaders collected; zero core handles at idle. Private bytes peak at 121.52 / 173.60 / 98.00 MiB (prose 1 MiB / prose 5 MiB / long lines). Prose 1 MiB still grows at 71.24 KiB per document cycle late in the 160-cycle series, above the 64 KiB/cycle DESK-003M evaluation threshold. GC heap grows about 2 KiB and kernel handles about 2 per closed window | Residue accepted for MVP (D-041); DESK-003M |
 | Scroll frame pacing | Requirements metric | 30 verified proxy runs: medians near 16.7 ms; 5 MiB has 9 intervals over 33.3 ms, maximum 37.31 ms. DWM timing succeeds but sparse counters do not establish physical pacing ([WIN-003M](#win-003m-results)) | Proxy accepted for MVP (D-040); physical pacing in DESK-003L |
 | Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | Proxy accepted for MVP (D-040); physical timing in DESK-003L |
 | Shared core 5 MiB cost | Largest measured contributor | About 358 ms of core work and 143 ms of plan construction after the read (WIN-003C/D) | DESK-003K |
@@ -620,7 +627,8 @@ targets after DESK-002.
 
 [D-041](../agents/Decisions.md#d-041--accept-measured-windows-repeated-window-residue-for-mvp)
 accepts the measured retained-memory residue for Windows MVP and tracks it
-in DESK-003M. The follow-up retains the proposed limits. The automated guard
+in DESK-003M. The follow-up uses the previously proposed limits as evaluation
+thresholds. D-016 has no numeric memory budget. The automated guard
 requires each closed window, reader and loader to be collected, with zero
 live core handles at idle.
 
@@ -725,6 +733,31 @@ within 0.02 objects per cycle of zero. Kernel handles continued to grow
 through both document and empty-window series, consistent with WIN-003L's
 bare WinUI window control. Folder workspaces, search, images, Settings and
 Recent Items were outside this repeat.
+
+### WIN-003O report fingerprints
+
+The following SHA-256 digests identify the retained host reports by filename.
+The tables above record the release evidence in the repository.
+
+| Report in `build/windows/win003o/` | SHA-256 |
+| --- | --- |
+| `external-launch-long-lines-1mib.json` | `d1f5debb1e00cb7d53587f8be60af11859d6b6548086a2f3e692c6ffaa180211` |
+| `external-launch-prose-1mib.json` | `19b63444a6e5863cba288c5005ec5ee9d73a0c11908315ac8d77cefaf26e150f` |
+| `external-launch-prose-5mib.json` | `f9e5b217c6ea0a6fda05aba3696ac606c12eca9a54e60ac0bd08615379e3bac4` |
+| `restore-launch-long-lines-1mib-deep.json` | `04cce93c21401e3c617eb43c413f40d4a75b4e71a5ee0ad0ed351406fe7513a0` |
+| `restore-launch-long-lines-1mib-start.json` | `faf6949d4e099c452a7289525a5479f5468898f922d006b7a11e48cda8142d8e` |
+| `restore-launch-prose-1mib-deep.json` | `f3432203c5c430cc49afe1edc848fa0c82b5b17ad9d4c7c3b7367b1d82d713ec` |
+| `restore-launch-prose-1mib-deep-repeat.json` | `5e2291fd04b9b61008c428bc7aeadc88ffc784a96a7659a2415f11e6a60b54cc` |
+| `restore-launch-prose-1mib-start.json` | `de65798e199298284fed0bef303401da9b39c4c31d1b1bd0eff3c1e2bf588196` |
+| `restore-launch-prose-1mib-start-repeat.json` | `c67fe13ec70e75ca738c2e7ce889c023f628021e867797bc49a057d0a9fe63c4` |
+| `restore-launch-prose-5mib-deep.json` | `7e068927922d5364288694b3a139aac0ead48f60b9fede3b39a9477b929d2ad1` |
+| `restore-launch-prose-5mib-start.json` | `3b2f2ae8990c7fdc1eb7f9e8d28edc212cb8fc22501c07361b13daccfe575737` |
+| `window-launch-long-lines-1mib.json` | `5a72fb24692aa9818a840f01958bed17d6df49f85d9ac9591c69f6e26004f63a` |
+| `window-launch-prose-1mib.json` | `16ba37576772531cd7a047688d4304b7d406e3e527c34ff4d685cc1ead5406df` |
+| `window-launch-prose-5mib.json` | `a556cb88f4746fdef9380fdc268314c74c84b9dc1a5c5c99b13da91682a15110` |
+| `window-memory-long-lines-1mib.json` | `ba15d6bade04e1ca5e1d26773b23d5bbb27af05db570e121c118aac9d24b6ce7` |
+| `window-memory-prose-1mib.json` | `e2822466af73ba9373c62fb5b942570d2141c882401c123f9f9f435327779f4d` |
+| `window-memory-prose-5mib.json` | `948321c81584729d7c299973d9b816aa0da13e556961d0504e92ea63d8600862` |
 
 ## Relationship to DESK-002
 

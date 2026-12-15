@@ -906,8 +906,10 @@ drag-install, mixed-DPI or macOS `sudo purge` cold launch).
 **Status:** accepted by owner
 
 **Context.** The WIN-003O rebaseline showed that every production fresh
-launch of the two 1 MiB fixtures fit the 400 ms frame-proxy target. The
-5 MiB prose fixture exceeded the target in every warm fresh run and in the
+launch of the two 1 MiB fixtures fit the 400 ms frame-proxy target. Prose
+1 MiB medians spanned 312.21 to 361.25 ms across the dedicated batch and
+the fresh comparison runs for restored startup. Prose 5 MiB medians spanned
+644.53 to 745.87 ms. The 5 MiB fixture exceeded the target in every warm fresh run and in the
 earlier restored runs. Two of five application-cold production runs also
 exceeded 700 ms. Scroll callback timing showed nine 5 MiB gaps over 33.3 ms,
 with a 37.31 ms maximum.
@@ -946,10 +948,11 @@ within 8 KiB per cycle, while about two WinUI kernel handles per closed
 window continued to accumulate.
 
 **Decision.** Accept the measured residue for Windows MVP and track it in
-DESK-003M after DESK-002. Retain the private-byte ceilings, proposed
-64 KiB/cycle late private-byte slope and 8 KiB/cycle GC heap limit for the
-follow-up. Track the WinUI kernel-handle residue and preserve the
-automated collection and core-handle guard.
+DESK-003M after DESK-002. Evaluate that task against the previously proposed
+private-byte ceilings, 64 KiB/cycle late private-byte slope and 8 KiB/cycle
+GC heap limit. D-016 has no numeric memory budget. Track the WinUI
+kernel-handle residue and preserve the automated collection and
+core-handle guard.
 
 **Consequences.** The sustained 1 MiB slope remains an open measurement and
 optimization item. Acceptance covers the sampled repeated single-document
