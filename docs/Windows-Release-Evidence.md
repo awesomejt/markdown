@@ -30,8 +30,8 @@ splits.
 | WIN-003L | Whole-window retained memory across repeated sessions | Done ([results](#win-003l-results)) |
 | WIN-003M | Scroll frame-pacing proxy | Done ([results](#win-003m-results)) |
 | WIN-003N | Owner manual, display and checklist evidence (D-039 deferrals) | Done ([results](#win-003n--owner-manual-release-checklist)) |
-| **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | [Evidence and owner decisions](#win-003o--residual-disposition-inputs) |
-| WIN-003 | Aggregate closeout when J to O clear or are owner-decided | Waiting on O |
+| WIN-003O | Residual D-016, memory, presentation and display disposition | Done ([evidence and owner decisions](#win-003o--residual-disposition-inputs)) |
+| WIN-003 | Aggregate Windows MVP evidence | Done ([closeout](#win-003-aggregate-closeout)) |
 
 Joins: `WIN-003J`, `WIN-003K`, `WIN-003L`, `WIN-003M` and `WIN-003N` each lead
 to `WIN-003O`, and `WIN-003O → WIN-003`. The existing `WIN-003H → WIN-003`
@@ -759,8 +759,16 @@ The tables above record the release evidence in the repository.
 | `window-memory-prose-1mib.json` | `e2822466af73ba9373c62fb5b942570d2141c882401c123f9f9f435327779f4d` |
 | `window-memory-prose-5mib.json` | `948321c81584729d7c299973d9b816aa0da13e556961d0504e92ea63d8600862` |
 
-## Relationship to DESK-002
+## WIN-003 aggregate closeout
 
-DESK-002 stays blocked on MAC-003, WIN-003 and LNX-003. Closing WIN-003 needs
-evidence from J to O or owner decisions, recorded here. It does not waive
-macOS or Linux release evidence.
+WIN-003 closes on the named Windows host with the measurements and owner
+dispositions above. D-039 covers the deferred manual screen-reader and
+clean-machine checks. D-040 covers launch and pacing evidence, the retained
+D-016 targets and deferred startup misses. D-041 covers the measured
+repeated-window memory residue and follow-up thresholds. The local Debug,
+Release and relocated installed-artifact suite passed at the measured
+source commit. The [WIN-003O PR](https://github.com/awesomejt/markdown/pull/129)
+records the evidence validation, review and closeout.
+
+DESK-002 still requires MAC-003 and LNX-003. The Windows follow-ups
+DESK-003K/L/M are gated by DESK-002.
