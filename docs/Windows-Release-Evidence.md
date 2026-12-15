@@ -29,8 +29,8 @@ splits.
 | WIN-003K | Warm relaunch of a restored session (D-016 400 ms) | Done ([results](#win-003k-results)) |
 | WIN-003L | Whole-window retained memory across repeated sessions | Done ([results](#win-003l-results)) |
 | WIN-003M | Scroll frame-pacing proxy | Done ([results](#win-003m-results)) |
-| **WIN-003N** | **Owner manual, Narrator, display and clean-machine checklist** | Pending (owner) |
-| **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | Pending |
+| WIN-003N | Owner manual, display and checklist evidence (D-039 deferrals) | Done ([results](#win-003n--owner-manual-release-checklist)) |
+| **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | **Next** |
 | WIN-003 | Aggregate closeout when J to O clear or are owner-decided | Waiting on O |
 
 Joins: `WIN-003J`, `WIN-003K`, `WIN-003L`, `WIN-003M` and `WIN-003N` each lead
@@ -65,11 +65,11 @@ viewport text. It is not physical display latency.
 | Scroll frame pacing | Requirements metric | 30 verified proxy runs: medians near 16.7 ms; 5 MiB has 9 intervals over 33.3 ms, maximum 37.31 ms. DWM timing succeeds but sparse counters do not establish physical pacing ([WIN-003M](#win-003m-results)) | WIN-003O (residuals), WIN-003N (physical display) |
 | Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | WIN-003O |
 | Shared core 5 MiB cost | Largest measured contributor | About 358 ms of core work and 143 ms of plan construction after the read (WIN-003C/D) | WIN-003O |
-| Full Narrator pass | Headings, paragraphs, tables, task lists, properties expander | UIA structure and automated smoke checks only | WIN-003N |
-| Physical keyboard, window controls, About | Manual release check | Agent smokes only | WIN-003N |
-| Mixed-DPI monitor moves | CAP-14 named-host evidence | Unmeasured | WIN-003N, then WIN-003O |
-| Clean second machine and SmartScreen | Downloaded ZIP with Mark of the Web, install, launch, uninstall | Installed-artifact checks on the development host only | WIN-003N |
-| System-wide cold cache (optional) | Owner admin standby-list purge series | Not run; needs elevation | WIN-003N |
+| Full Narrator pass | Headings, paragraphs, tables, task lists, properties expander | UIA structure and automated smoke checks only; manual Narrator pass deferred to post-MVP by owner decision (D-039) | Deferred (D-039) |
+| Physical keyboard, window controls, About | Manual release check | Verified 2026-12-14 on installed `6aea45a-dirty`: window controls, About, Open/Reload/Select All/Copy/Sidebar/Recents/Find Next-Prev pass; Dark theme (`DESK-003E`), Settings DPI clipping (`DESK-003C`), `Ctrl++`/`Ctrl+-` + stray `Ctrl+O` tooltip (`DESK-003F`), Find focus theft + Escape deselect (`DESK-003J`), sidebar selection sync (`DESK-003D`) and NAS/UNC rejection (`DESK-003B`) logged post-MVP | Done (`DESK-003B`–`J`) |
+| Mixed-DPI monitor moves | CAP-14 named-host evidence | Verified 2026-12-14 at 100% vs 150%: transitions cleanly between monitors and snaps to destination scale | WIN-003O (confirm) |
+| Clean second machine and SmartScreen | Downloaded ZIP with Mark of the Web, install, launch, uninstall | Installed-artifact checks on development host only; clean second-machine / Sandbox check deferred to pre-release/post-MVP by owner decision (D-039) | Deferred (D-039) |
+| System-wide cold cache (optional) | Owner admin standby-list purge series | Skipped (optional); `WIN-003J` application-cold series recorded | WIN-003O |
 
 ## WIN-003J — Cold launch scope
 
@@ -590,20 +590,21 @@ No user document content is retained in measurement reports.
 
 ## WIN-003N — Owner manual release checklist
 
-Run against the installed development artifact from
-`apps/windows/tools/check.py` on the named host. Record dated pass, fail or
-blocked notes. A finding that needs a product change becomes a focused
-follow-up task.
+Run on **2026-12-14** by the owner against the installed development artifact
+(`Markdown-0.1.0-6aea45a6b843-dirty-windows-x64.zip`, installed via `install.ps1`
+to `%LOCALAPPDATA%\MarkdownDev`) on the named host (AMD Ryzen 9 5950X, Windows
+11 Pro build 26300, RTX 4080). Findings that need product changes are queued as
+focused post-MVP tasks (`DESK-003B`–`DESK-003J`, `ADV-006`) per owner direction.
 
 | # | Check | How | Result |
 | --- | --- | --- | --- |
-| 1 | Physical keyboard | Open, Reload, find, outline, text scale, theme, select all and copy shortcuts | _pending_ |
-| 2 | Window controls | Minimize, maximize, snap, resize, close, New Window and a second instance | _pending_ |
-| 3 | About appearance | Version, model/ABI/anchor versions, core package id and source commit; no filesystem paths | _pending_ |
-| 4 | Narrator reading | With Narrator on, read headings by level, a paragraph, a table, a task list and the properties expander; note any pause on 5 MiB | _pending_ |
-| 5 | Mixed-DPI moves (CAP-14) | Set one display to a different scale, move a 5 MiB document between displays, and scroll; note blur, relayout and smoothness | _pending_ |
-| 6 | Clean second machine | Download the release ZIP with Mark of the Web on a machine (or Windows Sandbox) without the SDKs; run `install.ps1`, note SmartScreen and execution-policy prompts, launch, open a document, uninstall | _pending_ (blocked without a second machine or Sandbox) |
-| 7 | Optional system-wide cold series | From an elevated shell, empty the standby list before each of five runs per profile, using the WIN-003J procedure | _optional_ |
+| 1 | Physical keyboard | Open, Reload, find, outline, text scale, theme, select all and copy shortcuts | **2026-12-14 (findings logged):** Open (`Ctrl+O`), Reload (`Ctrl+R`/menu), Sidebar (`Ctrl+B`/menu), Open Recent, Select All (`Ctrl+A`), partial/scroll Copy (`Ctrl+C`), Find Next/Prev, Find in Workspace, and `Ctrl+0` + menu Bigger/Smaller work. Findings queued post-MVP: Dark theme leaves white background/title bar (`DESK-003E`), Settings dialog clipped at 150% DPI (`DESK-003C`), `Ctrl++`/`Ctrl+-` shortcuts broken and stray `Ctrl+O` hover tooltip (`DESK-003F`), Find steals focus after first char and Escape does not deselect (`DESK-003J`), manual Open does not sync workspace sidebar selection (`DESK-003D`), and mapped NAS/UNC locations are rejected (`DESK-003B`). |
+| 2 | Window controls | Minimize, maximize, snap, resize, close, New Window and a second instance | **2026-12-14 Pass:** Move, resize, minimize, maximize, Windows Snap, close, New Window (menu and shortcut), and launching a second instance work as expected. (Empty-window folder-open hint folded into `DESK-003D`.) |
+| 3 | About appearance | Version, model/ABI/anchor versions, core package id and source commit; no filesystem paths | **2026-12-14 Pass:** Help → About dialog works as expected. |
+| 4 | Narrator reading | With Narrator on, read headings by level, a paragraph, a table, a task list and the properties expander; note any pause on 5 MiB | **2026-12-14 Deferred (D-039):** Manual screen-reader pass deferred to post-MVP by owner decision; automated UIA checks remain active in CI. |
+| 5 | Mixed-DPI moves (CAP-14) | Set one display to a different scale, move a 5 MiB document between displays, and scroll; note blur, relayout and smoothness | **2026-12-14 Pass (100% vs 150%):** Window holds its current size/scale until crossing onto the destination monitor and then snaps cleanly to the destination scale. |
+| 6 | Clean second machine | Download the release ZIP with Mark of the Web on a machine (or Windows Sandbox) without the SDKs; run `install.ps1`, note SmartScreen and execution-policy prompts, launch, open a document, uninstall | **2026-12-14 Deferred (D-039):** Deferred to pre-release distribution / post-MVP by owner decision. |
+| 7 | Optional system-wide cold series | From an elevated shell, empty the standby list before each of five runs per profile, using the WIN-003J procedure | **2026-12-14 Skipped (optional):** `WIN-003J` application-cold series retained. |
 
 ## WIN-003O — Residual disposition inputs
 

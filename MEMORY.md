@@ -8,6 +8,23 @@ read.
 
 ## Current posture
 
+- WIN-003N (owner Windows manual release checklist) is complete on 2026-12-14
+  against installed `Markdown-0.1.0-6aea45a6b843-dirty-windows-x64.zip`
+  ([results](docs/Windows-Release-Evidence.md#win-003n--owner-manual-release-checklist)).
+  Window controls, About dialog, mixed-DPI 100%/150% moves (CAP-14), and core
+  keyboard/menu flows passed. Owner decision **D-039** defers manual
+  screen-reader passes (Narrator/VoiceOver/Orca) and clean second-machine /
+  Sandbox / quarantined Gatekeeper install checks to post-MVP across all three
+  desktop OSes (automated UIA/VoiceOver/AT-SPI checks stay in CI). Manual
+  findings and requested post-MVP features are queued after `DESK-002` as
+  `DESK-003A`–`DESK-003J` (icons, Windows NAS/UNC, DPI-aware dialog sizing,
+  workspace sidebar sync, Windows Dark theme background/title bar, zoom
+  shortcuts + stray `Ctrl+O` tooltip, bottom status bar + transient notices,
+  code-block Copy button, tabs/split/tear-out, Find focus theft + debounce +
+  Escape deselect) and `ADV-006` (direct Markdown URLs + companion server).
+  **Next on Windows:** `WIN-003O` (rebaseline warm launch and present residual
+  D-016 / memory / proxy decisions to the owner). Other eligible tasks:
+  `MAC-003E`/`F` (macOS), `LNX-003H` (Linux).
 - WIN-003M and CORE-009 (`serde_json` 1.0.157) are complete under D-029 in
   [PR #126](https://github.com/awesomejt/markdown/pull/126) (Grok review 2 at
   `9fea0a9`: 0 blockers, 0 concerns, 2 nits recorded for later: give the
