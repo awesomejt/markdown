@@ -1,5 +1,26 @@
 # Agent Session and Platform Handoff
 
+## WIN-003N complete and D-039 recorded (2026-12-14)
+
+Owner completed the Windows manual release checklist (`WIN-003N`) on
+2026-12-14 against installed `Markdown-0.1.0-6aea45a6b843-dirty-windows-x64.zip`
+in `%LOCALAPPDATA%\MarkdownDev` (AMD Ryzen 9 5950X, Windows 11 Pro build 26300,
+RTX 4080). Results are recorded in
+[Windows-Release-Evidence.md](docs/Windows-Release-Evidence.md#win-003n--owner-manual-release-checklist):
+window controls, About dialog, mixed-DPI 100%/150% moves (CAP-14), and core
+shortcuts passed; manual findings and owner-requested post-MVP features are
+queued in `project.yaml` and `TODO.md` as `DESK-003A`–`DESK-003J` and `ADV-006`
+(all gated after `DESK-002`). Owner decision **D-039** in
+[agents/Decisions.md](agents/Decisions.md) defers manual screen-reader checks
+(Narrator/VoiceOver/Orca) and clean second-machine/Sandbox/quarantined install
+checks to post-MVP across Windows, macOS and Linux (automated accessibility
+checks remain active in CI).
+
+Next on Windows: **`WIN-003O`** (residual D-016, memory, presentation and
+display disposition) is now eligible — rebaseline warm launch on the current
+software stack, then present the four residual owner decisions before closing
+`WIN-003`. Other eligible tasks: `MAC-003E`/`F` (macOS), `LNX-003H` (Linux).
+
 ## PR #126 closeout: WIN-003M + CORE-009 complete (2026-12-14)
 
 Grok review 2 on PR #126 at `9fea0a9` found 0 blockers, 0 concerns and 2 nits:

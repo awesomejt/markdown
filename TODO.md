@@ -696,6 +696,46 @@ CORE-006 no longer carry. The three host chains are independent.
   DMG), and Linux (scalable SVG and PNG hicolor icons referenced by the
   `.desktop` entry and tarball/installer). Split per-platform delivery tasks
   before implementation if work spans multiple OS hosts.
+- **DESK-003B — Support Windows NAS mapped drives and UNC shares.** Allow
+  user-selected files and folders on mapped network drives and UNC shares
+  (stop rejecting `\\?\UNC\...` handles in `DocumentAccess`, `FolderAccess`,
+  `DocumentResources` and `Recents`) while keeping folder containment,
+  device rejection, activation-refresh fallback and default remote-URL blocks.
+- **DESK-003C — Use DPI-aware content-fitted default dialog and window sizing.**
+  Fix `SettingsWindow`, `RecentItemsWindow` and `ReaderWindow` default sizing
+  on Windows (scale DIPs to physical pixels / fit measured content clamped to
+  display work area so controls are not clipped at 150% DPI), and audit macOS
+  and Linux dialogs at non-100% scales.
+- **DESK-003D — Sync workspace sidebar selection and improve empty-window
+  onboarding.** Update workspace sidebar selection when opening a file via
+  `Ctrl+O`, File menu, Recents or link navigation (expand parent folders if
+  inside the workspace; clear if outside), and mention opening a folder as
+  well as a file in the empty-window placeholder instructions.
+- **DESK-003E — Fix Windows Dark theme root backgrounds and title bar styling.**
+  Apply theme-aware root container backgrounds (`ApplicationPageBackgroundThemeBrush`
+  or `SystemBackdrop`) and Win32 dark title bar styling
+  (`DWMWA_USE_IMMERSIVE_DARK_MODE`) across all Windows windows so Dark theme
+  is not white-on-white.
+- **DESK-003F — Fix Windows zoom keyboard shortcuts and hide stray accelerator
+  tooltip.** Fix `Ctrl+=`, `Ctrl+Shift+=`, `Ctrl+-` and numpad
+  `Ctrl+Add`/`Ctrl+Subtract` shortcuts on Windows, and set
+  `KeyboardAcceleratorPlacementMode.Hidden` on the window root so hovering
+  does not show a floating `Ctrl+O` tooltip.
+- **DESK-003G — Add bottom status bar and transient feedback notices.** Add a
+  bottom status bar showing document stats (word/character count, reading
+  time/WPM, syntax/theme status) plus brief transient notices for silent
+  actions such as Reload and Copy.
+- **DESK-003H — Add Copy button to fenced code and source blocks.** Add a
+  per-block Copy button on fenced code/source blocks with brief confirmation.
+- **DESK-003I — Add tabbed multi-document, split-screen and window tear-out
+  support.** Add native tabs, side-by-side split view, and breaking a tab
+  out into a separate window (plus merging back where native); split per
+  platform before implementation.
+- **DESK-003J — Fix Windows Find focus theft, add search debounce and Escape
+  deselect.** Prevent `ReaderControl.ScrollToFragment` from stealing keyboard
+  focus out of the Find input when highlighting matches, add a short debounce
+  (or Enter-to-search for large workspaces) to Find and Workspace Search, and
+  make `Escape` clear active document selection when Find is closed.
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -729,6 +769,12 @@ CORE-006 no longer carry. The three host chains are independent.
   recommend adoption or further deferral per engine. Split into bounded
   platform/engine delivery tasks before implementation. It lives in the
   desktop-apps state bucket so it need not wait for the entire mobile phase.
+- **ADV-006 — Support direct Markdown URLs and companion document server
+  browsing.** After DESK-002, add explicit user-initiated opening of Markdown
+  documents from `http(s)://` URLs (preserving offline-by-default R5 safety
+  with bounded downloads and explicit remote-asset policy) and a companion
+  document server index/TOC contract so remote Markdown services can be
+  browsed in the sidebar like a local workspace.
 - **Follow-up:** Revisit persistent cross-revision node identity (see D-021).
 
 ## Deferred review findings
@@ -967,9 +1013,9 @@ LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
-HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003A -> DESK-003
+HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003A..J -> DESK-003
 DESK-002 -> IOS-001 -> IOS-002
-DESK-002 -> ADV-001/ADV-003/ADV-004
+DESK-002 -> ADV-001/ADV-003/ADV-004/ADV-006
 DESK-002 -> ADV-005 -> ADV-002
 ```
 
