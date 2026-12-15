@@ -898,3 +898,62 @@ deferred by owner decision (D-039) rather than blocking `WIN-003`, `MAC-003`,
 This decision does not waive D-016 numeric performance targets or other manual
 checklist items (keyboard, window controls, About, live pickers, `/Applications`
 drag-install, mixed-DPI or macOS `sudo purge` cold launch).
+
+## D-040 — Windows MVP presentation evidence and 5 MiB launch deferral
+
+**Date:** 2026-12-14 (America/Denver)
+
+**Status:** accepted by owner
+
+**Context.** The WIN-003O rebaseline showed that every production fresh
+launch of the two 1 MiB fixtures fit the 400 ms frame-proxy target. Prose
+1 MiB medians spanned 312.21 to 361.25 ms across the dedicated batch and
+the fresh comparison runs for restored startup. Prose 5 MiB medians spanned
+644.53 to 745.87 ms. The 5 MiB fixture exceeded the target in every warm fresh run and in the
+earlier restored runs. Two of five application-cold production runs also
+exceeded 700 ms. Scroll callback timing showed nine 5 MiB gaps over 33.3 ms,
+with a 37.31 ms maximum.
+
+**Decision.**
+
+1. Use `external-launch` as the Windows fresh-document launch probe.
+   Keep `window-launch` for diagnostics and `restore-launch` as separate
+   restored-session evidence.
+2. For the Windows MVP, accept verified viewport text with the
+   WinUI/compositor wait for D-012 launch and jump evidence. Accept the
+   scroll callback measurements for the Windows MVP pacing assessment.
+   Track physical presentation and pacing in DESK-003L.
+3. Defer the Windows 5 MiB prose fresh warm, restored warm and
+   application-cold startup misses to DESK-003K after DESK-002. The owner
+   also approved tracking intermittent 1 MiB prose restored-session misses
+   there after two of 20 runs exceeded 400 ms. Retain the D-016 400 ms
+   warm and 700 ms cold targets and report the misses.
+
+**Consequences.** The proxy approval applies to Windows MVP evidence.
+WIN-003J remains application-cold evidence. WIN-003N skipped the optional
+system-wide cold run. See [measurements and gap register](../docs/Windows-Release-Evidence.md).
+
+## D-041 — Accept measured Windows repeated-window residue for MVP
+
+**Date:** 2026-12-14 (America/Denver)
+
+**Status:** accepted by owner
+
+**Context.** WIN-003O verified collection of closed windows, readers and
+loaders and zero live core handles at idle. The repeated-window peaks fit
+the proposed 128 MiB ceilings for the 1 MiB profiles and 192 MiB for
+5 MiB prose. The 1 MiB prose document series still showed 71.24 KiB of
+late private-byte growth per cycle over 160 cycles. The GC heap remained
+within 8 KiB per cycle, while about two WinUI kernel handles per closed
+window continued to accumulate.
+
+**Decision.** Accept the measured residue for Windows MVP and track it in
+DESK-003M after DESK-002. Evaluate that task against the previously proposed
+private-byte ceilings, 64 KiB/cycle late private-byte slope and 8 KiB/cycle
+GC heap limit. D-016 has no numeric memory budget. Track the WinUI
+kernel-handle residue and preserve the automated collection and
+core-handle guard.
+
+**Consequences.** The sustained 1 MiB slope remains an open measurement and
+optimization item. Acceptance covers the sampled repeated single-document
+window workloads. See [repeat results](../docs/Windows-Release-Evidence.md#win-003o-retained-memory-repeat).

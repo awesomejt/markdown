@@ -1,5 +1,28 @@
 # Agent Session and Platform Handoff
 
+## WIN-003O and WIN-003 closeout
+
+[PR #129](https://github.com/awesomejt/markdown/pull/129) records D-040,
+D-041 and the Windows release evidence through the WIN-003 aggregate.
+[Grok review 1](https://github.com/awesomejt/markdown/pull/129#pullrequestreview-6345149581)
+of `5c40e3d` had zero blockers, two concerns and one nit. `b2fcf4f` widened
+the baseline summary to include both fresh batches, clarified the DESK-003M
+thresholds, and added report fingerprints. All nine checks passed on
+`5c40e3d`. The closeout head requires its own green CI.
+
+Local Windows checks passed at `bafccde` with the Release executable
+identified in [the evidence](docs/Windows-Release-Evidence.md#win-003o-warm-launch-rebaseline).
+This includes Debug, Release, relocated installed-artifact and 48 Python
+measurement tests. DESK-003K/L/M track launch misses, physical display
+measurements and memory. D-039 still covers manual screen-reader and
+clean-machine deferrals.
+
+No Windows task is dependency-ready. Use a native macOS host for
+MAC-003E (cold launch) or MAC-003F (remaining manual checks after D-039),
+or a native Linux host for LNX-003H (remaining owner manual checks after
+D-039). Pull current `develop` and run
+`python3 tools/project_state.py --file project.yaml inspect` before work.
+
 ## WIN-003N complete and D-039 recorded (2026-12-14)
 
 Owner completed the Windows manual release checklist (`WIN-003N`) on

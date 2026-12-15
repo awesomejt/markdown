@@ -625,11 +625,11 @@ CORE-006 no longer carry. The three host chains are independent.
 - **WIN-003M — Measure Windows scroll frame-pacing proxy.** Measure page and
   smooth-wheel scrolling on each profile: frame-time percentiles, counts over
   16.7 and 33.3 ms, and row churn. This is a compositor-side proxy only.
-- **WIN-003N — Collect Windows manual release evidence.** Owner checklist:
-  physical keyboard, window controls, About, a full Narrator pass (including
-  the properties expander), mixed-DPI moves (CAP-14), a clean second machine
-  or Sandbox install with Mark of the Web and SmartScreen, and an optional
-  elevated system-wide cold series.
+- **WIN-003N — Collect Windows manual release evidence.** The owner checked
+  keyboard, window controls, About and mixed-DPI moves (CAP-14). D-039
+  defers manual Narrator and clean-machine install checks. The owner skipped
+  the optional elevated system-wide cold series.
+  [Results](docs/Windows-Release-Evidence.md#win-003n--owner-manual-release-checklist).
 - **WIN-003O — Reconcile residual Windows D-016, memory and display gaps.**
   After J to N, take each open gap to a focused task or an owner decision:
   which probe is warm-launch evidence, the D-012 frame proxy, the prose 5 MiB
@@ -736,6 +736,23 @@ CORE-006 no longer carry. The three host chains are independent.
   focus out of the Find input when highlighting matches, add a short debounce
   (or Enter-to-search for large workspaces) to Find and Workspace Search, and
   make `Escape` clear active document selection when Find is closed.
+- **DESK-003K — Bring Windows prose startup within D-016.** After
+  DESK-002, profile the shared-core and render-plan costs and reduce fresh
+  warm, restored warm and application-cold startup latency on the baseline
+  Windows host for 5 MiB prose. Investigate intermittent 1 MiB prose
+  restored-session misses and check both 1 MiB fixtures for regressions.
+  Keep the 400 ms warm and 700 ms cold targets (D-040).
+- **DESK-003L — Measure physical Windows presentation and scroll pacing.**
+  After DESK-002, measure first visible content, off-screen jumps and page
+  and wheel pacing on the named Windows host. Compare physical results with
+  the WinUI/compositor and callback probes and record monitor modes, scaling,
+  and measurement uncertainty (D-040).
+- **DESK-003M — Bound Windows repeated-window memory growth.** After DESK-002,
+  diagnose sustained 1 MiB prose private-byte growth and track the WinUI
+  kernel-handle residue. Use task evaluation thresholds of 128 MiB (1 MiB
+  fixtures) and 192 MiB (5 MiB) at idle, 64 KiB/cycle late private-byte
+  slope and 8 KiB/cycle GC heap. D-016 has no numeric memory budget.
+  Preserve the automated collection/core-handle guard (D-041).
 - **DESK-003 — Desktop refinement.** Prioritize R2 features and platform-specific
   polish after the basic MVP gate.
 
@@ -933,6 +950,14 @@ They stay open until fixed or explicitly accepted; none is waived.
   416.30 / 904.14 / 324.85 ms medians (prose 1 MiB / 5 MiB / long lines),
   so both prose profiles still miss; verified end/start/middle jumps take at
   most 33.37 ms.
+  [WIN-003O](docs/Windows-Release-Evidence.md#win-003o-warm-launch-rebaseline)
+  measures production external launch medians of 312.21–361.25 ms for prose
+  1 MiB, 644.53–745.87 ms for prose 5 MiB and 287.80–326.99 ms for long
+  lines, including the fresh comparison runs for restored startup. Both
+  1 MiB profiles fit the 400 ms frame-proxy target, and 5 MiB still misses.
+  D-040 accepts the Windows MVP probe
+  and tracks the 5 MiB startup misses and the intermittent 1 MiB prose
+  restored-session misses in DESK-003K.
   Linux `window-launch` is now measured end-to-end
   from process spawn to GTK `after-paint` (LNX-002F: `prose-1mib` median
   357.83 ms / max 368.30 ms <= 400 ms; `long-lines-1mib` median
@@ -942,14 +967,17 @@ They stay open until fixed or explicitly accepted; none is waived.
   Windows application-cold (WIN-003J, file-set eviction without elevation,
   production `external-launch`): prose 1 MiB max 504.47 ms and long lines max
   482.28 ms are within 700 ms; prose 5 MiB 688.06 / 698.82 / 729.59 ms misses
-  (two of five over). An optional elevated standby-list series remains in
-  WIN-003N. Linux application-cold (LNX-003G, file-set eviction without
+  (two of five over, deferred under D-040 to DESK-003K). WIN-003N skipped
+  the optional elevated standby-list series. Linux application-cold
+  (LNX-003G, file-set eviction without
   root): prose 1 MiB max 505.21 ms and long lines max 558.65 ms are within
   700 ms; prose 5 MiB 775.02 / 791.77 / 820.86 ms misses; one unexplained
   1,318 ms first-eviction prototype sample is kept. An optional owner
   `drop_caches` series remains in LNX-003H.
-- **Mixed-scale displays and display pacing (CAP-14):** unmeasured on macOS,
-  Windows, and Linux.
+- **Mixed-scale displays and display pacing (CAP-14):** WIN-003N verified
+  Windows moves between 100% and 150% scale. Physical pacing remains
+  unmeasured on Windows and is tracked in DESK-003L. Mixed-scale moves and
+  display pacing remain unmeasured on macOS and Linux.
 - **macOS first VoiceOver line query on 5 MiB:** `accessibilityLine(for:)`
   near the end lays out all earlier text, 3.6 s once (0.7 s for 1 MiB), and
   the footprint then stays near 1 GiB while the document is open. Confirm
@@ -1013,7 +1041,7 @@ LNX-003A -> LNX-003B -> LNX-003C -> LNX-003E -> LNX-003F -> LNX-003
 LNX-003B -> LNX-003D -> LNX-003
 LNX-003G -> LNX-003I; LNX-003H -> LNX-003I; CORE-008 -> LNX-003I -> LNX-003
 MAC-003 + WIN-003 + LNX-003 -> DESK-002
-HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003A..J -> DESK-003
+HARD-001 + all platform 002 aggregates -> DESK-002 -> DESK-003A..M -> DESK-003
 DESK-002 -> IOS-001 -> IOS-002
 DESK-002 -> ADV-001/ADV-003/ADV-004/ADV-006
 DESK-002 -> ADV-005 -> ADV-002

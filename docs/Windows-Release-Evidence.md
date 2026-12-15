@@ -30,8 +30,8 @@ splits.
 | WIN-003L | Whole-window retained memory across repeated sessions | Done ([results](#win-003l-results)) |
 | WIN-003M | Scroll frame-pacing proxy | Done ([results](#win-003m-results)) |
 | WIN-003N | Owner manual, display and checklist evidence (D-039 deferrals) | Done ([results](#win-003n--owner-manual-release-checklist)) |
-| **WIN-003O** | **Residual D-016, memory, presentation and display disposition** | **Next** |
-| WIN-003 | Aggregate closeout when J to O clear or are owner-decided | Waiting on O |
+| WIN-003O | Residual D-016, memory, presentation and display disposition | Done ([evidence and owner decisions](#win-003o--residual-disposition-inputs)) |
+| WIN-003 | Aggregate Windows MVP evidence | Done ([closeout](#win-003-aggregate-closeout)) |
 
 Joins: `WIN-003J`, `WIN-003K`, `WIN-003L`, `WIN-003M` and `WIN-003N` each lead
 to `WIN-003O`, and `WIN-003O → WIN-003`. The existing `WIN-003H → WIN-003`
@@ -47,29 +47,37 @@ scale factors differ is not recorded, and the owner controls those settings.
 ## Gap register
 
 The host is the AMD Ryzen 9 5950X, Windows 11 Pro build 26300, NVIDIA GeForce
-RTX 4080. Each value is min / median / max in ms from the latest five-run
-series. Every launch value is an in-process frame proxy: WinUI layout, two
-`CompositionTarget.Rendering` turns and `DwmFlush`, with verified fragment 0
-viewport text. It is not physical display latency.
+RTX 4080. Three-value timings give min / median / max in ms. Launch times
+run from process spawn through WinUI layout, two
+`CompositionTarget.Rendering` turns and `DwmFlush`. Launch probes verify
+fragment 0 viewport text and restoration probes verify the saved top
+fragment. Physical display latency remains unmeasured.
+
+Fresh-launch rows use the dedicated batch. In the restored-session batch,
+separate fresh `external-launch` runs on the same binary also verified
+viewport text. Across both batches the prose medians ranged from
+312.21 to 361.25 ms (1 MiB) and 644.53 to 745.87 ms (5 MiB). The 5 MiB
+fresh maximum was 763.86 ms across all series. Use both batches when
+comparing later measurements. [Both sets of spreads](#win-003o-restored-session-rebaseline).
 
 | Gap | Target / expectation | Current evidence | Owner |
 | --- | --- | --- | --- |
-| Warm launch, prose 1 MiB | D-016 ≤ 400 ms | `external-launch` 303.04 / 321.75 / 324.97, within; `window-launch` 404.79 / 407.15 / 433.65, misses ([WIN-003D](Windows-Launch-Investigation.md#win-003d-startup-before-file-loading)) | WIN-003O (probe choice) |
-| Warm launch, prose 5 MiB | D-016 ≤ 400 ms | `external-launch` 603.79 / 611.87 / 622.58; `window-launch` 816.38 / 821.33 / 833.47; both miss (WIN-003D) | WIN-003O |
-| Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | `external-launch` 284.58 / 288.02 / 296.76; `window-launch` 312.25 / 318.90 / 330.36; within (WIN-003D) | WIN-003O (confirm) |
-| Which probe is warm-launch release evidence | Owner decision | `external-launch` follows the production input path; `window-launch` opens from root `Loaded` | WIN-003O (owner) |
-| Warm relaunch of a restored session | D-016 ≤ 400 ms | `restore-launch` (WIN-003K), start / deep: prose 1 MiB 321.45 / 323.84 / 336.81 and 322.01 / 327.79 / 340.82, long lines 304.99 / 306.62 / 312.15 and 291.48 / 304.26 / 310.03, within; prose 5 MiB 762.07 / 763.80 / 798.74 and 712.40 / 730.84 / 746.01, misses, as `external-launch` does. Fixed a long-line restore position bug | WIN-003O (5 MiB miss) |
-| Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | WIN-003O (confirm) |
-| Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. Not post-boot; `meets_target` null | WIN-003O (5 MiB miss, proxy), WIN-003N (optional system-wide series) |
-| Whole-window retained memory | Repeated-session acceptance (D-016: no numeric budget yet) | `window-memory` (WIN-003L): every closed window was retained until timer, window-event and worker-loop references were fixed. Now every closed window is collected, with no live core handles and flat GDI/USER at idle. Private bytes level off (80 cycles: prose 1 MiB ~112–115 MiB, with a small late drift; prose 5 MiB 173.4 MiB). Residual growth per closed window: GC heap ~2 KiB, kernel handles ~2 (WinUI `Window`). Budget proposed, not adopted | WIN-003O (budget, residuals) |
-| Scroll frame pacing | Requirements metric | 30 verified proxy runs: medians near 16.7 ms; 5 MiB has 9 intervals over 33.3 ms, maximum 37.31 ms. DWM timing succeeds but sparse counters do not establish physical pacing ([WIN-003M](#win-003m-results)) | WIN-003O (residuals), WIN-003N (physical display) |
-| Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | WIN-003O |
-| Shared core 5 MiB cost | Largest measured contributor | About 358 ms of core work and 143 ms of plan construction after the read (WIN-003C/D) | WIN-003O |
+| Warm launch, prose 1 MiB | D-016 ≤ 400 ms | `external-launch` 305.75 / 312.21 / 326.63, within; diagnostic `window-launch` 387.29 / 396.79 / 408.25, misses ([WIN-003O](#win-003o-warm-launch-rebaseline)) | Within on primary probe (D-040) |
+| Warm launch, prose 5 MiB | D-016 ≤ 400 ms | `external-launch` 628.09 / 644.53 / 650.22; `window-launch` 811.38 / 829.50 / 851.87; both miss (WIN-003O) | DESK-003K (D-040) |
+| Warm launch, long lines 1 MiB | D-016 ≤ 400 ms | `external-launch` 285.13 / 287.80 / 291.19; `window-launch` 296.48 / 302.54 / 307.32; both within (WIN-003O) | Within on primary probe (D-040) |
+| Which probe is warm-launch release evidence | Owner decision | `external-launch` follows the production input path; `window-launch` opens from root `Loaded` | `external-launch` primary (D-040) |
+| Warm relaunch of a restored session | D-016 ≤ 400 ms | [WIN-003O repeat](#win-003o-restored-session-rebaseline): all long-line runs within 400 ms, two of 20 prose 1 MiB runs over (403.66 and 420.18 ms), all prose 5 MiB runs over (max 1,100.08 ms) | DESK-003K (5 MiB and intermittent 1 MiB misses, D-040) |
+| Verified off-screen jumps | D-016 ≤ 150 ms | ≤ 33.37 ms on all profiles, end/start/middle verified ([WIN-003B](Windows-Launch-Investigation.md#win-003b-verified-viewport-and-off-screen-jump-evidence)) | Within on accepted proxy (D-040); physical timing in DESK-003L |
+| Cold launch | D-016 ≤ 700 ms, ≥ 5 runs, explicit cache treatment | Application-cold `external-launch` (WIN-003J): prose 1 MiB 494.50 / 502.55 / 504.47 and long lines 458.03 / 479.48 / 482.28, within; prose 5 MiB 688.06 / 698.82 / 729.59, misses (2 of 5 over). `window-launch` misses prose 5 MiB at 969.83 / 983.86 / 1,020.62. System-wide cold was unmeasured and `meets_target` is null | DESK-003K (5 MiB application-cold miss, D-040) |
+| Whole-window retained memory | Repeated-session acceptance (D-016 has no numeric memory budget) | [WIN-003O repeat](#win-003o-retained-memory-repeat): all closed windows, readers and loaders collected; zero core handles at idle. Private bytes peak at 121.52 / 173.60 / 98.00 MiB (prose 1 MiB / prose 5 MiB / long lines). Prose 1 MiB still grows at 71.24 KiB per document cycle late in the 160-cycle series, above the 64 KiB/cycle DESK-003M evaluation threshold. GC heap grows about 2 KiB and kernel handles about 2 per closed window | Residue accepted for MVP (D-041); DESK-003M |
+| Scroll frame pacing | Requirements metric | 30 verified proxy runs: medians near 16.7 ms; 5 MiB has 9 intervals over 33.3 ms, maximum 37.31 ms. DWM timing succeeds but sparse counters do not establish physical pacing ([WIN-003M](#win-003m-results)) | Proxy accepted for MVP (D-040); physical pacing in DESK-003L |
+| Presentation boundary (D-012) | First presented frame of content | Frame proxy with verified viewport text | Proxy accepted for MVP (D-040); physical timing in DESK-003L |
+| Shared core 5 MiB cost | Largest measured contributor | About 358 ms of core work and 143 ms of plan construction after the read (WIN-003C/D) | DESK-003K |
 | Full Narrator pass | Headings, paragraphs, tables, task lists, properties expander | UIA structure and automated smoke checks only; manual Narrator pass deferred to post-MVP by owner decision (D-039) | Deferred (D-039) |
 | Physical keyboard, window controls, About | Manual release check | Verified 2026-12-14 on installed `6aea45a-dirty`: window controls, About, Open/Reload/Select All/Copy/Sidebar/Recents/Find Next-Prev pass; Dark theme (`DESK-003E`), Settings DPI clipping (`DESK-003C`), `Ctrl++`/`Ctrl+-` + stray `Ctrl+O` tooltip (`DESK-003F`), Find focus theft + Escape deselect (`DESK-003J`), sidebar selection sync (`DESK-003D`) and NAS/UNC rejection (`DESK-003B`) logged post-MVP | Done (`DESK-003B`–`J`) |
-| Mixed-DPI monitor moves | CAP-14 named-host evidence | Verified 2026-12-14 at 100% vs 150%: transitions cleanly between monitors and snaps to destination scale | WIN-003O (confirm) |
+| Mixed-DPI monitor moves | CAP-14 named-host evidence | Verified 2026-12-14 at 100% vs 150%: transitions cleanly between monitors and snaps to destination scale | Done ([WIN-003N](#win-003n--owner-manual-release-checklist)) |
 | Clean second machine and SmartScreen | Downloaded ZIP with Mark of the Web, install, launch, uninstall | Installed-artifact checks on development host only; clean second-machine / Sandbox check deferred to pre-release/post-MVP by owner decision (D-039) | Deferred (D-039) |
-| System-wide cold cache (optional) | Owner admin standby-list purge series | Skipped (optional); `WIN-003J` application-cold series recorded | WIN-003O |
+| System-wide cold cache (optional) | Owner admin standby-list purge series | Owner skipped the optional series in WIN-003N. The WIN-003J application-cold series covers the app files and fixture | [WIN-003N](#win-003n--owner-manual-release-checklist) |
 
 ## WIN-003J — Cold launch scope
 
@@ -608,16 +616,159 @@ focused post-MVP tasks (`DESK-003B`–`DESK-003J`, `ADV-006`) per owner directio
 
 ## WIN-003O — Residual disposition inputs
 
-After J to N land, WIN-003O takes each open row of the gap register to a
-focused follow-up task or an explicit owner decision in `agents/Decisions.md`.
-That includes four decisions. First, which launch probe is the warm-launch
-release evidence. Second, whether the frame proxy with verified viewport text
-is acceptable evidence for D-012 presentation. Third, how to treat the prose
-5 MiB warm miss and any cold miss. Fourth, the retained-memory budget. Before
-asking for a decision, rebaseline warm launch on the same software stack.
+[D-040](../agents/Decisions.md#d-040--windows-mvp-presentation-evidence-and-5-mib-launch-deferral)
+selects `external-launch` as primary, keeps `window-launch` diagnostic, and
+keeps `restore-launch` as a separate startup path. The owner accepted the
+presentation and scroll callback proxies for the Windows MVP. DESK-003L
+tracks physical display and pacing measurements. DESK-003K tracks the
+5 MiB fresh warm, restored warm and application-cold misses, plus the
+intermittent 1 MiB restored-session misses, under the existing D-016
+targets after DESK-002.
 
-## Relationship to DESK-002
+[D-041](../agents/Decisions.md#d-041--accept-measured-windows-repeated-window-residue-for-mvp)
+accepts the measured retained-memory residue for Windows MVP and tracks it
+in DESK-003M. The follow-up uses the previously proposed limits as evaluation
+thresholds. D-016 has no numeric memory budget. The automated guard
+requires each closed window, reader and loader to be collected, with zero
+live core handles at idle.
 
-DESK-002 stays blocked on MAC-003, WIN-003 and LNX-003. Closing WIN-003 needs
-evidence from J to O or owner decisions, recorded here. It does not waive
-macOS or Linux release evidence.
+### WIN-003O warm launch rebaseline
+
+Measured 2026-12-14 on the same Ryzen 9 5950X / 64 GiB / Windows 11 Pro
+build 26300 / RTX 4080 (driver 32.0.16.1088, WMI 60 Hz) / Sabrent Rocket
+4.0 NVMe host as WIN-003M. The unsigned self-contained Release Native AOT
+x64 build uses source `bafccdef3a6c`, SDK 10.0.403, Windows App SDK 2.5.1
+and Rust 1.99.1. The source-dirty mark comes from the local pass record and
+release evidence edits. Executable SHA-256
+`688a3af4b292d14dc856fc76a760e8b5f6748578662c4e86db879f2fddb1b40d`.
+Core DLL SHA-256
+`b9de379bc2dfb7d4f0a0fa5af5f61cb428659604bef02d5ffe83e5b281b74b0d`.
+The fixture SHA-256 values match [WIN-003J](#win-003j-results).
+
+```powershell
+python apps/windows/tools/check.py
+python apps/windows/tools/measure.py external-launch --configuration Release --cache warm --runs 5
+python apps/windows/tools/measure.py window-launch --configuration Release --cache warm --runs 5
+```
+
+Run serially on the same binary. The recorded series used `--profile` to
+group the two modes by fixture and ran `window-launch` first for prose 5 MiB.
+Each mode/profile used one planned warm-up and retained five fresh process
+runs with warm filesystem caches, isolated settings, recents and restoration,
+and verified fragment 0 viewport text. There were no failed or excluded
+timed runs. The six summaries are in ignored `build/windows/win003o/`.
+
+| Fixture | `external-launch` min / median / max (ms) | All ≤ 400 ms | `window-launch` min / median / max (ms) | All ≤ 400 ms |
+| --- | ---: | --- | ---: | --- |
+| Prose 1 MiB | 305.75 / 312.21 / 326.63 | Yes | 387.29 / 396.79 / 408.25 | No |
+| Prose 5 MiB | 628.09 / 644.53 / 650.22 | No | 811.38 / 829.50 / 851.87 | No |
+| Long lines 1 MiB | 285.13 / 287.80 / 291.19 | Yes | 296.48 / 302.54 / 307.32 | Yes |
+
+The mode choice changes the 1 MiB prose verdict. Even the fastest 5 MiB
+production-input run is 228.09 ms over the target. These are comparisons
+against the Windows MVP frame-proxy boundary accepted in D-040.
+
+### WIN-003O restored-session rebaseline
+
+The same binary ran `restore-launch --configuration Release --runs 5` for
+each fixture. For every profile and position, the probe created an isolated
+restoration record, used one warm-up and retained five launches with warm
+filesystem caches. It verified the saved top fragment was the first visible
+row. A separate series compared fresh external launch. The 1 MiB prose
+positions were each repeated once, deep then start, after the first pass
+measured a miss at each position.
+
+| Fixture | Position | Restored min / median / max (ms) | Fresh external min / median / max (ms) | Restored over 400 ms |
+| --- | --- | ---: | ---: | ---: |
+| Prose 1 MiB | Start | 357.37 / 387.97 / 403.66 | 317.30 / 349.51 / 355.23 | 1/5 |
+| Prose 1 MiB | Deep | 378.87 / 387.87 / 420.18 | 327.05 / 344.85 / 384.18 | 1/5 |
+| Prose 5 MiB | Start | 850.64 / 900.77 / 1,100.08 | 695.63 / 716.06 / 729.63 | 5/5 |
+| Prose 5 MiB | Deep | 815.22 / 829.15 / 849.46 | 687.79 / 745.87 / 763.86 | 5/5 |
+| Long lines 1 MiB | Start | 303.67 / 331.08 / 347.76 | 303.21 / 326.99 / 357.43 | 0/5 |
+| Long lines 1 MiB | Deep | 257.52 / 298.57 / 304.72 | 272.95 / 300.05 / 306.86 | 0/5 |
+| Prose 1 MiB (repeat) | Start | 373.83 / 382.23 / 393.55 | 349.66 / 361.25 / 364.00 | 0/5 |
+| Prose 1 MiB (repeat) | Deep | 341.11 / 369.67 / 383.78 | 331.95 / 346.90 / 378.21 | 0/5 |
+
+Both initial 1 MiB misses remain in the evidence. All 20 paired 1 MiB
+fresh launches stayed within 400 ms. The 5 MiB fresh comparison series in
+this batch ran slower than the earlier fresh rebaseline. Both batches are
+retained and the cause of the difference was unverified. Raw samples and
+verified top fragment indices are in ignored `build/windows/win003o/`.
+
+### WIN-003O retained memory repeat
+
+The same Release build ran one fresh process per fixture with an empty anchor
+window. Each process ran open/reload/close document cycles, followed by New
+Window/Close cycles without a document. All idle samples passed post-GC
+collection and zero-live-core-handle assertions. The memory probe excludes the
+first five cycles from its post-warm-up slope. It also fits the second half
+of each series separately.
+
+```powershell
+python apps/windows/tools/measure.py window-memory --profile prose-1mib --count 160
+python apps/windows/tools/measure.py window-memory --profile prose-5mib --count 160
+python apps/windows/tools/measure.py window-memory --profile long-lines-1mib --count 80
+```
+
+Private-byte peaks are over all idle samples of that cycle type. Private-byte
+slopes show post-warm-up / second half in KiB per cycle. GC heap and kernel
+handle slopes use the post-warm-up samples. The raw samples and summaries
+are retained in ignored `build/windows/win003o/`.
+
+| Fixture | Cycle type | Cycles | Private peak (MiB) | Private slope (KiB/cycle) | GC heap (KiB/cycle) | Kernel handles/cycle |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Prose 1 MiB | Document | 160 | 121.52 | 95.23 / 71.24 | 2.07 | 1.96 |
+| Prose 1 MiB | Empty window | 160 | 121.24 | 0.41 / 1.37 | 1.38 | 1.97 |
+| Prose 5 MiB | Document | 160 | 173.39 | 352.91 / 31.43 | 2.12 | 2.24 |
+| Prose 5 MiB | Empty window | 160 | 173.60 | 0.51 / 1.35 | 1.38 | 1.96 |
+| Long lines 1 MiB | Document | 80 | 97.84 | 29.12 / 13.81 | 2.11 | 2.10 |
+| Long lines 1 MiB | Empty window | 80 | 98.00 | 0.06 / 0.19 | 1.39 | 1.96 |
+
+All observed peaks fit the proposed 128 MiB ceilings for the 1 MiB fixtures
+and 192 MiB for prose 5 MiB. Prose 5 MiB stepped up in the first half and
+its late slope fit the proposed 64 KiB/cycle limit. Prose 1 MiB exceeded that
+limit even at 160 document cycles, so the earlier small drift persists.
+The GC heap fit the proposed 8 KiB/cycle limit. GDI and USER slopes were
+within 0.02 objects per cycle of zero. Kernel handles continued to grow
+through both document and empty-window series, consistent with WIN-003L's
+bare WinUI window control. Folder workspaces, search, images, Settings and
+Recent Items were outside this repeat.
+
+### WIN-003O report fingerprints
+
+The following SHA-256 digests identify the retained host reports by filename.
+The tables above record the release evidence in the repository.
+
+| Report in `build/windows/win003o/` | SHA-256 |
+| --- | --- |
+| `external-launch-long-lines-1mib.json` | `d1f5debb1e00cb7d53587f8be60af11859d6b6548086a2f3e692c6ffaa180211` |
+| `external-launch-prose-1mib.json` | `19b63444a6e5863cba288c5005ec5ee9d73a0c11908315ac8d77cefaf26e150f` |
+| `external-launch-prose-5mib.json` | `f9e5b217c6ea0a6fda05aba3696ac606c12eca9a54e60ac0bd08615379e3bac4` |
+| `restore-launch-long-lines-1mib-deep.json` | `04cce93c21401e3c617eb43c413f40d4a75b4e71a5ee0ad0ed351406fe7513a0` |
+| `restore-launch-long-lines-1mib-start.json` | `faf6949d4e099c452a7289525a5479f5468898f922d006b7a11e48cda8142d8e` |
+| `restore-launch-prose-1mib-deep.json` | `f3432203c5c430cc49afe1edc848fa0c82b5b17ad9d4c7c3b7367b1d82d713ec` |
+| `restore-launch-prose-1mib-deep-repeat.json` | `5e2291fd04b9b61008c428bc7aeadc88ffc784a96a7659a2415f11e6a60b54cc` |
+| `restore-launch-prose-1mib-start.json` | `de65798e199298284fed0bef303401da9b39c4c31d1b1bd0eff3c1e2bf588196` |
+| `restore-launch-prose-1mib-start-repeat.json` | `c67fe13ec70e75ca738c2e7ce889c023f628021e867797bc49a057d0a9fe63c4` |
+| `restore-launch-prose-5mib-deep.json` | `7e068927922d5364288694b3a139aac0ead48f60b9fede3b39a9477b929d2ad1` |
+| `restore-launch-prose-5mib-start.json` | `3b2f2ae8990c7fdc1eb7f9e8d28edc212cb8fc22501c07361b13daccfe575737` |
+| `window-launch-long-lines-1mib.json` | `5a72fb24692aa9818a840f01958bed17d6df49f85d9ac9591c69f6e26004f63a` |
+| `window-launch-prose-1mib.json` | `16ba37576772531cd7a047688d4304b7d406e3e527c34ff4d685cc1ead5406df` |
+| `window-launch-prose-5mib.json` | `a556cb88f4746fdef9380fdc268314c74c84b9dc1a5c5c99b13da91682a15110` |
+| `window-memory-long-lines-1mib.json` | `ba15d6bade04e1ca5e1d26773b23d5bbb27af05db570e121c118aac9d24b6ce7` |
+| `window-memory-prose-1mib.json` | `e2822466af73ba9373c62fb5b942570d2141c882401c123f9f9f435327779f4d` |
+| `window-memory-prose-5mib.json` | `948321c81584729d7c299973d9b816aa0da13e556961d0504e92ea63d8600862` |
+
+## WIN-003 aggregate closeout
+
+WIN-003 closes on the named Windows host with the measurements and owner
+dispositions above. D-039 covers the deferred manual screen-reader and
+clean-machine checks. D-040 covers launch and pacing evidence, the retained
+D-016 targets and deferred startup misses. D-041 covers the measured
+repeated-window memory residue and follow-up thresholds. The local Debug,
+Release and relocated installed-artifact suite passed at the measured
+source commit. The [WIN-003O PR](https://github.com/awesomejt/markdown/pull/129)
+records the evidence validation, review and closeout.
+
+DESK-002 still requires MAC-003 and LNX-003. The Windows follow-ups
+DESK-003K/L/M are gated by DESK-002.
